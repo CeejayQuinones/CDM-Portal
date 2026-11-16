@@ -9,6 +9,7 @@ use App\Models\RegistrarStaff;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\AccountProvisioningService;
+use App\Services\ProfessorTeachingAssignmentService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,7 @@ use Illuminate\Validation\Rules\Password;
 
 class AccountProvisioningController extends Controller
 {
-    public function __construct(private readonly AccountProvisioningService $provisioning) {}
+    public function __construct(private readonly AccountProvisioningService $provisioning, private readonly ProfessorTeachingAssignmentService $teaching) {}
 
     public function registrars(Request $request): JsonResponse
     {
@@ -143,6 +144,27 @@ class AccountProvisioningController extends Controller
             'professor' => $this->account($professor),
             'assigned_subject_ids' => $professor->subjects->pluck('id')->sort()->values()->all(),
         ], message: 'Professor subject associations updated.');
+    }
+
+    public function professorTeachingAssignments(Request $request, Professor $professor): JsonResponse
+    {
+        abort_unless($request->user()->fresh()->status === 'active', 403, 'Active Registrar access required.');
+
+        return $this->ok($this->teaching->options($professor), message: 'Professor teaching assignments retrieved.');
+    }
+
+    public function syncProfessorTeachingAssignments(Request $request, Professor $professor): JsonResponse
+    {
+        abort_unless($request->user()->fresh()->status === 'active', 403, 'Active Registrar access required.');
+        $data = $request->validate([
+            'assignments' => ['present', 'array', 'max:500'],
+            'assignments.*.section_id' => ['required', 'integer', 'exists:sections,id'],
+            'assignments.*.subject_id' => ['required', 'integer', 'exists:subjects,id'],
+            'confirmed' => ['required', 'accepted'],
+        ]);
+        $this->teaching->sync($this->actor($request), $professor, $data['assignments']);
+
+        return $this->ok($this->teaching->options($professor), message: 'Professor teaching assignments updated.');
     }
 
     /** @return array<string, mixed> */

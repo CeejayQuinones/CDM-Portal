@@ -105,6 +105,28 @@
 .subject-copy strong { overflow: hidden; color: var(--cdm-text); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .subject-copy small { overflow: hidden; color: var(--cdm-text-muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .subject-assignment-empty { margin: 0; padding: 28px 16px; color: var(--cdm-text-muted); font-size: 11px; text-align: center; }
+.teaching-assignment-dialog { display: grid; gap: 16px; }
+.teaching-assignment-group { display: grid; gap: 9px; }
+.teaching-assignment-group h3 { display: flex; gap: 5px; margin: 0; color: var(--cdm-text); font-size: 12px; }
+.teaching-assignment-group h3 small { color: var(--cdm-text-muted); font-size: 11px; }
+.teaching-assignment-empty { margin: 0; padding: 18px; border: 1px dashed var(--cdm-border); border-radius: 9px; color: var(--cdm-text-muted); font-size: 12px; }
+.teaching-assignment-chips { display: grid; gap: 7px; max-height: 170px; overflow-y: auto; }
+.teaching-assignment-chip { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 11px; border: 1px solid var(--cdm-border); border-radius: 9px; background: var(--cdm-surface-muted); }
+.teaching-assignment-chip div { display: grid; gap: 3px; min-width: 0; }
+.teaching-assignment-chip strong { color: var(--cdm-text); font-size: 12px; }
+.teaching-assignment-chip small { color: var(--cdm-text-secondary); font-size: 10px; }
+.teaching-assignment-chip button { flex: 0 0 auto; border: 0; background: transparent; color: var(--cdm-danger); font: inherit; font-size: 11px; font-weight: 750; cursor: pointer; }
+.teaching-assignment-locked { color: var(--cdm-text-muted); font-size: 10px; white-space: nowrap; }
+.teaching-section-list { display: grid; gap: 6px; max-height: 220px; overflow-y: auto; }
+.teaching-section-item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 12px; border: 1px solid var(--cdm-border); border-radius: 8px; background: var(--cdm-surface); color: var(--cdm-text); text-align: left; cursor: pointer; }
+.teaching-section-item:hover,.teaching-section-item.selected { border-color: var(--cdm-primary); background: var(--cdm-primary-soft); }
+.teaching-section-item strong { font-size: 12px; }
+.teaching-section-item span { flex: 1 1 160px; color: var(--cdm-text-secondary); font-size: 11px; }
+.teaching-section-item small { color: var(--cdm-text-muted); font-size: 10px; }
+.teaching-subject-picker { display: flex; align-items: end; gap: 10px; padding: 12px; border: 1px solid var(--cdm-border); border-radius: 9px; background: var(--cdm-surface-muted); }
+.teaching-subject-picker label { display: grid; flex: 1; gap: 6px; color: var(--cdm-text-secondary); font-size: 11px; font-weight: 750; }
+.teaching-subject-picker select { min-width: 0; width: 100%; min-height: 38px; padding: 7px 10px; border: 1px solid var(--cdm-border-strong); border-radius: 8px; background: var(--cdm-surface); color: var(--cdm-text); font: inherit; font-size: 12px; }
+@media (max-width: 560px) { .teaching-subject-picker { align-items: stretch; flex-direction: column; } .teaching-assignment-chip { align-items: flex-start; flex-direction: column; } }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
 @media (max-width: 1120px) {

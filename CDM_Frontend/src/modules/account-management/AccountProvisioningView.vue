@@ -28,6 +28,12 @@ const subjectAssignments = ref(null)
 const subjectSearch = ref('')
 const subjectLoading = ref(false)
 const subjectSaving = ref(false)
+const teachingAssignments = ref(null)
+const teachingSearch = ref('')
+const teachingSectionId = ref(null)
+const teachingSubjectId = ref('')
+const teachingLoading = ref(false)
+const teachingSaving = ref(false)
 const filters = reactive({ search: '', status: '', department_id: '', page: 1 })
 const accountKind = computed(() => isAdmin.value ? 'Registrar' : 'Professor')
 const visibleActive = computed(() => accounts.value.data.filter(account => account.status === 'active').length)
@@ -43,6 +49,16 @@ const filteredSubjects = computed(() => {
     subject.department_code, subject.department_name,
   ].some(value => String(value || '').toLowerCase().includes(query)))
 })
+const filteredTeachingSections = computed(() => {
+  const query = teachingSearch.value.trim().toLowerCase()
+  return (teachingAssignments.value?.sections || []).filter(section => !query || [
+    section.name, section.program, section.term, `year ${section.year_level}`,
+    ...section.subjects.flatMap(subject => [subject.code, subject.name]),
+  ].some(value => String(value || '').toLowerCase().includes(query)))
+})
+const activeTeachingSection = computed(() => teachingAssignments.value?.sections.find(section => section.id === teachingSectionId.value))
+const teachingKey = (sectionId, subjectId) => `${sectionId}:${subjectId}`
+const teachingSelected = (sectionId, subjectId) => teachingAssignments.value?.selected.some(item => teachingKey(item.section_id, item.subject_id) === teachingKey(sectionId, subjectId)) || false
 
 const emptyForm = () => ({
   id: null, username: '', email: '', password: '', password_confirmation: '', first_name: '', middle_name: '',
@@ -202,6 +218,71 @@ async function saveSubjectAssignments() {
   }
 }
 
+async function openTeachingAssignments(account) {
+  if (isAdmin.value || teachingLoading.value) return
+  teachingLoading.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    const response = await apiClient.get(`/registrar/professors/${account.id}/teaching-assignments`)
+    teachingAssignments.value = {
+      professor: account,
+      sections: response.data.data.sections,
+      selected: [...response.data.data.assigned],
+    }
+    teachingSearch.value = ''
+    teachingSectionId.value = null
+    teachingSubjectId.value = ''
+  } catch (err) {
+    error.value = safeError(err)
+  } finally {
+    teachingLoading.value = false
+  }
+}
+
+function closeTeachingAssignments() {
+  if (teachingSaving.value) return
+  teachingAssignments.value = null
+  teachingSearch.value = ''
+  teachingSectionId.value = null
+  teachingSubjectId.value = ''
+  error.value = ''
+}
+
+function addTeachingAssignment() {
+  const section = activeTeachingSection.value
+  const subject = section?.subjects.find(item => item.id === Number(teachingSubjectId.value))
+  if (!section || !subject || (subject.professor_id && subject.professor_id !== teachingAssignments.value.professor.id)
+    || teachingSelected(section.id, subject.id)) return
+  teachingAssignments.value.selected.push({
+    section_id: section.id, subject_id: subject.id, section_name: section.name,
+    program: section.program, year_level: section.year_level, term: section.term,
+    subject_code: subject.code, subject_name: subject.name, locked: false,
+  })
+  teachingSubjectId.value = ''
+}
+
+async function saveTeachingAssignments() {
+  if (!teachingAssignments.value || teachingSaving.value) return
+  teachingSaving.value = true
+  error.value = ''
+  let saved = false
+  try {
+    const professor = teachingAssignments.value.professor
+    await apiClient.put(`/registrar/professors/${professor.id}/teaching-assignments`, {
+      assignments: teachingAssignments.value.selected.map(item => ({ section_id: item.section_id, subject_id: item.subject_id })),
+      confirmed: true,
+    })
+    notice.value = `Teaching assignments for ${displayName(professor)} updated. Configure meeting times in Enrollment Scheduling.`
+    saved = true
+  } catch (err) {
+    error.value = safeError(err)
+  } finally {
+    teachingSaving.value = false
+  }
+  if (saved) closeTeachingAssignments()
+}
+
 function applyFilters() { filters.page = 1; load() }
 function resetFilters() { Object.assign(filters, { search: '', status: '', department_id: '', page: 1 }); load() }
 function go(page) { filters.page = page; load() }
@@ -246,7 +327,7 @@ onMounted(load)
           <td v-if="!isAdmin" data-label="Department"><strong>{{ departments.find(item => item.id === account.department_id)?.department_code || '—' }}</strong><small>{{ departments.find(item => item.id === account.department_id)?.department_name || 'Department not available' }}</small></td>
           <td :data-label="isAdmin ? 'Office / role' : 'Employment'"><strong>{{ isAdmin ? (account.position || 'Registrar Staff') : formatValue(account.employment_status) }}</strong><small>{{ isAdmin ? formatValue(account.employment_status) : (account.specialization || account.position || 'No specialization listed') }}</small></td>
           <td data-label="Status"><CdmBadge :status="account.status"/></td>
-          <td data-label="Actions"><div class="account-actions"><CdmButton v-if="!isAdmin" type="button" size="icon" variant="ghost" :disabled="subjectLoading" :aria-label="`Manage subject associations for ${displayName(account)}`" title="Subject associations" @click="openSubjectAssignments(account)"><AccountManagementIcon name="book" :size="16"/></CdmButton><CdmButton type="button" size="icon" variant="ghost" :aria-label="`Edit ${displayName(account)}`" title="Edit" @click="openEdit(account)"><AccountManagementIcon name="edit" :size="16"/></CdmButton><CdmButton type="button" size="icon" variant="outline" :aria-label="`${account.status === 'active' ? 'Deactivate' : 'Activate'} ${displayName(account)}`" :title="account.status === 'active' ? 'Deactivate' : 'Activate'" @click="statusTarget=account"><AccountManagementIcon name="power" :size="16"/></CdmButton></div></td>
+          <td data-label="Actions"><div class="account-actions"><CdmButton v-if="!isAdmin" type="button" size="sm" variant="outline" :disabled="teachingLoading" :aria-label="`Manage teaching assignments for ${displayName(account)}`" @click="openTeachingAssignments(account)">Teaching sections</CdmButton><CdmButton v-if="!isAdmin" type="button" size="icon" variant="ghost" :disabled="subjectLoading" :aria-label="`Manage subject associations for ${displayName(account)}`" title="Subject associations" @click="openSubjectAssignments(account)"><AccountManagementIcon name="book" :size="16"/></CdmButton><CdmButton type="button" size="icon" variant="ghost" :aria-label="`Edit ${displayName(account)}`" title="Edit" @click="openEdit(account)"><AccountManagementIcon name="edit" :size="16"/></CdmButton><CdmButton type="button" size="icon" variant="outline" :aria-label="`${account.status === 'active' ? 'Deactivate' : 'Activate'} ${displayName(account)}`" :title="account.status === 'active' ? 'Deactivate' : 'Activate'" @click="statusTarget=account"><AccountManagementIcon name="power" :size="16"/></CdmButton></div></td>
         </tr></tbody>
       </table>
       <footer class="account-pagination"><span>Page {{ accounts.current_page }} of {{ accounts.last_page }}</span><div><CdmButton size="icon" variant="outline" aria-label="Previous page" :disabled="loading || accounts.current_page <= 1" @click="go(accounts.current_page - 1)"><AccountManagementIcon name="arrow-left" :size="16"/></CdmButton><strong aria-current="page">{{ accounts.current_page }}</strong><CdmButton size="icon" variant="outline" aria-label="Next page" :disabled="loading || accounts.current_page >= accounts.last_page" @click="go(accounts.current_page + 1)"><AccountManagementIcon name="arrow-right" :size="16"/></CdmButton></div></footer>
@@ -297,6 +378,23 @@ onMounted(load)
           <p class="account-form-note">The role is assigned by the server. The initial password must be shared through an approved private channel.</p>
           <footer class="account-form-actions"><CdmButton type="button" variant="outline" :disabled="saving" @click="closeForm">Cancel</CdmButton><CdmButton type="submit" :loading="saving"><AccountManagementIcon name="check" :size="16"/>Save {{ accountKind }}</CdmButton></footer>
         </form>
+    </CdmDialog>
+
+    <CdmDialog v-if="teachingAssignments" id="professor-teaching-assignments" :title="`Teaching sections — ${displayName(teachingAssignments.professor)}`" description="Choose a verified subject in each section. Meeting days, times, and rooms are configured later in Scheduling." :busy="teachingSaving" wide @close="closeTeachingAssignments">
+      <form class="teaching-assignment-dialog" @submit.prevent="saveTeachingAssignments">
+        <p v-if="error" class="account-alert error" role="alert">{{ error }}</p>
+        <p class="subject-assignment-note"><AccountManagementIcon name="book" :size="18"/><span>These are real teaching assignments, not general subject associations. Existing scheduled or student-linked classes cannot be removed here.</span></p>
+        <div class="teaching-assignment-group"><h3>Assigned subjects in sections <small>({{ teachingAssignments.selected.length }})</small></h3>
+          <p v-if="!teachingAssignments.selected.length" class="teaching-assignment-empty">No teaching assignments yet.</p>
+          <div v-else class="teaching-assignment-chips"><div v-for="item in teachingAssignments.selected" :key="teachingKey(item.section_id,item.subject_id)" class="teaching-assignment-chip"><div><strong>{{ item.section_name }} · {{ item.subject_code }}</strong><small>{{ item.program }} · Year {{ item.year_level }} · {{ item.term }}</small></div><span v-if="item.locked" class="teaching-assignment-locked">Scheduled or in use</span><button v-else type="button" :aria-label="`Remove ${item.subject_code} from ${item.section_name}`" @click="teachingAssignments.selected=teachingAssignments.selected.filter(selected=>teachingKey(selected.section_id,selected.subject_id)!==teachingKey(item.section_id,item.subject_id))">Remove</button></div></div>
+        </div>
+        <label class="subject-assignment-search"><span>Find an available section or subject</span><span class="control-with-icon"><AccountManagementIcon name="search"/><input v-model="teachingSearch" type="search" maxlength="100" placeholder="Search section, program, term, or subject"></span></label>
+        <div class="teaching-assignment-group"><h3>Available sections <small>({{ filteredTeachingSections.length }})</small></h3>
+          <div class="teaching-section-list" role="group" aria-label="Available sections in this professor's institute"><button v-for="section in filteredTeachingSections" :key="section.id" type="button" class="teaching-section-item" :class="{ selected: teachingSectionId===section.id }" :aria-pressed="teachingSectionId===section.id" @click="teachingSectionId=section.id;teachingSubjectId=''"><strong>{{ section.name }}</strong><span>{{ section.program }} · Year {{ section.year_level }} · {{ section.term }}</span><small>{{ section.subjects.length }} eligible subjects</small></button><p v-if="!filteredTeachingSections.length" class="teaching-assignment-empty">No eligible sections match this search.</p></div>
+        </div>
+        <div v-if="activeTeachingSection" class="teaching-subject-picker"><label>Subject for {{ activeTeachingSection.name }}<select v-model="teachingSubjectId"><option value="">Choose a subject</option><option v-for="subject in activeTeachingSection.subjects" :key="subject.id" :value="String(subject.id)" :disabled="Boolean(subject.professor_id && subject.professor_id!==teachingAssignments.professor.id) || teachingSelected(activeTeachingSection.id,subject.id)">{{ subject.code }} — {{ subject.name }}{{ subject.professor_id && subject.professor_id!==teachingAssignments.professor.id ? ' · Assigned to another professor' : teachingSelected(activeTeachingSection.id,subject.id) ? ' · Already selected' : '' }}</option></select></label><CdmButton type="button" size="sm" :disabled="!teachingSubjectId" @click="addTeachingAssignment">+ Assign subject</CdmButton></div>
+        <footer class="account-form-actions"><CdmButton type="button" variant="outline" :disabled="teachingSaving" @click="closeTeachingAssignments">Cancel</CdmButton><CdmButton type="submit" :loading="teachingSaving" :disabled="teachingAssignments.professor.status!=='active'">Save teaching assignments</CdmButton></footer>
+      </form>
     </CdmDialog>
 
     <CdmDialog v-if="subjectAssignments" id="professor-subject-assignments" :title="`Subject Assignments — ${displayName(subjectAssignments.professor)}`" description="Maintain scheduling associations without changing class or grading access." :busy="subjectSaving" wide @close="closeSubjectAssignments">

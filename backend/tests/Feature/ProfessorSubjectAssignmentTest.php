@@ -418,6 +418,95 @@ class ProfessorSubjectAssignmentTest extends TestCase
         }
     }
 
+    public function test_registrar_can_assign_a_verified_subject_to_a_section_without_creating_a_meeting(): void
+    {
+        $professor = $this->fixture['professor'];
+        $section = $this->fixture['section'];
+        $section->update(['curriculum_id' => $this->fixture['curriculum']->id]);
+        $subject = $this->fixture['subjects'][0];
+        $endpoint = "/api/registrar/professors/{$professor->id}/teaching-assignments";
+
+        $this->getJson($endpoint)->assertOk()
+            ->assertJsonPath('data.sections.0.id', $section->id)
+            ->assertJsonPath('data.sections.0.subjects.0.id', $subject->id)
+            ->assertJsonCount(0, 'data.assigned');
+        $payload = ['assignments' => [['section_id' => $section->id, 'subject_id' => $subject->id]], 'confirmed' => true];
+        $this->putJson($endpoint, $payload)->assertOk()->assertJsonCount(1, 'data.assigned');
+        $this->assertDatabaseHas('section_subjects', [
+            'section_id' => $section->id, 'subject_id' => $subject->id,
+            'professor_id' => $professor->id, 'day' => null, 'room' => null,
+        ]);
+        $this->assertDatabaseHas('account_audit_events', ['action' => 'professor_teaching_assignments_updated', 'subject_user_id' => $professor->user_id]);
+        $this->putJson($endpoint, $payload)->assertOk();
+        $this->assertDatabaseCount('section_subjects', 1);
+        $this->putJson($endpoint, ['assignments' => [], 'confirmed' => true])->assertOk()->assertJsonCount(0, 'data.assigned');
+        $this->assertDatabaseHas('section_subjects', ['section_id' => $section->id, 'subject_id' => $subject->id, 'professor_id' => null]);
+    }
+
+    public function test_teaching_assignment_sync_rejects_wrong_curriculum_owner_and_scheduled_removal(): void
+    {
+        $professor = $this->fixture['professor'];
+        $section = $this->fixture['section'];
+        $section->update(['curriculum_id' => $this->fixture['curriculum']->id]);
+        $subject = $this->fixture['subjects'][0];
+        $endpoint = "/api/registrar/professors/{$professor->id}/teaching-assignments";
+        $pair = ['section_id' => $section->id, 'subject_id' => $subject->id];
+        $wrongYear = Subject::query()->create([
+            'curriculum_id' => $this->fixture['curriculum']->id, 'semester_id' => $this->fixture['semester']->id,
+            'subject_code' => 'IT201', 'subject_name' => 'Wrong year', 'year_level' => 2,
+            'units' => 3, 'lecture_hours' => 3, 'laboratory_hours' => 0, 'status' => 'active',
+        ]);
+        $this->putJson($endpoint, ['assignments' => [['section_id' => $section->id, 'subject_id' => $wrongYear->id]], 'confirmed' => true])->assertUnprocessable();
+        $this->putJson($endpoint, ['assignments' => [$pair, ['section_id' => $section->id, 'subject_id' => $wrongYear->id]], 'confirmed' => true])->assertUnprocessable();
+        $this->assertDatabaseCount('section_subjects', 0);
+        $other = $this->professor('OTHER-TEACHER');
+        SectionSubject::query()->create($pair + ['professor_id' => $other->id]);
+        $this->putJson($endpoint, ['assignments' => [$pair], 'confirmed' => true])->assertConflict();
+        SectionSubject::query()->where($pair)->update(['professor_id' => $professor->id, 'day' => 'Monday', 'start_time' => '08:00:00', 'end_time' => '09:00:00', 'room' => '101']);
+        $this->putJson($endpoint, ['assignments' => [], 'confirmed' => true])->assertConflict();
+        $this->assertDatabaseHas('section_subjects', $pair + ['professor_id' => $professor->id]);
+    }
+
+    public function test_pending_teaching_assignment_can_be_configured_in_scheduling_and_seen_by_professor(): void
+    {
+        $professor = $this->fixture['professor'];
+        $section = $this->fixture['section'];
+        $section->update(['curriculum_id' => $this->fixture['curriculum']->id]);
+        $subject = $this->fixture['subjects'][0];
+        $this->putJson("/api/registrar/professors/{$professor->id}/teaching-assignments", [
+            'assignments' => [['section_id' => $section->id, 'subject_id' => $subject->id]],
+            'confirmed' => true,
+        ])->assertOk();
+        $offering = SectionSubject::query()->where('section_id', $section->id)->where('subject_id', $subject->id)->firstOrFail();
+
+        $this->withHeader('X-CDM-Client', 'desktop')->postJson('/api/enrollment/academic/schedules', [
+            'assignment_id' => $offering->id,
+            'section_id' => $section->id,
+            'subject_id' => $subject->id,
+            'professor_id' => $professor->id,
+            'room' => 'Room 101',
+            'meetings' => [['day' => 'Monday', 'start_time' => '09:00', 'end_time' => '10:00']],
+        ])->assertCreated();
+
+        Sanctum::actingAs($professor->user);
+        $this->withHeader('X-CDM-Client', 'web')->getJson('/api/enrollment/academic/professor/timetable')
+            ->assertOk()->assertJsonPath('data.0.id', $offering->id)
+            ->assertJsonPath('data.0.meetings.0.room', 'ROOM 101');
+    }
+
+    public function test_only_registrar_staff_can_manage_teaching_assignments(): void
+    {
+        $endpoint = "/api/registrar/professors/{$this->fixture['professor']->id}/teaching-assignments";
+        $this->fixture['registrar']->update(['status' => 'inactive']);
+        $this->getJson($endpoint)->assertForbidden();
+        $this->putJson($endpoint, ['assignments' => [], 'confirmed' => true])->assertForbidden();
+        foreach ([Role::ADMIN, Role::PROFESSOR, Role::STUDENT, Role::GUEST] as $role) {
+            Sanctum::actingAs(User::factory()->create(['role_id' => Role::where('role_name', $role)->value('id'), 'status' => 'active']));
+            $this->getJson($endpoint)->assertForbidden();
+            $this->putJson($endpoint, ['assignments' => [], 'confirmed' => true])->assertForbidden();
+        }
+    }
+
     private function professor(string $suffix, ?Department $department = null): Professor
     {
         $user = User::factory()->create([

@@ -88,6 +88,8 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
         Route::patch('/professors/{professor}/status', [AccountProvisioningController::class, 'professorStatus']);
         Route::get('/professors/{professor}/subjects', [AccountProvisioningController::class, 'professorSubjects']);
         Route::put('/professors/{professor}/subjects', [AccountProvisioningController::class, 'syncProfessorSubjects']);
+        Route::get('/professors/{professor}/teaching-assignments', [AccountProvisioningController::class, 'professorTeachingAssignments']);
+        Route::put('/professors/{professor}/teaching-assignments', [AccountProvisioningController::class, 'syncProfessorTeachingAssignments'])->middleware('throttle:30,1');
     });
     Route::get('/student/dashboard', [DashboardSummaryController::class, 'student'])->middleware('role.student');
     Route::get('/professor/dashboard', [DashboardSummaryController::class, 'professor'])->middleware(['role.professor', 'professor.web']);

@@ -17,6 +17,7 @@ class AccountAuditWriter
         'professor_account_updated',
         'professor_account_status_changed',
         'professor_subjects_updated',
+        'professor_teaching_assignments_updated',
     ];
 
     /** @param array<string, mixed> $metadata */

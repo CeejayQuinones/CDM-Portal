@@ -64,3 +64,13 @@ test('Registrar can maintain non-authorizing Professor subject associations', ()
   assert.match(styles, /\.subject-assignment-list/)
   assert.match(styles, /max-height: min\(45vh, 430px\)/)
 })
+
+test('Registrar teaching section dialog requires a specific verified subject and saves real assignments', () => {
+  assert.match(view, /Manage teaching assignments for/)
+  assert.match(view, /\/registrar\/professors\/\$\{account\.id\}\/teaching-assignments/)
+  assert.match(view, /assignments: teachingAssignments\.value\.selected\.map/)
+  assert.match(view, /Subject for \{\{ activeTeachingSection\.name \}\}/)
+  assert.match(view, /Scheduled or in use/)
+  assert.match(view, /Configure meeting times in Enrollment Scheduling/)
+  assert.match(styles, /\.teaching-section-list/)
+})
