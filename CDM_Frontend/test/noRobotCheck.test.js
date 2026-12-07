@@ -19,8 +19,9 @@ test('sign-in keeps the e-mailed code and Google steps without a robot check', a
   const [login, store] = await Promise.all([source('src/views/LoginView.vue'), source('src/stores/authStore.js')])
   assert.doesNotMatch(login, ROBOT_CHECK)
   assert.doesNotMatch(store, ROBOT_CHECK)
-  assert.match(login, /exchangeGoogleCode\(event\.data\.code\)/)
-  assert.match(store, /post\('\/auth\/google\/exchange', \{ code \}\)/)
+  assert.match(login, /completeGoogleSignIn\(event\.data\.code\)/)
+  assert.match(login, /authStore\.exchangeGoogleCode\(code, verifier\)/)
+  assert.match(store, /post\('\/auth\/google\/exchange', verifier \? \{ code, verifier \} : \{ code \}\)/)
   assert.match(login, /<LoginOtpVerification/)
 })
 

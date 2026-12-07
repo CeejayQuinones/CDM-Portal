@@ -123,7 +123,8 @@ class PublicFormsWithoutRobotCheckTest extends TestCase
 
         $this->postJson('/api/student-account/visit-requests', [
             'student_number' => '26-99999', 'full_name' => 'Juan Dela Cruz',
-            'contact_email' => 'someone@example.com', 'preferred_date' => today()->addDay()->toDateString(),
+            // Visit dates follow the school's day (Manila), not UTC: UTC "today" is a day behind before 8 AM.
+            'contact_email' => 'someone@example.com', 'preferred_date' => now('Asia/Manila')->addDay()->toDateString(),
             'preferred_time' => 'morning',
         ])->assertCreated()->assertJsonStructure(['data' => ['reference']]);
     }

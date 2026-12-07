@@ -168,9 +168,10 @@ export const useAuthStore = defineStore('auth', () => {
     return data.data.user
   }
 
-  const exchangeGoogleCode = async (code) => {
+  // verifier: the Android app's secret for a code returned through its app link.
+  const exchangeGoogleCode = async (code, verifier) => {
     setPendingLoginChallenge(null)
-    const { data } = await apiClient.post('/auth/google/exchange', { code })
+    const { data } = await apiClient.post('/auth/google/exchange', verifier ? { code, verifier } : { code })
     if (data.data.requires_otp) {
       setPendingLoginChallenge(data.data)
       return { requiresOtp: true, challenge: data.data }

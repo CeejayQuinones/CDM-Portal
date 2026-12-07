@@ -78,6 +78,7 @@ onBeforeUnmount(() => {
   if (googleMessageHandler) window.removeEventListener('message', googleMessageHandler)
   if (googlePopupMonitor) clearInterval(googlePopupMonitor)
   googlePopup?.close()
+  stopAppGoogleReturn?.()
 })
 
 const services = [
@@ -144,12 +145,65 @@ const useAnotherAccount = async () => {
   document.getElementById('website-username')?.focus()
 }
 
+const backendUrl = () => {
+  const base = new URL(apiClient.defaults.baseURL || '/api', window.location.origin)
+  return `${base.origin}${base.pathname.replace(/\/api\/?$/, '')}`
+}
+
+const completeGoogleSignIn = async (code, verifier) => {
+  setLoginLoading(true)
+  try {
+    const result = await authStore.exchangeGoogleCode(code, verifier)
+    if (result?.requiresOtp) return
+    await navigateAfterAuthentication()
+  } catch (error) {
+    if (viewActive) {
+      formError.value = error.response?.data?.message || 'Google sign-in could not be completed. Please try again.'
+    }
+  } finally {
+    setLoginLoading(false)
+  }
+}
+
+// Android app: Google opens in a Chrome tab and returns through the app link (mobileGoogleSignIn.js).
+const googleSigningIn = ref(false)
+let stopAppGoogleReturn = null
+const googleSignInApp = async () => {
+  if (isLoading.value || googleSigningIn.value) return
+  formError.value = ''
+  googleSigningIn.value = true
+  const google = await import('../services/mobileGoogleSignIn')
+  stopAppGoogleReturn?.()
+  stopAppGoogleReturn = google.listenForAppReturn({
+    onCancel: () => { googleSigningIn.value = false },
+    onReturn: async ({ code, error }) => {
+      stopAppGoogleReturn?.()
+      stopAppGoogleReturn = null
+      googleSigningIn.value = false
+      const verifier = google.takeVerifier()
+      if (!viewActive) return
+      if (error || !code || !verifier) {
+        formError.value = error || 'Google sign-in could not be completed. Please try again.'
+        return
+      }
+      await completeGoogleSignIn(code, verifier)
+    },
+  })
+  try {
+    await google.startAppGoogleSignIn(backendUrl())
+  } catch {
+    stopAppGoogleReturn?.()
+    stopAppGoogleReturn = null
+    googleSigningIn.value = false
+    formError.value = 'Google sign-in could not be opened. Please try again.'
+  }
+}
+
 const googleSignIn = () => {
+  if (clientPlatform === 'mobile') return googleSignInApp()
   if (isLoading.value || googlePopup) return
   formError.value = ''
-  const base = new URL(apiClient.defaults.baseURL || '/api', window.location.origin)
-  const backendOrigin = base.pathname.replace(/\/api\/?$/, '')
-  googlePopup = window.open(`${base.origin}${backendOrigin}/auth/google/redirect?client=${encodeURIComponent(clientPlatform)}`, 'cdm-google-auth', 'popup,width=520,height=700')
+  googlePopup = window.open(`${backendUrl()}/auth/google/redirect?client=${encodeURIComponent(clientPlatform)}`, 'cdm-google-auth', 'popup,width=520,height=700')
   if (!googlePopup) {
     formError.value = 'Allow pop-ups to continue with Google.'
     return
@@ -163,7 +217,7 @@ const googleSignIn = () => {
     googleMessageHandler = null
   }, 400)
   googleMessageHandler = async (event) => {
-    if (event.origin !== base.origin || event.data?.type !== 'cdm-google-auth') return
+    if (event.origin !== new URL(backendUrl()).origin || event.data?.type !== 'cdm-google-auth') return
     window.removeEventListener('message', googleMessageHandler)
     googleMessageHandler = null
     if (googlePopupMonitor) clearInterval(googlePopupMonitor)
@@ -175,18 +229,7 @@ const googleSignIn = () => {
       formError.value = event.data.error
       return
     }
-    setLoginLoading(true)
-    try {
-      const result = await authStore.exchangeGoogleCode(event.data.code)
-      if (result?.requiresOtp) return
-      await navigateAfterAuthentication()
-    } catch (error) {
-      if (viewActive) {
-        formError.value = error.response?.data?.message || 'Google sign-in could not be completed. Please try again.'
-      }
-    } finally {
-      setLoginLoading(false)
-    }
+    await completeGoogleSignIn(event.data.code)
   }
   window.addEventListener('message', googleMessageHandler)
 }
@@ -295,7 +338,9 @@ const registrationComplete = () => {
       </aside>
     </template>
   </WebsitePublicHome>
-  <div v-else-if="clientPlatform === 'mobile'" class="app-login">
+  <div v-else-if="clientPlatform === 'mobile'" class="app-login" :style="{ '--campus-image': `url(${desktopBuildingUrl})` }">
+    <!-- The Website's campus photo, slowly drifting behind the sign-in sheet. -->
+    <div class="app-login-backdrop" aria-hidden="true"><span></span></div>
     <header class="app-login-brand">
       <img :src="logoUrl" alt="" width="1254" height="1254" />
       <h1>CDM Portal</h1>
@@ -340,6 +385,16 @@ const registrationComplete = () => {
         </label>
         <button class="app-login-submit" type="submit" :disabled="isLoading">
           <span v-if="isLoading" class="app-login-spinner" aria-hidden="true"></span>{{ isLoading ? 'Signing in…' : 'Sign in' }}
+        </button>
+        <div class="app-login-or" aria-hidden="true"><span>or</span></div>
+        <button class="app-login-google" type="button" :disabled="isLoading || googleSigningIn" @click="googleSignIn">
+          <svg class="google-sign-in-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.24-.2-1.79H12v3.4h5.52a4.71 4.71 0 0 1-2.05 3.09l-.02.11 2.98 2.31.21.02c1.94-1.79 2.96-4.43 2.96-7.14Z" />
+            <path fill="#34A853" d="M12 22c2.7 0 4.97-.89 6.63-2.43l-3.17-2.45c-.85.58-2 1-3.46 1a6.01 6.01 0 0 1-5.68-4.15l-.11.01-3.1 2.4-.04.11A10 10 0 0 0 12 22Z" />
+            <path fill="#FBBC05" d="M6.32 13.97A6.16 6.16 0 0 1 6 12c0-.69.12-1.36.31-1.97v-.12L3.18 7.47l-.1.05A10 10 0 0 0 2 12c0 1.61.38 3.14 1.07 4.49l3.25-2.52Z" />
+            <path fill="#EA4335" d="M12 5.88c1.88 0 3.15.81 3.88 1.49l2.82-2.76A9.57 9.57 0 0 0 12 2a10 10 0 0 0-8.93 5.52l3.24 2.51A6.03 6.03 0 0 1 12 5.88Z" />
+          </svg>
+          <span>{{ googleSigningIn ? 'Opening Google…' : 'Continue with Google' }}</span>
         </button>
       </form>
       <div class="app-login-footer">

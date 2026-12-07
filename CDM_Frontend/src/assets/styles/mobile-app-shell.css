@@ -1,19 +1,152 @@
-/* Android app shell (html.cdm-app-shell): the shared pages, tightened for a phone screen under an
-   app bar. Only loaded by MobileAppShell.vue, so the Website is unaffected. */
+/* Android app shell (html.cdm-app-shell): the shared pages, restyled to feel like a phone app
+   under an app bar. Only loaded by MobileAppShell.vue, so the Website is unaffected.
+   Principle: fewer boxes. Content sits on the page; only things you act on get a surface. */
 
-/* The app bar already shows the page title; the page's own large heading becomes a compact line. */
-html.cdm-app-shell .app-shell-android :is(.website-page-heading, .website-module-header) { margin-bottom: 14px; }
-html.cdm-app-shell .app-shell-android :is(.website-page-heading, .website-module-header) h1 { font-size: 1.15rem; line-height: 1.3; letter-spacing: 0; }
-html.cdm-app-shell .app-shell-android :is(.website-page-heading, .website-module-header) :is(.eyebrow, .website-module-meta) { display: none; }
+/* ---------- Native feel ---------- */
+html.cdm-app-shell { scrollbar-width: none; overscroll-behavior-y: none; }
+html.cdm-app-shell::-webkit-scrollbar, html.cdm-app-shell body::-webkit-scrollbar { display: none; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(button, a, [role='button'], summary) { transition: transform 140ms ease, background-color 160ms ease, color 160ms ease, box-shadow 180ms ease, opacity 160ms ease; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(button, [role='button'], .website-quick-action):not(:disabled):active { transform: scale(.97); filter: none; }
 
-/* Cards read as app surfaces: softer corners, no heavy shadows, full width. */
-html.cdm-app-shell .app-shell-android :is(.website-section-panel, .website-stat-card, .website-academic-record-card, .website-activity-panel) {
-  border-radius: 18px;
+/* Sections fade up as they appear (also when data arrives after a skeleton). */
+@keyframes app-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+html.cdm-app-shell .app-screen > * > :is(header, section, article, div, nav, form, ul, ol, aside) { animation: app-rise 420ms cubic-bezier(.2, 0, 0, 1) both; }
+html.cdm-app-shell .app-screen > * > :nth-child(2) { animation-delay: 50ms; }
+html.cdm-app-shell .app-screen > * > :nth-child(3) { animation-delay: 100ms; }
+html.cdm-app-shell .app-screen > * > :nth-child(4) { animation-delay: 150ms; }
+html.cdm-app-shell .app-screen > * > :nth-child(5) { animation-delay: 200ms; }
+html.cdm-app-shell .app-screen > * > :nth-child(n+6) { animation-delay: 240ms; }
+
+/* ---------- Page intro: the app bar already names the page ---------- */
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.website-page-heading, .website-module-header, .dr-page-header) { margin: 0 0 16px; padding: 4px 2px 0; border: 0; background: none; box-shadow: none; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.website-page-heading, .website-module-header, .dr-page-header)::after { display: none; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.website-page-heading, .website-module-header, .dr-page-header) :is(.eyebrow, .website-module-meta, .website-eyebrow, .dr-eyebrow) { display: none; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.website-page-heading, .website-module-header, .dr-page-header) h1 { margin: 0 0 4px; font-size: 1.05rem; line-height: 1.3; letter-spacing: 0; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.website-page-heading, .website-module-header, .dr-page-header) p { margin: 0; font-size: .86rem; line-height: 1.5; color: var(--website-muted); }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .dr-page-header > div:first-child > :first-child:not(h1) { display: none; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.website-module-actions, .dr-page-actions) { margin-top: 12px; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.website-module-actions, .dr-page-actions) :is(button, a) { min-height: 46px; border-radius: 999px; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .website-module-header + :is(hr, .website-divider) { display: none; }
+
+/* ---------- Stat boxes become a 2-column grid of compact tiles ---------- */
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.dashboard-stat-grid, .grading-summary, .dr-summary-row) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.dashboard-stat-grid, .grading-summary, .dr-summary-row) > :is(article, div) {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+  padding: 14px 14px 13px;
+  border: 0;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--website-ink) 6%, transparent);
   box-shadow: none;
 }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.dashboard-stat-grid, .grading-summary, .dr-summary-row) > :first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.dashboard-stat-grid, .grading-summary, .dr-summary-row) > :is(article, div)::before { position: absolute; top: 0; left: 14px; width: 26px; height: 3px; border-radius: 0 0 3px 3px; background: var(--website-emerald, #059669); content: ''; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.dashboard-stat-grid, .grading-summary, .dr-summary-row) > :is(article, div):nth-child(3n+1)::before { background: var(--website-gold, #d9ad36); }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.dashboard-stat-grid, .grading-summary, .dr-summary-row) > :is(article, div)::after { display: none; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.dashboard-stat-grid, .grading-summary, .dr-summary-row) :is(span, small, h3, p, dt):first-child,
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .dashboard-stat-grid .website-stat-card > span:first-child + span { margin: 0 0 6px; color: var(--website-muted); font-size: .7rem; font-weight: 800; letter-spacing: .06em; line-height: 1.3; text-transform: uppercase; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.dashboard-stat-grid, .grading-summary, .dr-summary-row) strong { display: block; margin: 0; font-size: 1.3rem; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.dashboard-stat-grid, .grading-summary, .dr-summary-row) :is(small, em, p):not(:first-child) { display: -webkit-box; margin-top: 4px; overflow: hidden; color: var(--website-muted); font-size: .74rem; font-style: normal; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 
-/* Tables scroll sideways inside their card rather than widening the screen. */
-html.cdm-app-shell .app-shell-android :is(.website-data-table, .grading-table-wrap) { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+/* ---------- Containers: flat sections instead of boxes in boxes ---------- */
+/* Outer wrappers lose their frame so their contents sit directly on the page. */
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(
+  .dr-filter-bar, .website-filter-toolbar, .settings .layout > .content > article, .student-requests-panel,
+  .dr-table-panel, .enrollment-history, .student-pending-grades, .historical-student-grades
+) { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 
-/* Bigger touch targets for form controls. */
-html.cdm-app-shell .app-shell-android :is(input:not([type='checkbox']):not([type='radio']), select, textarea) { min-height: 46px; font-size: 16px; }
+/* Cards that hold one thing keep a soft surface, without borders or shadows. */
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.en-card, .website-section-panel, .website-activity-panel, .website-academic-record-card, .ui4-grade-context, .dr-panel) {
+  margin-bottom: 14px;
+  padding: 16px;
+  border: 0;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--website-ink) 5%, transparent);
+  box-shadow: none;
+}
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .en-card .en-card { padding: 0; background: transparent; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .website-activity-panel > header { display: grid; justify-items: start; gap: 2px; padding: 0 0 10px; border: 0; background: none; text-align: left; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .website-activity-panel > header h2 { margin: 0; font-size: 1.02rem; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .website-activity-panel .activity-content { padding: 0; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .website-activity-panel .activity-content > :is(div, p, ul, .website-empty-state) { padding: 0; border: 0; background: transparent; box-shadow: none; text-align: left; color: var(--website-muted); }
+
+/* App bar bell: a round icon button like the others, not a square tile. */
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .app-bar .icon-button.bell-trigger { width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; box-shadow: none; color: var(--website-ink); }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .app-bar .icon-button.bell-trigger:active { background: var(--website-hover, rgba(127, 127, 127, .14)); }
+
+/* Field groups inside a card become a plain list with hairline dividers. */
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.en-grid, .student-profile-facts) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.en-grid, .student-profile-facts) > div { margin: 0; padding: 11px 0; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--website-ink) 9%, transparent); border-radius: 0; background: transparent; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.en-grid, .student-profile-facts) > div:last-child { border-bottom: 0; }
+
+/* Filters: compact two-column fields, no frame. */
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.dr-filter-bar, .website-filter-toolbar) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.dr-filter-bar, .website-filter-toolbar) > :first-child { grid-column: 1 / -1; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.dr-filter-bar, .website-filter-toolbar) label { font-size: .72rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--website-muted); }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(input:not([type='checkbox']):not([type='radio']):not(.app-search-field), select, textarea) { min-height: 48px; border-color: transparent; border-radius: 16px; background-color: color-mix(in srgb, var(--website-ink) 7%, transparent); font-size: 16px; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(input:not([type='checkbox']):not([type='radio']):not(.app-search-field), select, textarea):focus { border-color: var(--website-emerald, #059669); box-shadow: 0 0 0 3px color-mix(in srgb, var(--website-emerald, #059669) 22%, transparent); }
+
+/* Empty states: friendly, centred, no frame. */
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .website-empty-state { padding: 28px 16px; border: 0; border-radius: 22px; background: transparent; text-align: center; }
+
+/* ---------- Dashboard ---------- */
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .student-enrollment-hero { margin-bottom: 18px; padding: 20px 18px; border: 0; border-radius: 28px; box-shadow: 0 16px 40px rgba(4, 32, 23, .28); }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .student-enrollment-window { padding: 12px 0 0; border: 0; border-top: 1px solid rgba(255, 255, 255, .14); border-radius: 0; background: transparent; }
+/* The enrollment steps read across, like an app stepper, instead of a stacked list of boxes. */
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .student-enrollment-progress { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin-top: 16px; padding: 0; border: 0; background: transparent; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .student-enrollment-progress::before { position: absolute; top: 14px; right: 16%; left: 16%; height: 2px; background: rgba(255, 255, 255, .2); content: ''; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .student-enrollment-progress li { position: relative; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0; border: 0; background: transparent; text-align: center; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .student-enrollment-progress li > span { position: relative; z-index: 1; width: 30px; height: 30px; flex: none; box-shadow: 0 0 0 4px rgba(4, 32, 23, .55); }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .student-enrollment-progress li strong { font-size: .78rem; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .student-enrollment-progress li small { font-size: .66rem; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .student-enrollment-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .student-enrollment-actions :is(a, button) { min-height: 46px; border-radius: 999px; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .student-dashboard-profile { border: 0; border-radius: 26px; box-shadow: none; }
+
+/* Quick actions: a 2-column grid of tappable tiles. */
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .dashboard-section-heading { margin: 6px 2px 10px; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .dashboard-section-heading > span { display: none; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .dashboard-action-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .website-quick-action { min-height: 112px; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 14px; border: 0; border-radius: 22px; background: color-mix(in srgb, var(--website-ink) 6%, transparent); box-shadow: none; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .website-quick-action span { display: grid; gap: 4px; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .website-quick-action strong { font-size: .92rem; line-height: 1.25; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .website-quick-action small { display: -webkit-box; overflow: hidden; font-size: .74rem; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .website-quick-action b { order: -1; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--website-emerald, #059669) 18%, transparent); color: var(--website-emerald-strong, var(--website-emerald, #059669)); }
+
+/* ---------- Settings ---------- */
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .settings.website-settings-workspace { padding: 0; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .settings-profile-banner { border: 0; border-radius: 26px; box-shadow: none; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .settings .layout > aside { padding: 4px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--website-ink) 7%, transparent); }
+
+/* ---------- In-page tab bars: the same sliding-pill look as the app bar tabs ---------- */
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.en-petitions-tabs, .professor-view-tabs, .submission-tabs) { display: flex; gap: 2px; padding: 4px; overflow-x: auto; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--website-ink) 7%, transparent); scrollbar-width: none; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.en-petitions-tabs, .professor-view-tabs, .submission-tabs) [role='tab'] { flex: 1 0 auto; min-height: 36px; border: 0; border-radius: 999px; background: transparent; color: var(--website-muted); font-weight: 700; box-shadow: none; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.en-petitions-tabs, .professor-view-tabs, .submission-tabs) [role='tab'][aria-selected='true'] { background: var(--website-emerald, #059669); color: #fff; box-shadow: 0 6px 16px color-mix(in srgb, var(--website-emerald, #059669) 40%, transparent); }
+
+/* Tables scroll sideways inside their section rather than widening the screen. */
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(.website-data-table, .grading-table-wrap) { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+@media (prefers-reduced-motion: reduce) {
+  html.cdm-app-shell .app-screen > * > * { animation: none !important; }
+  html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell :is(button, a, [role='button'], summary) { transition: none; }
+}
+
+/* The Documents page title repeats the app bar title word for word. */
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .dr-page-header h1 { display: none; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .dr-records-heading { padding: 4px 2px 10px; border: 0; background: transparent; }
+
+/* Schedule views (Cards / Timetable / List): one pill switch on a single row; Print stays a quiet text button. */
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .schedule-view-switcher { display: flex; flex-flow: row nowrap; align-items: center; gap: 2px; padding: 4px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--website-ink) 7%, transparent); box-shadow: none; overflow-x: auto; scrollbar-width: none; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .schedule-view-switcher button { flex: 1 0 auto; width: auto; min-height: 36px; margin: 0; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--website-muted); font-size: .84rem; font-weight: 700; box-shadow: none; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .schedule-view-switcher button.active { background: var(--website-emerald, #059669); color: #fff; box-shadow: 0 6px 16px color-mix(in srgb, var(--website-emerald, #059669) 40%, transparent); }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .schedule-view-switcher button.en-secondary { flex: 0 0 auto; color: var(--website-emerald, #059669); }
+
+/* Settings categories: a pill row that scrolls sideways from its start, never clipped on the left. */
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .settings .layout > aside { display: flex; flex-flow: row nowrap; justify-content: flex-start; gap: 2px; overflow-x: auto; scroll-padding-inline: 4px; scrollbar-width: none; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .settings .layout > aside > button { flex: 0 0 auto; min-height: 44px; padding: 6px 16px 6px 12px; border: 0; border-radius: 999px; background: transparent; box-shadow: none; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .settings .layout > aside > button::before { display: none; }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .settings .layout > aside > button.active { background: var(--website-emerald, #059669); color: #fff; box-shadow: 0 6px 16px color-mix(in srgb, var(--website-emerald, #059669) 40%, transparent); }
+html.cdm-app-shell.website-ui-2-client .app-shell-android.website-ui-2-shell .settings .layout > aside > button.active :is(strong, small, svg) { color: #fff; }

@@ -86,7 +86,7 @@ test('homepage is responsive, theme-aware, reduced-motion safe, and isolated fro
   // Only the Website build compiles the homepage; the Android app and Desktop have their own sign-in screens.
   assert.match(login, /const WebsitePublicHome = import\.meta\.env\.VITE_CDM_CLIENT === 'web'\s*\? defineAsyncComponent\(\(\) => import\('\.\.\/components\/public\/WebsitePublicHome\.vue'\)\)\s*: null/)
   assert.match(login, /<WebsitePublicHome v-if="WebsitePublicHome"/)
-  assert.match(login, /<div v-else-if="clientPlatform === 'mobile'" class="app-login">/)
+  assert.match(login, /<div v-else-if="clientPlatform === 'mobile'" class="app-login"[^>]*>/)
   assert.match(login, /<div v-else-if="clientPlatform === 'desktop'" class="desktop-login-page">/)
   assert.match(login, /<div v-else class="public-page">/)
   assert.match(dashboard, /<WebsiteAppShell v-else-if="isWebsitePresentation" \/>/)

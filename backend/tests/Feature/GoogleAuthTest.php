@@ -198,6 +198,53 @@ class GoogleAuthTest extends TestCase
         }
     }
 
+    public function test_the_android_app_signs_in_with_google_through_an_app_link_bound_to_its_secret(): void
+    {
+        config([
+            'services.google.client_id' => 'test-google-client-id',
+            'services.google.client_secret' => 'test-google-client-secret',
+            'services.google.redirect' => 'http://localhost:8000/auth/google/callback',
+        ]);
+        $verifier = str_repeat('v', 64);
+        $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+
+        // The app must send a challenge; the Website popup flow does not need one.
+        $this->get('/auth/google/redirect?client=mobile')->assertSessionHasErrors('challenge');
+        $this->get('/auth/google/redirect?client=mobile&challenge='.$challenge)->assertRedirect();
+        $this->assertSame('mobile', session('google_auth_client'));
+        $this->assertSame($challenge, session('google_auth_challenge'));
+
+        // Google returns to the server, which hands the code back to the app through its app link.
+        $student = $this->user(Role::STUDENT, 'app-student@example.com');
+        \Laravel\Socialite\Facades\Socialite::fake('google', (new \Laravel\Socialite\Two\User)->map(['id' => 'google-app-student', 'email' => 'app-student@example.com'])->setRaw(['email_verified' => true]));
+        $page = $this->withSession(['google_auth_client' => 'mobile', 'google_auth_challenge' => $challenge])->get('/auth/google/callback')->assertOk();
+        preg_match('#edu\.cdm\.portal://google-auth\?code=([A-Za-z0-9]{64})#', $page->getContent(), $match);
+        $this->assertNotEmpty($match[1] ?? null, 'The callback page must return the code to the app link.');
+        $code = $match[1];
+
+        // Without the app's secret the code is useless, even to another app that caught the link.
+        $handoff = Cache::get('google-auth-handoff:'.hash('sha256', $code));
+        $this->withHeader('X-CDM-Client', 'mobile')->postJson('/api/auth/google/exchange', ['code' => $code, 'verifier' => str_repeat('x', 64)])->assertUnauthorized();
+        Cache::put('google-auth-handoff:'.hash('sha256', $code), $handoff, now()->addMinute());
+        $this->withHeader('X-CDM-Client', 'mobile')->postJson('/api/auth/google/exchange', ['code' => $code])->assertUnauthorized();
+        Cache::put('google-auth-handoff:'.hash('sha256', $code), $handoff, now()->addMinute());
+
+        config(['mail.default' => 'smtp']);
+        Mail::fake();
+        $this->withHeader('X-CDM-Client', 'mobile')->postJson('/api/auth/google/exchange', ['code' => $code, 'verifier' => $verifier])
+            ->assertAccepted()->assertJsonPath('data.requires_otp', true)->assertJsonMissingPath('data.token');
+        $this->assertSame($student->id, User::query()->where('google_subject_id', 'google-app-student')->value('id'));
+    }
+
+    public function test_a_failed_app_sign_in_returns_the_reason_to_the_app(): void
+    {
+        $page = $this->withSession(['google_auth_client' => 'mobile', 'google_auth_challenge' => str_repeat('c', 43)])
+            ->get('/auth/google/callback');
+
+        // Socialite has no Google state here, so the sign-in fails and the app is told why.
+        $page->assertUnauthorized()->assertSee('edu.cdm.portal://google-auth?error=', false)->assertDontSee('code=', false);
+    }
+
     private function user(string $roleName, string $email): User
     {
         $role = Role::firstOrCreate(['role_name' => $roleName]);
