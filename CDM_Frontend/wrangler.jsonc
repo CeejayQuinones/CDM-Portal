@@ -1,0 +1,10 @@
+{
+  // Cloudflare Worker that serves the built website (static files only, no server code).
+  "name": "cdmportal",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./dist",
+    // Vue Router uses real paths (/login, /dashboard): unknown paths get index.html.
+    "not_found_handling": "single-page-application"
+  }
+}
