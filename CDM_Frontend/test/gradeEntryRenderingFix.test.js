@@ -47,7 +47,7 @@ test('website gradesheet scrolls as one fixed-layout table and wraps essential l
   const canonicalStart = css.indexOf('/* The colgroup and gradeTableModel are the sole source')
   const canonical = css.slice(canonicalStart, css.indexOf('.grade-entry-criteria {', canonicalStart))
 
-  assert.match(canonical, /\.registrar-inspired-grid \{[\s\S]*min-width: var\(--grade-table-width\);[\s\S]*table-layout: fixed;[\s\S]*width: var\(--grade-table-width\);/)
+  assert.match(canonical, /\.registrar-inspired-grid \{[\s\S]*min-width: var\(--grade-table-width\);[\s\S]*table-layout: fixed;[\s\S]*width: max\(100%, var\(--grade-table-width\)\);/)
   assert.match(css, /\.grade-entry-sheet \.grade-sheet-scroll \{[\s\S]*scrollbar-gutter: stable;/)
   assert.match(canonical, /\.grade-category-heading,[\s\S]*overflow-wrap: anywhere;[\s\S]*white-space: normal;/)
   assert.match(canonical, /\.grade-sheet-assessment > span \{[\s\S]*overflow-wrap: anywhere;[\s\S]*white-space: normal;/)

@@ -350,6 +350,22 @@ class LargeDatasetSeederTest extends TestCase
         $enrolledCount = DB::table('generated_data_records')->where('dataset_key', LargeDatasetSeeder::DATASET_KEY)
             ->where('record_type', 'enrollments')->count();
         $this->assertGreaterThan(3_500, $enrolledCount);
+        $generatedStudents = DB::table('students')->join('users', 'users.id', '=', 'students.user_id')
+            ->join('courses', 'courses.id', '=', 'students.course_id')
+            ->whereIn('students.id', DB::table('generated_data_records')
+                ->where('dataset_key', LargeDatasetSeeder::DATASET_KEY)
+                ->where('record_type', 'students')->select('record_id'))
+            ->get(['students.id', 'students.student_number', 'students.year_level', 'students.student_status', 'users.status as account_status', 'courses.years']);
+        $delayedBatch = $generatedStudents->filter(fn ($student) => str_starts_with($student->student_number, '22-'));
+        $this->assertCount(250, $delayedBatch);
+        $this->assertTrue($delayedBatch->every(fn ($student) => $student->student_status === 'irregular'
+            && $student->account_status === 'active' && (int) $student->year_level === (int) $student->years));
+        $this->assertSame(0, $delayedBatch->pluck('id')->diff(DB::table('enrollment_applications')->pluck('student_id'))->count(),
+            'Every delayed 2022 student applied for this term.');
+        $this->assertGreaterThan(225, $delayedBatch->pluck('id')->intersect(DB::table('enrollments')->pluck('student_id'))->count());
+        $this->assertTrue($generatedStudents->where('account_status', 'inactive')
+            ->every(fn ($student) => in_array($student->student_status, ['transferred', 'dropped'], true)));
+        $this->assertGreaterThan(0, $generatedStudents->where('account_status', 'inactive')->count());
         $this->assertSame($enrolledCount * 4, DB::table('generated_data_records')
             ->where('dataset_key', LargeDatasetSeeder::DATASET_KEY)
             ->where('record_type', 'enrollment_subjects')->count());

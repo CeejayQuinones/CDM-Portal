@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 // Student "Subject petitions" page (Enrollment → Petitions).
 // One place for back subjects: where each was failed, what happens next, the class once added,
 // a one-step retake request, requests to open an unoffered subject, and a tracked history.
@@ -206,7 +207,7 @@ onBeforeUnmount(() => { requestSequence++ })
     </div>
 
     <p v-if="error" class="sp-message is-bad" role="alert">{{ error }}</p>
-    <p v-if="notice" class="sp-message is-good" role="status">{{ notice }}</p>
+    <StatusToast v-model="notice" />
     <p v-if="loading && !workspace" class="sp-muted" role="status">Loading your petitions…</p>
 
     <template v-if="workspace">

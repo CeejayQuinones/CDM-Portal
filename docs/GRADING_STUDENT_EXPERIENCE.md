@@ -59,3 +59,5 @@ Registrar sets grading windows
 → Student may open an optional grade-concern conversation with the sheet's Professor.
 
 This completes the Grading module. A future institutional policy may configure grade points, remarks, and GWA, but that policy is not inferred by this implementation.
+
+> **Update (December 2026):** GWA, a complete grading scale, Midterm submission and release-date visibility are now implemented. See `GRADING_IMPROVEMENTS_2026-12.md`; the GWA rules above that say it is unavailable apply only until an active grading scale is saved.

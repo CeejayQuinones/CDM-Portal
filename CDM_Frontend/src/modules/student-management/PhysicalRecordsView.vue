@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PaginationControls from '../../components/PaginationControls.vue'
@@ -399,7 +400,7 @@ onBeforeUnmount(() => {
     </button>
   </section>
 
-  <p v-if="success" class="notice success" role="status">{{ success }}</p>
+  <StatusToast v-model="success" />
   <p v-if="error" class="notice error" role="alert">{{ error }} <button type="button" @click="loadCabinets">Retry</button></p>
 
   <section v-if="showCreateForm" class="records-panel create-panel">

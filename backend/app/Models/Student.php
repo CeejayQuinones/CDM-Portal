@@ -25,6 +25,12 @@ class Student extends Model
         'status_source',
     ];
 
+    protected static function booted(): void
+    {
+        // Document Types set to "Hard copy required from every student" apply to new Students too.
+        static::created(fn (Student $student) => app(\App\Services\StudentRecords\HardCopyDefaultService::class)->forNewStudent($student));
+    }
+
     protected function casts(): array
     {
         return [

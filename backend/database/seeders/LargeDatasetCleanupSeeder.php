@@ -9,6 +9,9 @@ use LogicException;
 
 class LargeDatasetCleanupSeeder extends Seeder
 {
+    /** Written only by AcademicStandingService, never by a staff member. */
+    private const AUTOMATIC_STANDING_ACTION = 'student_status_auto_changed';
+
     public function run(): void
     {
         if (app()->environment('production')) {
@@ -82,6 +85,17 @@ class LargeDatasetCleanupSeeder extends Seeder
                     $edges[] = [$table, ...$edge];
                 }
             }
+            // Automatic academic-standing changes are the system reacting to the fixture's own seeded
+            // grades, not staff activity, so they do not protect a generated Student; they go with it.
+            $automaticAudit = [];
+            if (in_array('student_record_audit_events', $tables, true)) {
+                foreach (array_chunk(array_keys($owned['students'] ?? []), 500) as $ids) {
+                    foreach (DB::table('student_record_audit_events')->whereIn('student_id', $ids)
+                        ->where('action', self::AUTOMATIC_STANDING_ACTION)->lockForUpdate()->pluck('id') as $id) {
+                        $automaticAudit[$id] = true;
+                    }
+                }
+            }
             // Materialize references once, then propagate protection to ancestors.
             $references = [];
             foreach ($edges as [$child, $column, $parent, $condition]) {
@@ -92,6 +106,9 @@ class LargeDatasetCleanupSeeder extends Seeder
                         $query->where($condition[0], $condition[1]);
                     }
                     foreach ($query->lockForUpdate()->get($hasId ? ['id', $column] : [$column]) as $row) {
+                        if ($child === 'student_record_audit_events' && $parent === 'students' && isset($automaticAudit[$row->id])) {
+                            continue;
+                        }
                         $references[] = [$child, $hasId ? $row->id : null, $parent, $row->{$column}];
                     }
                 }
@@ -124,6 +141,13 @@ class LargeDatasetCleanupSeeder extends Seeder
                 if (in_array('personal_access_tokens', $tables, true)) {
                     $deleted['personal_access_tokens'] = ($deleted['personal_access_tokens'] ?? 0)
                         + DB::table('personal_access_tokens')->where('tokenable_type', 'App\\Models\\User')->whereIn('tokenable_id', $ids)->delete();
+                }
+            }
+            if ($automaticAudit !== []) {
+                foreach (array_chunk(array_keys($deletable['students'] ?? []), 500) as $ids) {
+                    $deleted['student_record_audit_events'] = ($deleted['student_record_audit_events'] ?? 0)
+                        + DB::table('student_record_audit_events')->whereIn('student_id', $ids)
+                            ->where('action', self::AUTOMATIC_STANDING_ACTION)->delete();
                 }
             }
             $pending = array_filter($deletable);

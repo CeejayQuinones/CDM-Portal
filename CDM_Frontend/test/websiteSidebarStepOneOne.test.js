@@ -27,7 +27,7 @@ test('website navigation state is account-scoped and restores the collapsed pref
 test('web client switches to a dedicated architecture while non-web keeps the legacy shell', async () => {
   const [layout, shell] = await Promise.all([read('src/layouts/DashboardLayout.vue'), read('src/layouts/WebsiteAppShell.vue')])
   assert.match(layout, /const isWebsitePresentation = clientPlatform === 'web'/)
-  assert.match(layout, /<WebsiteAppShell v-if="isWebsitePresentation"/)
+  assert.match(layout, /<WebsiteAppShell v-else-if="isWebsitePresentation"/)
   assert.match(layout, /<div v-else class="app-shell"/)
   for (const component of ['WebsiteNavigationRail', 'WebsiteTopbar', 'WebsiteMobileNavigation']) assert.match(shell, new RegExp(component))
   assert.doesNotMatch(shell, /WebsiteNavigationPanel/)

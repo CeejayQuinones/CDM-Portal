@@ -363,7 +363,10 @@ router.beforeEach(async (to) => {
     })
   }
 
-  if (to.matched.some((record) => record.meta.guestOnly) && authStore.isAuthenticated)
+  // A Registrar-visit link from an e-mail (#/login?visit=…) still opens that visit's status when
+  // the browser is signed in to another account; closing it removes the query and leaves Sign in.
+  const openingVisitLink = to.name === 'login' && clientPlatform === 'web' && typeof to.query.visit === 'string' && to.query.visit !== ''
+  if (to.matched.some((record) => record.meta.guestOnly) && authStore.isAuthenticated && !authStore.signingOut && !openingVisitLink)
     return landingForRole(authStore.currentRole)
   if (!to.matched.some((record) => record.meta.requiresAuth)) return true
   if (!authStore.isAuthenticated) return { name: 'login', query: { redirect: to.fullPath } }

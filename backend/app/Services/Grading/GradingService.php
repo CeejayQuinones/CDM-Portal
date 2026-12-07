@@ -517,6 +517,9 @@ class GradingService
     private function assertOpen(GradeSheet $sheet, ?string $period): void
     {
         abort_unless(in_array($period, ['midterm', 'finals'], true), 422, 'A valid grading period is required.');
+        // A submitted, approved or published Midterm is frozen so the final grade matches what Students saw.
+        abort_if($period === 'midterm' && in_array($sheet->midterm_status, GradingMidtermService::LOCKING, true), 409,
+            'The Midterm grades were submitted and are locked. Ask the Registrar to return the Midterm to change them.');
         if ($sheet->status === 'returned') {
             return;
         }

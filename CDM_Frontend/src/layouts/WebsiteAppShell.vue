@@ -62,7 +62,7 @@ const handleViewport = event => {
   if (event.matches) closeMobile()
   notifyLayout()
 }
-const logout = async () => { await authStore.logout(); await router.replace({ name: 'login' }) }
+const logout = () => authStore.signOut(router)
 const saveStudentTheme = theme => {
   if (authStore.currentRole === 'Student') apiClient.patch('/student/settings/preferences', { appearance: theme }).catch(() => {})
 }

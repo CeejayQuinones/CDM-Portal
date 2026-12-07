@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import AdmissionStaffWorkspace from './components/AdmissionStaffWorkspace.vue'
 import AdmissionDialog from './components/AdmissionDialog.vue'
 import { computed, onMounted, ref } from 'vue'
@@ -26,7 +27,7 @@ onMounted(load)
 </script>
 <template>
 <AdmissionStaffWorkspace title="Exams" description="One general entrance exam per cycle. Every program uses the same general question bank.">
-  <p v-if="error" role="alert" class="placeholder-panel panel">{{ error }}</p><p v-if="saved" role="status" class="placeholder-panel panel">{{ saved }}</p>
+  <p v-if="error" role="alert" class="placeholder-panel panel">{{ error }}</p><StatusToast v-model="saved" />
   <div class="admission-exam-cyclebar"><label><span>Admission cycle</span><select v-model="selected" :disabled="busy" @change="form = null"><option v-for="exam in exams" :key="exam.cycle_id" :value="exam.cycle_id">{{ exam.cycle }} · {{ exam.cycle_status }}</option></select></label><button class="admission-quiet-action" :disabled="busy" @click="load">Reload</button><span v-if="current" class="badge" :class="{ positive: current.cycle_status === 'open' }">{{ current.cycle_status }}</span></div>
   <p v-if="!busy && !exams.length" class="placeholder-panel panel">Create an Admission cycle below to configure its exam.</p>
   <div v-if="policy" class="admission-exam-workspace">

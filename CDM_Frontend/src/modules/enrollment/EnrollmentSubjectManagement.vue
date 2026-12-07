@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { apiClient } from '../../services/apiClient'
@@ -127,7 +128,7 @@ onBeforeRouteLeave(() => closeManageMenu())
 <template>
   <section class="en-staff-modern en-subject-catalog">
     <header class="en-modern-header"><div><p>Enrollment management</p><h1>Subjects</h1><span>Manage the curriculum-specific catalog used by Enrollment, Scheduling, prerequisites, and grading.</span></div><button class="en-modern-primary" :disabled="busy" @click="openCreate">Add Subject</button></header>
-    <div v-if="error" class="en-modern-feedback error" role="alert"><span>{{ error }}</span><button :disabled="busy" @click="load">Retry</button></div><p v-if="notice" class="en-modern-feedback success" role="status">{{ notice }}</p><p v-if="busy" class="en-modern-loading" role="status">Loading subjects…</p>
+    <div v-if="error" class="en-modern-feedback error" role="alert"><span>{{ error }}</span><button :disabled="busy" @click="load">Retry</button></div><StatusToast v-model="notice" /><p v-if="busy" class="en-modern-loading" role="status">Loading subjects…</p>
     <template v-if="data">
       <form class="en-modern-toolbar en-subject-toolbar" @submit.prevent="apply">
         <label class="en-modern-search">Find a subject<input v-model.trim="filters.search" type="search" maxlength="100" placeholder="Subject code or name"></label>

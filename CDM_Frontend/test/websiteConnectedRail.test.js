@@ -41,5 +41,5 @@ test('sidebar motion is restrained, reduced-motion safe, and replaced by the mob
   assert.match(rail, /prefers-reduced-motion: reduce/)
   assert.match(rail, /max-width: 900px[^}]*website-navigation-rail \{ display: none;/)
   assert.match(shell, /website-route-enter-active,\.website-route-leave-active \{ transition: opacity 150ms ease;/)
-  assert.match(layout, /<WebsiteAppShell v-if="isWebsitePresentation" \/>/)
+  assert.match(layout, /<WebsiteAppShell v-else-if="isWebsitePresentation" \/>/)
 })

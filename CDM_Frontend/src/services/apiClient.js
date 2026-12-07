@@ -54,7 +54,8 @@ onlineApiClient.interceptors.response.use(
       error.response?.status,
       error.response?.data,
     )
-    if (error.response?.status === 401 && !error.config?.url?.includes('/login')) {
+    // A background sign-out reporting an already-ended token must not end a newer session.
+    if (error.response?.status === 401 && !error.config?.url?.includes('/login') && !error.config?.url?.endsWith('/logout')) {
       if (localStorage.getItem(AUTH_STORAGE_KEY) && !hasSignOutReason()) rememberSignOutReason('expired')
       localStorage.removeItem(AUTH_STORAGE_KEY)
       window.dispatchEvent(new Event('cdm:auth-invalidated'))

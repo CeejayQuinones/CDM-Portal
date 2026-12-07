@@ -245,7 +245,7 @@ load-test fixtures are not an approved production bank.
 The user's expressly authorized local dummy setup is manual only:
 
 ```sh
-cd /home/kenneth/projects/CDM_Portal/backend
+cd ~/projects/CDM_Portal/backend
 php artisan admission:dev-setup --dummy-bank
 ```
 

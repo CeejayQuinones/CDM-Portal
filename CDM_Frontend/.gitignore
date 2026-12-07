@@ -10,3 +10,6 @@ dist/
 node_modules/
 release/
 *.log
+
+# Signed Android release for the website download button (built separately, not stored in Git).
+public/downloads/*.apk

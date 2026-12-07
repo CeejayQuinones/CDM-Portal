@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, onMounted, onBeforeUnmount, reactive, ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import AcademicPageHeader from '../../components/AcademicPageHeader.vue'
@@ -116,7 +117,7 @@ onMounted(()=>{globalThis.window?.addEventListener?.('beforeunload',handleBefore
 <WebsiteModuleHeader v-if="isWebsitePresentation" class="enrollment-reference-header" eyebrow="Qualification phase" title="Student Enrollment" description="Review your verified academic identity, choose the correct enrollment classification, and submit the configured requirements for the active term." />
 <AcademicPageHeader v-else eyebrow="Enrollment" title="Your enrollment application" description="Confirm your academic information, choose your classification, and submit for review." />
 <p v-if="error" class="en-card" role="alert">{{ error }} <button :disabled="busy" @click="application ? open(application) : load()">Reload</button></p>
-<p v-if="notice" role="status">{{ notice }}</p><WebsiteLoadingState v-if="isWebsitePresentation && busy && !data" label="Loading enrollment workspace"/><p v-else-if="busy" role="status">Loading…</p>
+<StatusToast v-model="notice" /><WebsiteLoadingState v-if="isWebsitePresentation && busy && !data" label="Loading enrollment workspace"/><p v-else-if="busy" role="status">Loading…</p>
 <template v-if="data">
 <div class="en-card enrollment-status-card enrollment-reference-status"><div><small>Enrollment eligibility</small><h2>{{ data.admitted_guest ? 'Eligible for Enrollment' : data.academic_ready ? 'Academic record ready' : 'Academic review needed' }}</h2><p v-if="data.reason">{{ messages[data.reason] || 'Please contact the Registrar.' }}</p></div><template v-if="data.period"><div class="enrollment-reference-term"><small>Active academic term</small><h3>{{ termLabel(data.period) }}</h3><WebsiteStatusBadge v-if="isWebsitePresentation" :status="data.period.state"/><span v-else class="en-badge" :data-status="data.period.state">{{ label(data.period.state) }}</span><p>{{ new Date(data.period.opens_at).toLocaleString() }} – {{ new Date(data.period.closes_at).toLocaleString() }}</p></div></template></div>
 <div v-if="data.admitted_guest" class="en-card"><h2>{{ data.admission.name }}</h2><dl class="en-grid"><div><dt>Applicant number</dt><dd>{{ data.admission.applicant_number }}</dd></div><div><dt>Admitted program</dt><dd>{{ data.admission.course.course_name }}</dd></div><div><dt>Curriculum</dt><dd>{{ data.admission.curriculum.curriculum_name }}</dd></div><div><dt>Current role</dt><dd>Guest</dd></div><div><dt>Student identity</dt><dd>Not created yet</dd></div></dl></div>

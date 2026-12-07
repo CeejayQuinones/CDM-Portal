@@ -106,6 +106,41 @@ class LargeDatasetCleanupEnrollmentTest extends TestCase
         $this->assertDatabaseHas('enrollment_workflow_events', ['id' => $id]);
     }
 
+    public function test_automatic_standing_change_is_removed_with_its_generated_student(): void
+    {
+        $a = $this->fixture['target_application'];
+        $this->track('enrollment_applications', $a->id);
+        $id = $this->auditEvent($a->student_id, 'student_status_auto_changed');
+
+        $this->seed(LargeDatasetCleanupSeeder::class);
+
+        $this->assertDatabaseMissing('students', ['id' => $a->student_id]);
+        $this->assertDatabaseMissing('student_record_audit_events', ['id' => $id]);
+        $this->assertDatabaseCount('generated_data_records', 0);
+    }
+
+    public function test_staff_status_change_still_protects_the_generated_student(): void
+    {
+        $a = $this->fixture['target_application'];
+        $this->track('enrollment_applications', $a->id);
+        $automatic = $this->auditEvent($a->student_id, 'student_status_auto_changed');
+        $manual = $this->auditEvent($a->student_id, 'student_status_changed');
+
+        $this->seed(LargeDatasetCleanupSeeder::class);
+
+        $this->assertDatabaseHas('students', ['id' => $a->student_id]);
+        $this->assertDatabaseHas('student_record_audit_events', ['id' => $manual]);
+        $this->assertDatabaseHas('student_record_audit_events', ['id' => $automatic]);
+    }
+
+    private function auditEvent(int $studentId, string $action): int
+    {
+        return DB::table('student_record_audit_events')->insertGetId([
+            'student_id' => $studentId, 'actor_user_id' => $this->fixture['registrar']->id,
+            'action' => $action, 'metadata' => '{}', 'created_at' => now(),
+        ]);
+    }
+
     public function test_legacy_command_dry_run_protects_later_activity_and_is_repeatable(): void
     {
         $target = $this->fixture['target'];

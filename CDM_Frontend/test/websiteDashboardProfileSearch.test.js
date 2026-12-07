@@ -88,7 +88,7 @@ test('Dashboard profile expands in normal layout and responds to the authorized 
         const { descriptor } = parse(await readFile(path, 'utf8'), { filename: path })
         return { contents: compileScript(descriptor, { id: path, inlineTemplate: true }).content, loader: 'js' }
       })
-      builder.onLoad({ filter: /\/services\/apiClient\.js$/ }, () => ({ contents: `
+      builder.onLoad({ filter: /[\\/]services[\\/]apiClient\.js$/ }, () => ({ contents: `
         import { resolveApiAssetUrl } from '../utils/apiAssetUrl.js'
         export const apiClient = {}
         export const apiAssetUrl = path => resolveApiAssetUrl(path, 'https://api.example.test/api', 'https://portal.example.test/')
@@ -211,6 +211,6 @@ test('website-only shell preserves rail geometry while separating Profile, Setti
   assert.match(topbar, /prefers-reduced-motion: reduce/)
   assert.match(topbar, /calc\(100vw - 126px\)/)
   assert.match(shell, /website-route-enter-active,\.website-route-leave-active \{ transition: opacity 150ms ease;/)
-  assert.match(layout, /<WebsiteAppShell v-if="isWebsitePresentation" \/>/)
+  assert.match(layout, /<WebsiteAppShell v-else-if="isWebsitePresentation" \/>/)
   assert.match(layout, /<div v-else class="app-shell"/)
 })

@@ -36,21 +36,7 @@ class StudentService
             ->addSelect(['has_admission_record' => $this->admissionLinks->availabilitySubquery()])
             ->withExists('enrollmentApplications as has_enrollment_application')
             ->withExists('physicalRecordLocation as has_physical_record')
-            ->when($filters['search'] ?? null, fn (Builder $query, string $search) => $this->applySearch($query, $search))
-            ->when($filters['course'] ?? null, function ($query, string $course): void {
-                $query->where(function ($courseQuery) use ($course): void {
-                    $courseQuery->where('course_id', $course)
-                        ->orWhereHas('course', fn ($relationQuery) => $relationQuery->where('course_code', $course));
-                });
-            })
-            ->when($filters['year_level'] ?? null, fn ($query, int $yearLevel) => $query->where('year_level', $yearLevel))
-            ->when($filters['section'] ?? null, function ($query, string $section): void {
-                $query->where(function ($sectionQuery) use ($section): void {
-                    $sectionQuery
-                        ->whereHas('enrollments.section', fn ($relationQuery) => $relationQuery->where('section_name', 'like', "%{$section}%"))
-                        ->orWhereHas('enrollmentApplications.section', fn ($relationQuery) => $relationQuery->where('section_name', 'like', "%{$section}%"));
-                });
-            })
+            ->tap(fn (Builder $query) => $this->applyDirectoryFilters($query, $filters))
             ->when($filters['student_status'] ?? null, fn ($query, string $status) => $query->where('student_status', $status))
             ->when(($filters['physical_record_status'] ?? null) === 'available', fn (Builder $query) => $query->whereHas('physicalRecordLocation'))
             ->when(($filters['physical_record_status'] ?? null) === 'unavailable', fn (Builder $query) => $query->whereDoesntHave('physicalRecordLocation'))
@@ -103,6 +89,32 @@ class StudentService
         $student->setAttribute('physical_record_locator', $this->completeness->physicalLocator($student));
 
         return $student;
+    }
+
+    /**
+     * Name/number, program, year level and section: the directory filters, shared with the
+     * all-students grade list so both screens find the same students.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    public function applyDirectoryFilters(Builder $query, array $filters): Builder
+    {
+        return $query
+            ->when($filters['search'] ?? null, fn (Builder $query, string $search) => $this->applySearch($query, $search))
+            ->when($filters['course'] ?? null, function ($query, string $course): void {
+                $query->where(function ($courseQuery) use ($course): void {
+                    $courseQuery->where('course_id', $course)
+                        ->orWhereHas('course', fn ($relationQuery) => $relationQuery->where('course_code', $course));
+                });
+            })
+            ->when($filters['year_level'] ?? null, fn ($query, $yearLevel) => $query->where('year_level', (int) $yearLevel))
+            ->when($filters['section'] ?? null, function ($query, string $section): void {
+                $query->where(function ($sectionQuery) use ($section): void {
+                    $sectionQuery
+                        ->whereHas('enrollments.section', fn ($relationQuery) => $relationQuery->where('section_name', 'like', "%{$section}%"))
+                        ->orWhereHas('enrollmentApplications.section', fn ($relationQuery) => $relationQuery->where('section_name', 'like', "%{$section}%"));
+                });
+            });
     }
 
     private function applySearch(Builder $query, string $search): void

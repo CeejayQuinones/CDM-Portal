@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../../components/StatusToast.vue'
 import { computed, ref, watch } from 'vue'
 import AdmissionDialog from './AdmissionDialog.vue'
 import { useStepUpAuth } from '../../../composables/useStepUpAuth'
@@ -51,7 +52,7 @@ watch(() => props.applicantId, () => load(), { immediate: true })
   <section aria-labelledby="handoff-title" :aria-busy="loading || saving">
     <h3 id="handoff-title">Admission completion and Enrollment handoff</h3>
     <p v-if="loading" role="status">Checking completion eligibility...</p>
-    <p v-if="error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
+    <p v-if="error" role="alert">{{ error }}</p><StatusToast v-model="notice" />
     <button v-if="error" :disabled="loading || saving" @click="load()">Refresh eligibility</button>
     <template v-if="data && !loading">
       <div v-if="data.student" class="placeholder-panel panel"><h3>Existing Student identity preserved</h3><p>Student number: <strong>{{ data.student.student_number }}</strong></p><p>This applicant was converted under the earlier lifecycle. The Student account and Admission history remain unchanged.</p></div>

@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\GradingScale;
+use App\Services\Grading\GradingScaleService;
+use App\Services\Grading\GradingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -13,6 +15,29 @@ class GradingScaleController extends Controller
     public function index()
     {
         return $this->ok(GradingScale::query()->orderByDesc('max_percentage')->get());
+    }
+
+    /** What the Registrar needs to build a complete scale: the standard rows, allowed values and current gaps. */
+    public function options(GradingScaleService $scales)
+    {
+        $gaps = $scales->gaps();
+
+        return $this->ok([
+            'standard' => GradingScaleService::STANDARD,
+            'grade_points' => GradingScaleService::GRADE_POINTS,
+            'remarks' => GradingScaleService::REMARKS,
+            'gaps' => $gaps,
+            'complete' => $gaps === [],
+            'rounding' => 'Final grades are rounded half-up to a whole number before the scale is applied (74.50 becomes 75).',
+        ]);
+    }
+
+    /** Replace the whole active scale (the standard scale or the edited table). */
+    public function replace(Request $request, GradingScaleService $scales, GradingService $grading)
+    {
+        $input = $request->validate(['rows' => 'required|array|min:1|max:50', 'rows.*' => 'array']);
+
+        return $this->ok($scales->replace($input['rows'], $request->user(), $grading));
     }
 
     public function store(Request $request)

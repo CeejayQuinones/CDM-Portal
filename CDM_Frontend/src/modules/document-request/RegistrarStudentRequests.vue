@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import PaginationControls from '../../components/PaginationControls.vue'
@@ -314,7 +315,7 @@ defineExpose({ refresh, contextQuery: () => ({ studentSearch: search.value, stud
         <CdmButton type="button" variant="outline" :disabled="!search && !status" @click="clearFilters">Clear filters</CdmButton>
       </div>
     </div>
-    <p v-if="message" class="notice success" role="status">{{ message }}</p>
+    <StatusToast v-model="message" />
     <div v-if="listError" class="notice error" role="alert">{{ listError }} <CdmButton type="button" variant="outline" @click="loadStudents()">Retry</CdmButton></div>
     <p v-if="loading && !students.length" role="status" class="dr-unified-state">Loading student requests…</p>
     <div v-else-if="!students.length && !listError" class="dr-unified-state"><strong>{{ search || status ? 'No matching active requests' : 'No active document requests' }}</strong><p>{{ search || status ? 'Try another search or clear the filter.' : 'New student requests will appear here.' }}</p></div>
@@ -351,7 +352,7 @@ defineExpose({ refresh, contextQuery: () => ({ studentSearch: search.value, stud
       </header>
 
       <div class="drs-body">
-        <p v-if="message" class="notice success drs-notice" role="status">{{ message }}</p>
+        <StatusToast v-model="message" />
         <p v-if="detailLoading && !detail" role="status" class="dr-unified-state">Loading request details…</p>
         <div v-if="detailError" class="notice error drs-notice" role="alert">{{ detailError }} <CdmButton type="button" variant="outline" size="sm" @click="loadDetail(detailPage)">Retry</CdmButton></div>
         <template v-if="detail">

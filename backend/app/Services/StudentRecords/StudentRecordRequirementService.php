@@ -7,6 +7,7 @@ use App\Models\Student;
 use App\Models\StudentDocument;
 use App\Models\StudentDocumentSubmission;
 use App\Models\User;
+use App\Notifications\EnrollmentNotice;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -93,6 +94,7 @@ class StudentRecordRequirementService
             'physical_copy_required_at' => $document?->physical_copy_required_at?->toISOString(),
             'physical_copy_received_at' => $document?->physical_copy_received_at?->toISOString(),
             'physical_copy_instruction' => $document?->physical_copy_instruction,
+            'physical_required_for_all' => $document?->physical_copy_requirement_source === HardCopyDefaultService::SOURCE,
             'can_upload' => in_array($digitalStatus, ['missing', 'needs_resubmission'], true),
             'unresolved' => in_array($digitalStatus, ['missing', 'submitted', 'under_review', 'needs_resubmission'], true)
                 || $document?->physical_copy_status === 'required',
@@ -209,6 +211,10 @@ class StudentRecordRequirementService
                 'changed_fields' => ['verification_status', 'verified_at', 'verified_by_user_id', 'remarks'],
                 ...($verified ? [] : ['reason' => trim((string) $reason)]),
             ]);
+            $name = $this->documentName($locked->document_type_id);
+            $this->notifyStudent($locked->student_id, $verified ? 'document_verified' : 'document_resubmission', $verified
+                ? "The Registrar verified your {$name}."
+                : "The Registrar asked you to upload your {$name} again. Reason: ".trim((string) $reason), $locked->id);
 
             return $locked->fresh(['documentType', 'verifiedBy.profile']);
         });
@@ -237,6 +243,7 @@ class StudentRecordRequirementService
                 abort_if($document->physical_copy_status === 'required', 409, 'This physical copy is already required.');
                 $document->update([
                     'physical_copy_status' => 'required',
+                    'physical_copy_requirement_source' => 'registrar',
                     'physical_copy_required_at' => now(),
                     'physical_copy_required_by_user_id' => $actor->id,
                     'physical_copy_received_at' => null,
@@ -258,6 +265,7 @@ class StudentRecordRequirementService
                 abort_if(blank($reason), 422, 'A reason is required when reopening a physical-copy requirement.');
                 $document->update([
                     'physical_copy_status' => 'required',
+                    'physical_copy_requirement_source' => 'registrar',
                     'physical_copy_required_at' => now(),
                     'physical_copy_required_by_user_id' => $actor->id,
                     'physical_copy_instruction' => trim((string) $reason),
@@ -273,9 +281,28 @@ class StudentRecordRequirementService
                 ...($action === 'require' && filled($instruction) ? ['instruction' => trim((string) $instruction)] : []),
                 ...($action === 'receive' && filled($remark) ? ['remark' => trim((string) $remark)] : []),
             ]);
+            $name = $type->document_name;
+            $this->notifyStudent($student->id, match ($action) {
+                'require' => 'hard_copy_required', 'receive' => 'hard_copy_received', default => 'hard_copy_reopened',
+            }, match ($action) {
+                'require' => "Please bring the hard copy of your {$name} to the Registrar Office. ".$document->physical_copy_instruction,
+                'receive' => "The Registrar received the hard copy of your {$name}.",
+                default => "Please bring the hard copy of your {$name} to the Registrar Office again. Reason: ".trim((string) $reason),
+            }, $document->id);
 
             return $document->fresh(['documentType', 'verifiedBy.profile']);
         });
+    }
+
+    /** The Student's bell, CDM Buddy and dashboard read EnrollmentNotice rows; written in the same transaction as the change. */
+    private function notifyStudent(int $studentId, string $event, string $message, int $documentId): void
+    {
+        Student::query()->with('user')->find($studentId)?->user?->notify(new EnrollmentNotice($event, trim($message), $documentId));
+    }
+
+    private function documentName(int $documentTypeId): string
+    {
+        return DocumentType::query()->whereKey($documentTypeId)->value('document_name') ?? 'document';
     }
 
     private function store(Student $student, DocumentType $type, UploadedFile $file): string

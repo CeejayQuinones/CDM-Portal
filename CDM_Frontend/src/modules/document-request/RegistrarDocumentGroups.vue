@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import PaginationControls from '../../components/PaginationControls.vue'
 import DocumentRequestStatusBadge from './DocumentRequestStatusBadge.vue'
@@ -124,7 +125,7 @@ defineExpose({ refresh })
       </div>
     </form>
     <div v-if="error" role="alert" class="grouped-feedback notice error">{{ error }} <button type="button" class="dr-button dr-button--secondary" @click="refresh()">Retry</button></div>
-    <p v-if="message" role="status" class="notice success">{{ message }}</p>
+    <StatusToast v-model="message" />
     <form v-if="selectedIds.length" class="grouped-bulk" @submit.prevent="rejectSelected">
       <div class="grouped-bulk-title"><strong>{{ selectedIds.length }} selected</strong><span>Pending requests only</span></div>
       <label>Rejection reason<input v-model="rejectionReason" required maxlength="2000" placeholder="Required for the audit" /></label>

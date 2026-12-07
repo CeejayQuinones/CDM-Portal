@@ -129,16 +129,16 @@ test('Registrar sidebar uses authorized destinations, direct links, and a perman
 
 test('Registrar dashboard is an operational queue and no longer renders Quick Actions cards', async () => {
   const dashboard = await read('src/modules/registrar-dashboard/RegistrarDashboardView.vue')
-  const template = dashboard.slice(dashboard.indexOf('<template>'), dashboard.indexOf('</template>'))
+  const template = dashboard.slice(dashboard.indexOf('<template>'), dashboard.lastIndexOf('</template>'))
 
-  assert.match(template, /operations-metric-strip/)
-  assert.match(template, /Needs attention/)
-  assert.match(template, /Today’s appointments/)
+  // Replaced by the work-first overview (2026-12-07): the counter agenda, tomorrow, the week and every queue.
+  assert.match(template, /Today at the counter/)
+  assert.match(template, /Tomorrow/)
+  assert.match(template, /Last 7 days/)
+  assert.match(template, /Work queues/)
   assert.match(template, /Recent activity/)
-  assert.match(dashboard, /pending_document_requests/)
-  assert.match(dashboard, /students_with_missing_documents/)
-  assert.match(dashboard, /students_with_unresolved_requirements/)
-  assert.match(dashboard, /students_without_record_location/)
+  assert.match(template, /v-for="queue in area\.open"/)
+  assert.doesNotMatch(template, /operations-metric-strip|Total Students/)
   assert.match(template, /@click="loadDashboard"/)
   assert.match(template, /Refresh dashboard/)
   assert.doesNotMatch(template, /Quick Actions/)

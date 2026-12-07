@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 // Registrar workbench ("Petition classes"): endorsed retake and opening petitions grouped by subject,
 // program, curriculum and term. One published class can serve several students; each add or drop is a
 // separate, reasoned amendment.
@@ -234,7 +235,7 @@ onMounted(() => { loadGroups(); openFocus(props.focus) })
       <button type="button" class="back-quiet" :disabled="loadingGroups || busy" @click="refresh">Refresh</button>
     </header>
     <p v-if="error" class="back-message back-error" role="alert">{{ error }}</p>
-    <p v-if="notice" class="back-message back-notice" role="status">{{ notice }}</p>
+    <StatusToast v-model="notice" />
 
     <div class="back-layout">
       <aside class="back-groups" aria-label="Subjects with petitions">

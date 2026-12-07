@@ -126,7 +126,7 @@ test('the Registrar overview greets the user and lists work that needs attention
   assert.match(dashboard, /Good morning|Good afternoon|Good evening/)
   assert.match(template, /class="ledger-page-header operations-header"/)
   assert.match(template, /class="ledger-button retry-button" aria-label="Refresh dashboard"/)
-  assert.match(template, /Needs attention/)
+  assert.match(template, /Work queues/)
   assert.doesNotMatch(dashboard, /linear-gradient|radial-gradient/)
 })
 

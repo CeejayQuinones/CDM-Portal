@@ -25,3 +25,12 @@ After the test API is provisioned, build the mobile renderer with `npm run it:mo
 The current Android package ID `edu.cdm.portal` and Windows app identity are the same as the normal app. A test package may conflict with an existing installation; use dedicated clean validation devices until distinct test identities are implemented and verified. Android signing does not make Microsoft Edge automatically trust an APK download on Windows; if Edge blocks the APK specifically, capture that separate warning and file hash for diagnosis.
 
 No signing certificate, Android keystore, or security exception was created by these code changes. A complete unsigned Windows installer now exists locally, but publisher trust and successful installation still require verification on Windows. Signed distribution and Android release packaging still require school-owned signing material through a secure build environment.
+
+## Android download on the public website (2026-12-07)
+
+The public homepage has a **Get the App** nav button and a mobile-app section directly after the login hero. Everyone sees the promotion, but only **Android** visitors get the *Download for Android* button (`src/config/mobileApp.js`, `detectDevice`). PCs and Macs are told to open the page on their Android phone; iPhones and iPads are told the app is Android-only and to keep using the website.
+
+- The button links to `/downloads/CDM-Portal.apk`, or to `VITE_ANDROID_APK_URL` when set at build time (for example a GitHub Release asset or file storage).
+- To publish a release on the website itself, copy the signed release APK to `CDM_Frontend/public/downloads/CDM-Portal.apk` before `vite build`. The file is ignored by Git, is not precached by the service worker, is excluded from the app shell's offline fallback, and is removed from mobile and desktop builds.
+- The web server must serve `.apk` files as `application/vnd.android.package-archive`. Apache and Nginx usually know this type; check by downloading once on an Android phone.
+- Update `version` and `size` in `src/config/mobileApp.js` with each new release, and only ever publish APKs signed with the same release key.

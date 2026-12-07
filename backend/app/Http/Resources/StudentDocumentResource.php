@@ -38,6 +38,7 @@ class StudentDocumentResource extends JsonResource
             'remarks' => $this->remarks,
             'physical_status' => $this->physical_copy_status,
             'physical_copy_status' => $this->physical_copy_status,
+            'physical_required_for_all' => $this->physical_copy_requirement_source === \App\Services\StudentRecords\HardCopyDefaultService::SOURCE,
             'physical_copy_required_at' => $this->physical_copy_required_at?->toISOString(),
             'physical_copy_received_at' => $this->physical_copy_received_at?->toISOString(),
             'physical_copy_instruction' => $this->physical_copy_instruction,

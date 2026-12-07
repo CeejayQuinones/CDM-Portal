@@ -13,6 +13,10 @@ class LegacyExportInspector
         'first_name' => ['first_name', 'firstname', 'given_name'],
         'last_name' => ['last_name', 'lastname', 'surname', 'family_name'],
         'middle_name' => ['middle_name', 'middlename'],
+        'suffix' => ['suffix', 'name_suffix'],
+        'birth_date' => ['birth_date', 'birthdate', 'date_of_birth'],
+        'contact_number' => ['contact_number', 'contact_no', 'mobile_number'],
+        'address' => ['address', 'home_address'],
         'gender' => ['gender', 'sex'],
         'enrollment_email' => ['enrollment_email', 'email'],
         'record_reference' => ['record_reference', 'file_reference', 'archive_reference'],
@@ -29,6 +33,8 @@ class LegacyExportInspector
         'official_result' => ['official_result', 'verified_result'],
         'credited_units' => ['credited_units', 'credits', 'units'],
         'source_reference' => ['source_reference', 'grade_source_reference'],
+        // Written by registrar uploads: the row number in the file the Registrar uploaded.
+        'file_row' => ['file_row'],
     ];
 
     public function inspect(string $path, string $entity): array
@@ -72,9 +78,10 @@ class LegacyExportInspector
             $counts = ['rows' => 0, 'malformed_rows' => 0, 'blank_student_numbers' => 0, 'duplicate_keys' => 0];
             $seen = [];
             while (($values = fgetcsv($stream, null, ',', '"', '')) !== false) {
-                if ($values === [null] || (count($values) === 1 && trim((string) $values[0]) === '')) {
+                if (SpreadsheetCsv::isBlank($values)) {
                     continue;
                 }
+                $values = SpreadsheetCsv::utf8($values);
                 $counts['rows']++;
                 if (count($values) !== count($headers)) {
                     $counts['malformed_rows']++;
@@ -158,9 +165,10 @@ class LegacyExportInspector
             $rowNo = 1;
             while (($values = fgetcsv($stream, null, ',', '"', '')) !== false) {
                 $rowNo++;
-                if ($values === [null] || (count($values) === 1 && trim((string) $values[0]) === '')) {
+                if (SpreadsheetCsv::isBlank($values)) {
                     continue;
                 }
+                $values = SpreadsheetCsv::utf8($values);
                 if (count($values) !== count($headers)) {
                     throw new InvalidArgumentException("CSV row {$rowNo} has a different column count.");
                 }

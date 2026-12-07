@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { apiClient } from '../../services/apiClient'
 import { createHistoricalGradesImportForm } from './historicalGradesImportForm'
@@ -149,7 +150,7 @@ async function saveManual() {
         <button v-if="studentId" type="button" :disabled="busy" @click="startManual()">Add manually</button>
       </div>
     </header>
-    <p v-if="success" role="status">{{ success }}</p>
+    <StatusToast v-model="success" />
     <p v-if="error && mode !== 'import'" class="historical-error" role="alert">{{ error }}</p>
     <p v-if="loading">Loading previous grades…</p>
 
@@ -166,7 +167,7 @@ async function saveManual() {
             <span class="historical-step-label">Step 1 of 5</span><h4>Choose how to prepare grades</h4><p>Use the optional Excel template, or export a CSV from Access. CSV columns can be in any order and familiar Access field names are recognized.</p>
             <div class="historical-callout"><strong>Before you continue</strong><ul><li>For Excel, keep the eight template headers and Instructions worksheet.</li><li>For Access CSV, include student number, academic year, semester, subject code, final grade, official result, credited units, and source reference.</li><li>Do not infer official result from remarks or grade value; confirm it against the official record.</li></ul></div>
             <button class="historical-download" type="button" :disabled="busy" @click="downloadTemplate">{{ busy ? 'Preparing…' : '↓ Download Excel template' }}</button>
-            <p v-if="templateDownloaded" class="historical-success-note" role="status">Template download started. Open it and continue to the filling guide.</p>
+            <StatusToast v-model="templateDownloaded" text="Template download started. Open it and continue to the filling guide." />
             <footer><button type="button" @click="close">Cancel</button><button class="historical-primary-action" type="button" @click="goImportStep(2)">Continue to column guide</button></footer>
           </section>
 

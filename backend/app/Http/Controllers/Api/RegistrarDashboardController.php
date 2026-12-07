@@ -7,6 +7,7 @@ use App\Models\Appointment;
 use App\Models\DocumentRequest;
 use App\Models\Student;
 use App\Models\StudentRecordLocation;
+use App\Services\RegistrarDashboardService;
 use App\Services\StudentRecords\StudentRecordRequirementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
@@ -18,7 +19,7 @@ class RegistrarDashboardController extends Controller
 
     private const RECENT_LIMIT = 8;
 
-    public function __invoke(StudentRecordRequirementService $requirements): JsonResponse
+    public function __invoke(StudentRecordRequirementService $requirements, RegistrarDashboardService $work): JsonResponse
     {
         $today = Carbon::now(self::BUSINESS_TIMEZONE)->toDateString();
         $unresolvedStudents = $requirements->unresolvedStudentCount();
@@ -55,7 +56,12 @@ class RegistrarDashboardController extends Controller
             'success' => true,
             'message' => 'Registrar dashboard retrieved successfully.',
             'data' => [
+                'today' => $work->today(),
                 'summary' => $summary,
+                'queues' => $work->queues(),
+                'agenda' => $work->agenda(),
+                'tomorrow' => $work->tomorrow(),
+                'week' => $work->week(),
                 'recent_activity' => $this->recentActivity(),
                 'todays_appointments' => $appointments,
             ],

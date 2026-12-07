@@ -34,7 +34,8 @@ test('Admission uses the portal guard, navigation store, and rendered placeholde
           export { default as AdmissionDialog } from './src/modules/admission/components/AdmissionDialog.vue';
           export { default as AdmissionHandoffPanel } from './src/modules/admission/components/AdmissionHandoffPanel.vue';
           export { default as AdmissionView } from './src/modules/admission/AdmissionView.vue';
-          export { apiState } from './src/services/apiClient';`,
+          export { apiState } from './src/services/apiClient';
+          export { toasts } from './src/services/toast.js';`,
         resolveDir: frontend,
       },
       outfile: path.join(temporary, 'harness.mjs'),
@@ -69,15 +70,19 @@ test('Admission uses the portal guard, navigation store, and rendered placeholde
                 async request(config) { apiState.calls.push(config.url); const data = await apiState.workflow(config); return { data: { success: true, data } }; }
               };`,
           }))
-          builder.onLoad({ filter: /\.vue$/ }, async ({ path: filename }) => {
-            if (!filename.includes('/modules/admission/') && !filename.includes('/components/website/') && !filename.includes('/design-system/')) return { contents: 'export default { render() { return null } }' }
+          builder.onLoad({ filter: /\.vue$/ }, async ({ path: loadedPath }) => {
+            // Forward slashes on every OS, so the folder checks below also hold on Windows.
+            const filename = loadedPath.replaceAll('\\', '/')
+            if (!filename.includes('/modules/admission/') && !filename.includes('/components/website/') && !filename.includes('/design-system/') && !filename.endsWith('/components/StatusToast.vue')) return { contents: 'export default { render() { return null } }' }
             const { descriptor } = parse(await readFile(filename, 'utf8'), { filename })
             return { contents: compileScript(descriptor, { id: filename, inlineTemplate: true }).content, resolveDir: path.dirname(filename) }
           })
         },
       }],
     })
-    const { router, auth, useNavigationStore, AdmissionView, AdmissionHandoffPanel, AdmissionDialog, apiState } = await import(pathToFileURL(path.join(temporary, 'harness.mjs')))
+    const { router, auth, useNavigationStore, AdmissionView, AdmissionHandoffPanel, AdmissionDialog, apiState, toasts } = await import(pathToFileURL(path.join(temporary, 'harness.mjs')))
+    // Saved/refreshed notices are floating toasts now, not text inside the page.
+    const toastText = () => toasts.map(toast => toast.text).join(' ')
     setActivePinia(createPinia())
     const navigation = useNavigationStore()
     for (const role of Object.values(ROLES)) {
@@ -101,7 +106,9 @@ test('Admission uses the portal guard, navigation store, and rendered placeholde
           if (allowed) {
             assert.equal(router.currentRoute.value.path, target)
             const record = router.currentRoute.value.matched.at(-1)
-            const html = await renderToString(createSSRApp({ render: () => h(record.components.default, record.props.default) }).use(router))
+            // Some pages are split into their own chunk (a loader function); load them first.
+            const page = typeof record.components.default === "function" ? (await record.components.default()).default : record.components.default
+            const html = await renderToString(createSSRApp({ render: () => h(page, record.props.default) }).use(router))
             assert.ok(html.includes(router.currentRoute.value.meta.title))
             if ([ROLES.ADMIN, ROLES.REGISTRAR_STAFF].includes(role) && target !== '/admission') {
               assert.match(html, /aria-label="Admission workspace"/)
@@ -607,7 +614,7 @@ test('Admission uses the portal guard, navigation store, and rendered placeholde
         findButtonByText(root,'Confirm completion').props.onClick()
         await settle()
         assert.equal(reads, 2)
-        assert.match(textOf(root), /Eligibility was refreshed/)
+        assert.match(toastText(), /Eligibility was refreshed/)
         assert.doesNotMatch(textOf(root), /action is no longer available/)
         assert.ok(findButtonByText(root,'Approve for Enrollment'))
       } finally { app.unmount() }

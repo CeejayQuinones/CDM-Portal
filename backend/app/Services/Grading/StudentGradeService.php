@@ -4,7 +4,9 @@ namespace App\Services\Grading;
 
 use App\Models\AcademicYear;
 use App\Models\EnrollmentSubject;
+use App\Models\GradeReleaseItem;
 use App\Models\GradeSheet;
+use App\Models\GradingScale;
 use App\Models\HistoricalGradeRecord;
 use App\Models\Role;
 use App\Models\Semester;
@@ -112,10 +114,49 @@ class StudentGradeService
                 'published_subjects' => $publishedIds,
                 'expected_subjects' => $expectedIds->count(),
                 'total_units' => (float) $expected->sum(fn (EnrollmentSubject $row) => $row->subject?->units ?? 0),
-                'gwa' => ['available' => false, 'value' => null, 'message' => 'Not available until grading scale is configured.'],
+                'gwa' => $this->gwa($selectedRows),
+                'cumulative_gwa' => $this->gwa($rows),
             ],
             'grades' => $selectedRows,
+            'pending_subjects' => $this->pendingSubjects($expected, $publishedEnrollmentSubjects),
             'historical_grades' => $historicalRows,
+        ];
+    }
+
+    /**
+     * General Weighted Average of published grades: sum(grade point × units) ÷ sum(units), half-up
+     * to two decimals, over subjects whose published result has a grade point (passed and failed).
+     * Subjects without a grade point (for example before the scale existed) are counted as excluded.
+     *
+     * @param  Collection<int, array<string, mixed>>  $rows
+     * @return array{available: bool, value: string|null, units: float, subjects: int, excluded_subjects: int, message: string}
+     */
+    public function gwa(Collection $rows): array
+    {
+        $counted = $rows->filter(fn (array $row): bool => $row['grade_point'] !== null && (float) $row['units'] > 0);
+        $excluded = $rows->count() - $counted->count();
+        // Integer hundredths: grade point × units summed exactly, then divided once with half-up rounding.
+        $weighted = $counted->sum(fn (array $row): int => (int) round((float) $row['grade_point'] * 100) * (int) round((float) $row['units'] * 100));
+        $units = $counted->sum(fn (array $row): int => (int) round((float) $row['units'] * 100));
+
+        if ($units === 0) {
+            $message = match (true) {
+                ! GradingScale::query()->where('is_active', true)->exists() => 'Not available until grading scale is configured.',
+                $rows->isEmpty() => 'Not available: no published grades yet.',
+                default => 'Not available: no published grade has a grade point yet.',
+            };
+
+            return ['available' => false, 'value' => null, 'units' => 0.0, 'subjects' => 0, 'excluded_subjects' => $excluded, 'message' => $message];
+        }
+        $value = intdiv(2 * $weighted + $units, 2 * $units); // half-up division, in hundredths
+
+        return [
+            'available' => true,
+            'value' => number_format($value / 100, 2, '.', ''),
+            'units' => $units / 100,
+            'subjects' => $counted->count(),
+            'excluded_subjects' => $excluded,
+            'message' => $excluded > 0 ? "Based on {$counted->count()} subjects; {$excluded} without a grade point are not included." : "Based on {$counted->count()} subjects.",
         ];
     }
 
@@ -135,7 +176,8 @@ class StudentGradeService
             fputcsv($out, ['Student Number', $student->student_number]);
             fputcsv($out, ['Academic Term', ($report['selected_term']['academic_year'] ?? 'Not selected').' · '.($report['selected_term']['semester'] ?? 'Not selected')]);
             fputcsv($out, ['Completion', ucfirst(str_replace('_', ' ', $report['summary']['completion']))]);
-            fputcsv($out, ['GWA', $report['summary']['gwa']['message']]);
+            fputcsv($out, ['GWA (this term)', $report['summary']['gwa']['value'] ?? $report['summary']['gwa']['message']]);
+            fputcsv($out, ['Cumulative GWA', $report['summary']['cumulative_gwa']['value'] ?? $report['summary']['cumulative_gwa']['message']]);
             fputcsv($out, ['Generated At', now()->toIso8601String()]);
             fputcsv($out, []);
             fputcsv($out, ['Subject Code', 'Subject Description', 'Professor', 'Section', 'Units', 'Midterm', 'Finals', 'Final Grade', 'Grade Point', 'Remarks', 'Published At']);
@@ -166,7 +208,8 @@ class StudentGradeService
             'Student number' => $student->student_number,
             'Academic term' => ($term['academic_year'] ?? 'Not selected').' · '.($term['semester'] ?? 'Not selected'),
             'Completion' => ucfirst(str_replace('_', ' ', (string) $report['summary']['completion'])),
-            'GWA' => $report['summary']['gwa']['message'] ?? null,
+            'GWA (this term)' => $report['summary']['gwa']['value'] ?? $report['summary']['gwa']['message'] ?? null,
+            'Cumulative GWA' => $report['summary']['cumulative_gwa']['value'] ?? $report['summary']['cumulative_gwa']['message'] ?? null,
         ]), [
             [
                 'title' => 'Published Grades',
@@ -244,6 +287,48 @@ class StudentGradeService
         });
 
         return $selected ?: null;
+    }
+
+    /**
+     * Enrolled subjects of the term without published grades, with the scheduled release date when
+     * the Registrar has scheduled that grade sheet. Internal review steps are not shown to Students.
+     *
+     * @return list<array{subject_code: string|null, subject_name: string|null, units: float, release: string, release_at: string|null}>
+     */
+    private function pendingSubjects(Collection $expected, Collection $publishedEnrollmentSubjectIds): array
+    {
+        $pending = $expected->reject(fn (EnrollmentSubject $row): bool => $publishedEnrollmentSubjectIds->contains($row->id))->values();
+        $sheets = GradeSheet::query()->whereIn('section_subject_id', $pending->pluck('section_subject_id')->filter()->all())
+            ->where('status', '!=', 'published')
+            ->with(['latestMidtermSubmission.results' => fn ($query) => $query->whereIn('enrollment_subject_id', $pending->pluck('id')->all())])
+            ->get()->keyBy('section_subject_id');
+        $releaseDates = GradeReleaseItem::query()->whereIn('grade_sheet_id', $sheets->where('status', 'approved')->pluck('id')->all())
+            ->join('grade_release_schedules', 'grade_release_schedules.id', '=', 'grade_release_items.grade_release_schedule_id')
+            ->where('grade_release_schedules.status', 'scheduled')
+            ->pluck('grade_release_schedules.release_at', 'grade_release_items.grade_sheet_id');
+
+        return $pending->map(function (EnrollmentSubject $row) use ($sheets, $releaseDates): array {
+            $sheet = $sheets[$row->section_subject_id] ?? null;
+            $releaseAt = $sheet ? ($releaseDates[$sheet->id] ?? null) : null;
+            // A published Midterm is shown before the final grade; nothing unpublished is ever exposed.
+            $midterm = $sheet?->midterm_status === 'published'
+                ? $sheet->latestMidtermSubmission?->results->firstWhere('enrollment_subject_id', $row->id)
+                : null;
+
+            return [
+                'subject_code' => $row->subject?->subject_code,
+                'subject_name' => $row->subject?->subject_name,
+                'units' => (float) ($row->subject?->units ?? 0),
+                'release' => $releaseAt ? 'scheduled' : 'not_released',
+                'release_at' => $releaseAt ? \Illuminate\Support\Carbon::parse($releaseAt)->toIso8601String() : null,
+                'midterm' => $midterm ? [
+                    'grade' => number_format((float) $midterm->midterm_grade, 2, '.', ''),
+                    'grade_point' => $midterm->grade_point === null ? null : number_format((float) $midterm->grade_point, 2, '.', ''),
+                    'remarks' => $midterm->remarks,
+                    'published_at' => $sheet->midterm_published_at?->toIso8601String(),
+                ] : null,
+            ];
+        })->sortBy('subject_code')->values()->all();
     }
 
     private function expectedSubjects(Student $student, int $year, int $semester): Collection

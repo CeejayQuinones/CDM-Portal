@@ -34,7 +34,9 @@ test('Enrollment workflow preserves role boundaries, identity and controlled UI 
         builder.onLoad({filter:/.*/,namespace:'performance'},()=>({contents:"export const performanceMonitor={beginRoute(){},markRouteRendered(){}};"}))
         builder.onResolve({filter:/services\/apiClient$/},()=>({path:'api',namespace:'api'}))
         builder.onLoad({filter:/.*/,namespace:'api'},()=>({contents:"export const apiState={calls:[],handler:async()=>({})}; const call=(method,url,payload)=>{apiState.calls.push({method,url,payload});return apiState.handler(method,url,payload)}; export const apiClient={get:(u,p)=>call('get',u,p),post:(u,p)=>call('post',u,p),put:(u,p)=>call('put',u,p)};"}))
-        builder.onLoad({filter:/\.vue$/},async({path:filename})=>{
+        builder.onLoad({filter:/\.vue$/},async({path:loadedPath})=>{
+          // Forward slashes on every OS, so the folder checks below also hold on Windows.
+          const filename=loadedPath.replaceAll('\\','/')
           if(!filename.includes('/modules/enrollment/')&&!filename.includes('/components/website/')) return {contents:'export default {render(){return null}}'}
           const {descriptor}=parse(await readFile(filename,'utf8'),{filename})
           return {contents:compileScript(descriptor,{id:filename,inlineTemplate:true}).content,resolveDir:path.dirname(filename)}

@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\Enrollment\EnrollmentWorkflowController;
 use App\Http\Controllers\Api\Enrollment\OvrfTemplateDraftController;
 use App\Http\Controllers\Api\GradingController;
 use App\Http\Controllers\Api\GradingExperienceController;
+use App\Http\Controllers\Api\GradingMidtermController;
 use App\Http\Controllers\Api\GradingScaleController;
 use App\Http\Controllers\Api\HistoricalGradeController;
 use App\Http\Controllers\Api\HolidayController;
@@ -37,26 +38,27 @@ use App\Http\Controllers\Api\StudentDocumentRequestController;
 use App\Http\Controllers\Api\StudentRecordProductivityController;
 use App\Http\Controllers\Api\StudentRecordReportController;
 use App\Http\Controllers\Api\StudentRecordRequirementController;
+use App\Http\Controllers\Api\LegacyMigrationUploadController;
 use App\Http\Controllers\Api\StudentRosterImportController;
 use App\Http\Controllers\Api\StudentSettingsController;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Middleware\EnrollmentBoundary;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
-Route::post('/auth/login/otp/verify', [AuthController::class, 'verifyLoginOtp'])->middleware('throttle:30,1');
-Route::post('/auth/login/otp/resend', [AuthController::class, 'resendLoginOtp'])->middleware('throttle:10,1');
-Route::post('/auth/google/exchange', [GoogleAuthController::class, 'exchange'])->middleware('throttle:10,1');
-Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+Route::post('/auth/login/otp/verify', [AuthController::class, 'verifyLoginOtp'])->middleware('throttle:login-otp-verify');
+Route::post('/auth/login/otp/resend', [AuthController::class, 'resendLoginOtp'])->middleware('throttle:login-otp-resend');
+Route::post('/auth/google/exchange', [GoogleAuthController::class, 'exchange'])->middleware('throttle:google-exchange');
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register');
 Route::post('/registration/email-verification/send', [AuthController::class, 'sendEmailVerification'])
-    ->middleware('throttle:3,1');
+    ->middleware('throttle:email-verification-send');
 Route::post('/registration/email-verification/verify', [AuthController::class, 'verifyEmail'])
-    ->middleware('throttle:5,1');
-Route::post('/student-account/send-code', [StudentAccountActivationController::class, 'sendCode'])->middleware('throttle:3,1');
-Route::post('/student-account/verify-code', [StudentAccountActivationController::class, 'verifyCode'])->middleware('throttle:5,1');
-Route::post('/student-account/activate', [StudentAccountActivationController::class, 'activate'])->middleware('throttle:5,1');
-Route::post('/student-account/visit-requests', [StudentAccountVisitController::class, 'store'])->middleware('throttle:3,1');
-Route::get('/student-account/visit-requests/{reference}', [StudentAccountVisitController::class, 'show'])->whereUuid('reference')->middleware('throttle:20,1');
+    ->middleware('throttle:email-verification-verify');
+Route::post('/student-account/send-code', [StudentAccountActivationController::class, 'sendCode'])->middleware('throttle:student-account-send-code');
+Route::post('/student-account/verify-code', [StudentAccountActivationController::class, 'verifyCode'])->middleware('throttle:student-account-verify');
+Route::post('/student-account/activate', [StudentAccountActivationController::class, 'activate'])->middleware('throttle:student-account-activate');
+Route::post('/student-account/visit-requests', [StudentAccountVisitController::class, 'store'])->middleware('throttle:visit-request');
+Route::get('/student-account/visit-requests/{reference}', [StudentAccountVisitController::class, 'show'])->whereUuid('reference')->middleware('throttle:visit-status');
 Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void {
     Route::prefix('admin')->middleware('role.admin')->group(function (): void {
         Route::get('/dashboard', AdminDashboardController::class);
@@ -68,7 +70,18 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
     Route::prefix('registrar')->middleware('role.registrar-staff')->group(function (): void {
         Route::get('/legacy-migration/batches', [LegacyMigrationReviewController::class, 'index']);
         Route::get('/legacy-migration/batches/{batch}', [LegacyMigrationReviewController::class, 'show']);
-        Route::post('/legacy-migration/batches/{batch}/approve', [LegacyMigrationReviewController::class, 'approve'])->middleware(['step-up', 'throttle:5,1']);
+        Route::post('/legacy-migration/batches/{batch}/approve', [LegacyMigrationReviewController::class, 'approve'])->middleware(['step-up', 'throttle:5,1,legacy-approve']);
+        Route::post('/legacy-migration/batches/{batch}/recheck', [LegacyMigrationUploadController::class, 'recheck'])->middleware('throttle:10,1,legacy-recheck');
+        Route::post('/legacy-migration/batches/{batch}/commit', [LegacyMigrationUploadController::class, 'commit'])->middleware(['step-up', 'throttle:5,1,legacy-commit']);
+        Route::post('/legacy-migration/batches/{batch}/withdraw', [LegacyMigrationUploadController::class, 'withdraw'])->middleware(['step-up', 'throttle:5,1,legacy-withdraw']);
+        Route::get('/legacy-migration/batches/{batch}/exceptions', [LegacyMigrationUploadController::class, 'exceptions'])->middleware('throttle:20,1,legacy-exceptions');
+        Route::get('/legacy-migration/options', [LegacyMigrationUploadController::class, 'options']);
+        Route::get('/legacy-migration/uploads', [LegacyMigrationUploadController::class, 'index']);
+        Route::post('/legacy-migration/uploads', [LegacyMigrationUploadController::class, 'store'])->middleware('throttle:10,1,legacy-upload');
+        Route::get('/legacy-migration/uploads/{upload}', [LegacyMigrationUploadController::class, 'show'])->whereUuid('upload');
+        Route::post('/legacy-migration/uploads/{upload}/settings', [LegacyMigrationUploadController::class, 'configure'])->whereUuid('upload')->middleware('throttle:20,1,legacy-settings');
+        Route::post('/legacy-migration/uploads/{upload}/remap', [LegacyMigrationUploadController::class, 'remap'])->whereUuid('upload')->middleware('throttle:20,1,legacy-remap');
+        Route::delete('/legacy-migration/uploads/{upload}', [LegacyMigrationUploadController::class, 'destroy'])->whereUuid('upload')->middleware('throttle:20,1,legacy-discard');
         Route::get('/student-account/visit-requests', [StudentAccountVisitController::class, 'index']);
         Route::patch('/student-account/visit-requests/{visit}', [StudentAccountVisitController::class, 'update'])->middleware(['step-up', 'throttle:20,1']);
         Route::get('/historical-grades/options', [HistoricalGradeController::class, 'options']);
@@ -105,6 +118,8 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
     Route::prefix('grading')->middleware('professor.web')->group(function (): void {
         Route::middleware('role.registrar-or-admin')->group(function (): void {
             Route::get('/scales', [GradingScaleController::class, 'index']);
+            Route::get('/scales/options', [GradingScaleController::class, 'options']);
+            Route::put('/scales', [GradingScaleController::class, 'replace'])->middleware('throttle:20,1,grading-scale-replace');
             Route::post('/scales', [GradingScaleController::class, 'store']);
             Route::put('/scales/{gradingScale}', [GradingScaleController::class, 'update']);
             Route::patch('/scales/{gradingScale}/status', [GradingScaleController::class, 'status']);
@@ -119,10 +134,15 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
             Route::get('/reviews', [GradingController::class, 'reviews']);
             Route::get('/reviews/{gradeSheet}', [GradingController::class, 'reviewDetail']);
             Route::post('/reviews/{gradeSheet}/{action}', [GradingController::class, 'review'])->whereIn('action', ['approve', 'return'])->middleware('step-up:staff');
+            Route::get('/midterms', [GradingMidtermController::class, 'index']);
+            Route::post('/midterms/{gradeSheet}/publish', [GradingMidtermController::class, 'publish'])->middleware('step-up:staff');
+            Route::post('/midterms/{gradeSheet}/{action}', [GradingMidtermController::class, 'review'])->whereIn('action', ['approve', 'return'])->middleware('step-up:staff');
             Route::get('/releases', [GradingController::class, 'releases']);
             Route::post('/releases', [GradingController::class, 'storeRelease']);
             Route::put('/releases/{gradeReleaseSchedule}', [GradingController::class, 'updateRelease']);
             Route::post('/releases/{gradeReleaseSchedule}/execute', [GradingController::class, 'executeRelease'])->middleware('step-up:staff');
+            Route::get('/staff/grades', [GradingExperienceController::class, 'allGrades']);
+            Route::get('/staff/grades/export', [GradingExperienceController::class, 'allGradesExport'])->middleware('throttle:10,1,all-grades-export');
             Route::get('/staff/students/{student}', [GradingExperienceController::class, 'staffStudentGrades']);
             Route::get('/staff/students/{student}/export', [GradingExperienceController::class, 'staffStudentExport'])->middleware('throttle:20,1');
             Route::get('/staff/sheets/{gradeSheet}/export', [GradingExperienceController::class, 'classExport'])->middleware('throttle:20,1');
@@ -142,7 +162,9 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
             Route::post('/sheets/{gradeSheet}/workbook/apply', [GradingController::class, 'applyWorkbook'])->middleware('throttle:10,1');
             Route::put('/sheets/{gradeSheet}/weights/{period}', [GradingController::class, 'weights']);
             Route::put('/sheets/{gradeSheet}/final-weights', [GradingController::class, 'finalWeights']);
+            Route::put('/sheets/{gradeSheet}/zero-policy', [GradingController::class, 'zeroPolicy']);
             Route::get('/sheets/{gradeSheet}/readiness', [GradingController::class, 'readiness']);
+            Route::post('/sheets/{gradeSheet}/midterm/submit', [GradingMidtermController::class, 'submit']);
             Route::post('/sheets/{gradeSheet}/submit', [GradingController::class, 'submit']);
         });
         Route::middleware('role.student')->group(function (): void {

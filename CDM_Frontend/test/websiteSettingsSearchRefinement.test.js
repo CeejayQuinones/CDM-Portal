@@ -83,6 +83,6 @@ test('Settings category navigation and forms are responsive, themed, reduced-mot
   assert.match(settings, /var\(--website-ink\)/)
   assert.match(settings, /var\(--website-muted\)/)
   assert.match(settings, /@media \(prefers-reduced-motion: reduce\)/)
-  assert.match(layout, /<WebsiteAppShell v-if="isWebsitePresentation" \/>/)
+  assert.match(layout, /<WebsiteAppShell v-else-if="isWebsitePresentation" \/>/)
   assert.match(layout, /<div v-else class="app-shell"/)
 })

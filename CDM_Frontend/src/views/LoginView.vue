@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../components/StatusToast.vue'
 import { defineAsyncComponent, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import RegistrationWizard from '../components/RegistrationWizard.vue'
@@ -15,6 +16,7 @@ import { forgetRememberedAccount, readRememberedAccount, rememberAccount } from 
 import desktopSealUrl from '../assets/styles/images/display/cdm_logo.webp'
 import desktopBuildingUrl from '../assets/styles/images/display/CDM-bdng.webp'
 
+// Website only; the Android app has its own sign-in screen and Desktop has its own login.
 const WebsitePublicHome = import.meta.env.VITE_CDM_CLIENT === 'web'
   ? defineAsyncComponent(() => import('../components/public/WebsitePublicHome.vue'))
   : null
@@ -22,7 +24,7 @@ const WebsitePublicHome = import.meta.env.VITE_CDM_CLIENT === 'web'
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
-const rememberedAccount = ref(clientPlatform === 'web' ? readRememberedAccount() : null)
+const rememberedAccount = ref(clientPlatform !== 'desktop' ? readRememberedAccount() : null)
 const form = reactive({ username: rememberedAccount.value?.username || '', password: '' })
 const rememberUsername = ref(Boolean(rememberedAccount.value))
 const SIGN_OUT_NOTICES = {
@@ -38,7 +40,17 @@ const isLoading = ref(false)
 const showPostLoginLoading = ref(false)
 const showPassword = ref(false)
 const showRegistration = ref(route.query.signup === '1')
-const showStudentActivation = ref(false)
+// The link in every account-visit email (#/login?visit=REFERENCE) opens that visit's status.
+const visitLink = ref(typeof route.query.visit === 'string' ? route.query.visit : '')
+const showStudentActivation = ref(Boolean(visitLink.value))
+const closeStudentActivation = () => {
+  showStudentActivation.value = false
+  if (visitLink.value) {
+    visitLink.value = ''
+    const { visit, ...query } = route.query
+    router.replace({ query })
+  }
+}
 const registrationSuccess = ref(Boolean(route.query.registered))
 const mobileMenuOpen = ref(false)
 const otpError = ref('')
@@ -227,14 +239,14 @@ const registrationComplete = () => {
 </script>
 
 <template>
-  <WebsitePublicHome v-if="clientPlatform === 'web'" :logo-url="logoUrl" :authenticating="showPostLoginLoading" @start-admission="showRegistration = true">
+  <WebsitePublicHome v-if="WebsitePublicHome" :logo-url="logoUrl" :authenticating="showPostLoginLoading" @start-admission="showRegistration = true">
     <template #login>
       <aside id="login" class="login-card" aria-labelledby="website-login-title">
         <div class="card-brand"><img :src="logoUrl" alt="" width="1254" height="1254" /><span>CDM <strong>PORTAL</strong></span></div>
         <p class="card-kicker">Account access</p>
         <h2 id="website-login-title">Welcome back</h2>
         <p class="login-intro">Sign in with your campus credentials.</p>
-        <p v-if="registrationSuccess" class="registration-success" role="status">Account created successfully. You can now sign in.</p>
+        <StatusToast v-model="registrationSuccess" text="Account created successfully. You can now sign in." />
         <LoginOtpVerification
           v-if="authStore.pendingLoginChallenge && clientPlatform !== 'desktop'"
           :challenge="authStore.pendingLoginChallenge"
@@ -262,7 +274,8 @@ const registrationComplete = () => {
             <span>Remember my student number</span>
           </label>
           <button class="sign-in-button" type="submit" :disabled="isLoading">{{ isLoading ? 'Signing in…' : 'Sign in to portal' }} <span>→</span></button>
-          <div class="google-auth-option">
+          <!-- Google's sign-in redirect cannot return to the installed Android app, so it stays Website-only. -->
+          <div v-if="clientPlatform === 'web'" class="google-auth-option">
             <div class="divider google-divider"><span>Professor or Student?</span></div>
             <button class="google-sign-in-button" type="button" :disabled="isLoading" @click="googleSignIn">
               <svg class="google-sign-in-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -276,12 +289,65 @@ const registrationComplete = () => {
           </div>
           <div class="divider guest-divider"><span>New to CDM Portal?</span></div>
           <button class="sign-up-button" type="button" @click="showRegistration = true">Create a Guest account</button>
-          <button class="sign-up-button" type="button" @click="showStudentActivation = true">Activate student or alumni account</button>
+          <button v-if="clientPlatform === 'web'" class="sign-up-button" type="button" @click="showStudentActivation = true">Activate student or alumni account</button>
         </form>
         <p class="legal-links"><RouterLink to="/terms">Terms & Conditions</RouterLink><span>·</span><RouterLink to="/privacy">Privacy Policy</RouterLink></p>
       </aside>
     </template>
   </WebsitePublicHome>
+  <div v-else-if="clientPlatform === 'mobile'" class="app-login">
+    <header class="app-login-brand">
+      <img :src="logoUrl" alt="" width="1254" height="1254" />
+      <h1>CDM Portal</h1>
+      <p>Colegio de Montalban</p>
+    </header>
+    <section class="app-login-sheet" aria-labelledby="app-login-title">
+      <h2 id="app-login-title">Sign in</h2>
+      <p class="app-login-intro">Use your student number, professor email or username.</p>
+      <StatusToast v-model="registrationSuccess" text="Account created. You can now sign in." />
+      <LoginOtpVerification
+        v-if="authStore.pendingLoginChallenge"
+        :challenge="authStore.pendingLoginChallenge"
+        :busy="isLoading"
+        :error="otpError"
+        @verify="verifyLoginOtp"
+        @resend="resendLoginOtp"
+        @back="cancelLoginOtp"
+      />
+      <form v-else novalidate @submit.prevent="submit">
+        <p v-if="signOutNotice && !formError" class="app-login-banner" role="status">{{ signOutNotice }}</p>
+        <p v-if="formError" class="app-login-banner error" role="alert">{{ formError }}</p>
+        <p v-if="rememberedAccount" class="app-login-remembered">
+          <span>Signing in as <strong>{{ rememberedAccount.username }}</strong></span>
+          <button type="button" @click="useAnotherAccount">Not you?</button>
+        </p>
+        <div class="app-field" :class="{ invalid: errors.username }">
+          <input id="app-username" v-model="form.username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder=" " :aria-invalid="Boolean(errors.username)" />
+          <label for="app-username">Student number or username</label>
+        </div>
+        <p v-if="errors.username" class="app-field-error">{{ errors.username }}</p>
+        <div class="app-field" :class="{ invalid: errors.password }">
+          <input id="app-password" v-model="form.password" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder=" " :aria-invalid="Boolean(errors.password)" />
+          <label for="app-password">Password</label>
+          <button type="button" class="app-field-action" :aria-label="showPassword ? 'Hide password' : 'Show password'" :aria-pressed="showPassword" @click="showPassword = !showPassword">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /><path v-if="showPassword" d="M4 4l16 16" /></svg>
+          </button>
+        </div>
+        <p v-if="errors.password" class="app-field-error">{{ errors.password }}</p>
+        <label class="app-login-remember" for="app-remember-username">
+          <input id="app-remember-username" v-model="rememberUsername" type="checkbox" />
+          <span>Remember me on this phone</span>
+        </label>
+        <button class="app-login-submit" type="submit" :disabled="isLoading">
+          <span v-if="isLoading" class="app-login-spinner" aria-hidden="true"></span>{{ isLoading ? 'Signing in…' : 'Sign in' }}
+        </button>
+      </form>
+      <div class="app-login-footer">
+        <button type="button" class="app-login-text-button" @click="showRegistration = true">New to CDM Portal? <strong>Create a Guest account</strong></button>
+        <p><RouterLink to="/terms">Terms</RouterLink><span aria-hidden="true">·</span><RouterLink to="/privacy">Privacy</RouterLink></p>
+      </div>
+    </section>
+  </div>
 
   <div v-else-if="clientPlatform === 'desktop'" class="desktop-login-page">
     <div class="desktop-login-atmosphere" aria-hidden="true">
@@ -382,7 +448,7 @@ const registrationComplete = () => {
             <p class="card-kicker">Account access</p>
             <h2 id="login-title">Welcome back</h2>
             <p class="login-intro">Sign in with your campus credentials.</p>
-            <p v-if="registrationSuccess" class="registration-success" role="status">Account created successfully. You can now sign in.</p>
+            <StatusToast v-model="registrationSuccess" text="Account created successfully. You can now sign in." />
             <LoginOtpVerification
               v-if="authStore.pendingLoginChallenge && clientPlatform !== 'desktop'"
               :challenge="authStore.pendingLoginChallenge"
@@ -466,9 +532,10 @@ const registrationComplete = () => {
     <RegistrationWizard v-if="showRegistration" @close="showRegistration = false" @registered="registrationComplete" />
   </div>
 
-  <RegistrationWizard v-if="clientPlatform === 'web' && showRegistration" @close="showRegistration = false" @registered="registrationComplete" />
-  <StudentAccountActivation v-if="clientPlatform === 'web' && showStudentActivation" @close="showStudentActivation = false" @activated="showStudentActivation = false; registrationSuccess = true" />
+  <RegistrationWizard v-if="(clientPlatform === 'web' || clientPlatform === 'mobile') && showRegistration" @close="showRegistration = false" @registered="registrationComplete" />
+  <StudentAccountActivation v-if="clientPlatform === 'web' && showStudentActivation" :visit-reference="visitLink" @close="closeStudentActivation" @activated="closeStudentActivation(); registrationSuccess = true" />
 </template>
 
 <style scoped src="../assets/styles/public-home.css"></style>
 <style scoped src="../assets/styles/desktop-login.css"></style>
+<style scoped src="../assets/styles/mobile-login.css"></style>

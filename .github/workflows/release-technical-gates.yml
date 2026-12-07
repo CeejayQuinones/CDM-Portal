@@ -144,7 +144,6 @@ jobs:
       MAIL_MAILER: array
       QUEUE_CONNECTION: sync
       SESSION_DRIVER: array
-      TURNSTILE_ENABLED: 'false'
     defaults:
       run:
         working-directory: backend
@@ -176,7 +175,7 @@ jobs:
           tests/Feature/GradingPhaseThreeTest.php
           tests/Feature/AuthenticationTest.php
           tests/Feature/LoginOtpAuthenticationTest.php
-          tests/Feature/TurnstileAuthenticationTest.php
+          tests/Feature/PublicFormsWithoutRobotCheckTest.php
           tests/Feature/GoogleAuthTest.php
           tests/Feature/PlatformAccessControlTest.php
           tests/Feature/StudentLifecycleIntegrationTest.php

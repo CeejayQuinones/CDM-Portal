@@ -12,7 +12,7 @@ class StudentDocument extends Model
     protected $fillable = [
         'student_id', 'document_type_id', 'document_storage_location_id', 'file_path',
         'verification_status', 'verification_version', 'availability_status', 'remarks', 'submitted_date',
-        'verified_at', 'verified_by_user_id', 'physical_copy_status', 'physical_copy_required_at',
+        'verified_at', 'verified_by_user_id', 'physical_copy_status', 'physical_copy_requirement_source', 'physical_copy_required_at',
         'physical_copy_received_at', 'physical_copy_required_by_user_id',
         'physical_copy_received_by_user_id', 'physical_copy_instruction',
     ];

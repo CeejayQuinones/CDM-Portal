@@ -166,6 +166,17 @@ class LoginOtpAuthenticationTest extends TestCase
         $this->assertSame(0, $user->tokens()->count());
     }
 
+    public function test_a_whole_class_on_one_network_can_sign_in_with_codes(): void
+    {
+        // Everyone on campus shares one public address; the per-address ceiling must fit a class.
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.30']);
+        foreach (range(1, 25) as $person) {
+            $user = $this->user(Role::STUDENT, "class{$person}@example.test");
+            $challengeId = $this->start($user)->assertAccepted()->json('data.challenge_id');
+            $this->verify($challengeId, $this->sentCode())->assertOk();
+        }
+    }
+
     public function test_existing_valid_tokens_are_not_revoked_when_otp_is_enabled(): void
     {
         $user = $this->user(Role::STUDENT);

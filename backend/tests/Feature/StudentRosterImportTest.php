@@ -54,6 +54,60 @@ class StudentRosterImportTest extends TestCase
         $this->assertSame(0, Student::query()->count());
     }
 
+    public function test_excel_windows_csv_with_accented_names_and_cleared_rows_imports(): void
+    {
+        $this->catalog();
+        $token = $this->registrar()->createToken('desktop', ['client:desktop'])->plainTextToken;
+        // Excel's plain "CSV (Comma delimited)": Windows-1252, CRLF, cleared rows left as commas.
+        $csv = mb_convert_encoding(self::HEADERS."\r\n".
+            '26-70001,Ma. Cristina,,Peña,,,BSIT,BSIT-2026,2,Regular,2025-06-01,female,,,,File A'."\r\n".
+            '18-00002,José,,Muñoz,Jr.,,BSIT,BSIT-2026,4,GRADUATED,2018-06-01,MALE,,,,Archive B'."\r\n".
+            str_repeat(',', 15)."\r\n".str_repeat(',', 15)."\r\n", 'Windows-1252', 'UTF-8');
+
+        $response = $this->withToken($token)->post('/api/students/roster-import/preview', ['file' => $this->csv($csv)], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('data.counts.total', 2)->assertJsonPath('data.counts.valid', 2)
+            ->assertJsonPath('data.rows.0.data.last_name', 'Peña')->assertJsonPath('data.rows.0.data.gender', 'Female')
+            ->assertJsonPath('data.rows.1.data.student_status', 'graduated');
+        $this->withToken($token)->postJson('/api/step-up/verify', ['password' => 'password'])->assertOk();
+        $this->withToken($token)->postJson('/api/students/roster-import/confirm', ['preview_token' => $response->json('data.preview_token')])
+            ->assertOk()->assertJsonPath('data.imported', 2);
+
+        $this->assertDatabaseHas('user_profiles', ['first_name' => 'José', 'last_name' => 'Muñoz', 'gender' => 'Male']);
+        $this->assertDatabaseHas('students', ['student_number' => '18-00002', 'student_status' => 'graduated']);
+    }
+
+    public function test_excel_reformatted_dates_explain_the_expected_format(): void
+    {
+        $this->catalog();
+        $token = $this->registrar()->createToken('desktop', ['client:desktop'])->plainTextToken;
+        $csv = self::HEADERS."\n".'26-70001,Ana,,Santos,,,BSIT,BSIT-2026,1,regular,8/1/2026,Female,,,,File A'."\n";
+
+        $errors = $this->withToken($token)->post('/api/students/roster-import/preview', ['file' => $this->csv($csv)], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('data.preview_token', null)->json('data.rows.0.errors');
+        $this->assertStringContainsString('YYYY-MM-DD', implode(' ', $errors));
+        $this->assertStringContainsString('format that column as Text', implode(' ', $errors));
+    }
+
+    public function test_template_filled_in_excel_imports_with_date_cells(): void
+    {
+        $this->catalog();
+        $token = $this->registrar()->createToken('desktop', ['client:desktop'])->plainTextToken;
+        $book = new \PhpOffice\PhpSpreadsheet\Spreadsheet;
+        $book->getActiveSheet()->fromArray([
+            explode(',', self::HEADERS),
+            ['18-00009', 'Liza', '', 'Soriano', '', '', 'BSIT', 'BSIT-2026', 4, 'graduated',
+                \PhpOffice\PhpSpreadsheet\Shared\Date::PHPToExcel(new \DateTime('2018-06-01')), 'Female', '', '', '', 'Alumni ledger 2022'],
+        ], null, 'A1', true);
+        $path = tempnam(sys_get_temp_dir(), 'roster-').'.xlsx';
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save($path);
+        $file = new UploadedFile($path, 'roster.xlsx', null, null, true);
+
+        $this->withToken($token)->post('/api/students/roster-import/preview', ['file' => $file], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('data.counts.valid', 1)
+            ->assertJsonPath('data.rows.0.data.admission_date', '2018-06-01')
+            ->assertJsonPath('data.rows.0.data.year_level', '4');
+    }
+
     public function test_admin_cannot_import(): void
     {
         $this->catalog();

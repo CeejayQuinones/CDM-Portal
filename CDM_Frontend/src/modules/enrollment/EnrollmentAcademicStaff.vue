@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiClient } from '../../services/apiClient'
@@ -359,7 +360,7 @@ onBeforeUnmount(() => { epoch++; resetAvailability() })
     </header>
 
     <div v-if="error" class="en-modern-feedback error" role="alert"><span>{{ error }}</span><button :disabled="busy" @click="load">Reload</button></div>
-    <p v-if="notice" class="en-modern-feedback success" role="status">{{ notice }}</p>
+    <StatusToast v-model="notice" />
     <p v-if="busy" class="en-modern-loading" role="status">Loading…</p>
     <EnrollmentPetitionFinder v-if="mode==='scheduling'" />
 

@@ -160,7 +160,7 @@ Use a non-production Professor test account and disposable grading fixtures. Ver
 
 The verified pre-change checkpoint is stored at:
 
-`/home/kenneth/projects/CDM_Portal/.local-recovery/professor-grading-4b-prechange-20261028`
+`~/projects/CDM_Portal/.local-recovery/professor-grading-4b-prechange-20261028`
 
 - Tracked patch SHA-256: `e106a7076372f5373f51eef3ec2f3c81159ea87bf2f5ad35058f877848f2332a`
 - Untracked archive SHA-256: `01fb948dece55348410b907ba932dcdda29b80e2028935a602cec345f0e40818`

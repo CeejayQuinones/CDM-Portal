@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import DocumentRequestDialog from './DocumentRequestDialog.vue'
 import DocumentRequestEmptyState from './DocumentRequestEmptyState.vue'
@@ -28,6 +29,7 @@ const form = reactive({
   requires_physical_retrieval: false,
   student_requestable: true,
   student_uploadable: false,
+  physical_copy_required: false,
   processing_fee: 0,
   processing_days: 1,
   registrar_window: null,
@@ -84,6 +86,7 @@ function clearForm() {
     requires_physical_retrieval: false,
     student_requestable: true,
     student_uploadable: false,
+    physical_copy_required: false,
     processing_fee: 0,
     processing_days: 1,
     registrar_window: null,
@@ -119,6 +122,7 @@ function edit(type) {
     requires_physical_retrieval: Boolean(type.requires_physical_retrieval),
     student_requestable: Boolean(type.student_requestable),
     student_uploadable: Boolean(type.student_uploadable),
+    physical_copy_required: Boolean(type.physical_copy_required),
     processing_fee: type.processing_fee,
     processing_days: type.processing_days,
     registrar_window: type.registrar_window || null,
@@ -144,21 +148,31 @@ async function refresh() {
   }
 }
 
+// Turning "Hard copy required from every student" on or off changes many Student records, so it is confirmed first.
+const hardCopyChange = computed(() => {
+  const next = form.workflow_category === 'supporting_record' && form.student_uploadable && form.physical_copy_required
+  const before = Boolean(editing.value?.physical_copy_required)
+  return next === before ? null : next ? 'on' : 'off'
+})
+
 async function save() {
   if (saving.value) return
+  if (hardCopyChange.value === 'on' && !window.confirm(`Require the hard copy of “${form.document_name}” from every current Student? Each Student who has not handed it in yet will be asked and notified. Received copies are not changed.`)) return
+  if (hardCopyChange.value === 'off' && !window.confirm(`Stop requiring the hard copy of “${form.document_name}” from every Student? Students still awaiting it because of this setting will be told it is no longer needed. Received copies and requirements staff set for one Student stay.`)) return
   saving.value = true
   clearMessage()
   clearError()
   try {
+    const uploadable = form.workflow_category === 'supporting_record' && form.student_uploadable
     const payload = {
       ...form,
-      student_uploadable: form.workflow_category === 'supporting_record' && form.student_uploadable,
+      student_uploadable: uploadable,
+      physical_copy_required: uploadable && form.physical_copy_required,
       processing_fee: Number(form.processing_fee),
       processing_days: Number(form.processing_days),
     }
-    if (editing.value) await api.updateDocumentType(editing.value.id, payload)
-    else await api.createDocumentType(payload)
-    showMessage(editing.value ? 'Document type updated.' : 'Document type added.')
+    const result = await api.saveDocumentType(editing.value?.id, payload)
+    showMessage(result.message || (editing.value ? 'Document type updated.' : 'Document type added.'))
     modalOpen.value = false
     clearForm()
     await refresh()
@@ -250,7 +264,7 @@ onBeforeUnmount(() => {
   </DocumentRequestPageHeader>
 
   <div class="document-type-toast-region" aria-live="polite" aria-atomic="true">
-    <Transition name="document-type-toast"><p v-if="message" class="notice success" role="status">{{ message }}</p></Transition>
+    <StatusToast v-model="message" />
     <Transition name="document-type-toast"><p v-if="error" class="notice error" role="alert">{{ error }}</p></Transition>
   </div>
   <div class="document-type-undo-dock">
@@ -283,7 +297,7 @@ onBeforeUnmount(() => {
             <td>{{ type.description || 'No description provided.' }}</td>
             <td><strong>{{ type.workflow_category === 'supporting_record' ? 'Supporting record' : 'Official issuance' }}</strong><small>{{ type.student_requestable ? 'Student request enabled' : 'Not requestable' }} · {{ type.student_uploadable ? 'Student upload enabled' : 'No student upload' }}</small></td>
             <td>{{ type.registrar_window || 'Provisional routing' }}</td>
-            <td>{{ type.requires_appointment ? 'Appointment required' : 'No appointment required' }}<small>{{ type.requires_physical_retrieval ? 'Physical folder retrieval' : 'No physical retrieval' }}</small></td>
+            <td>{{ type.requires_appointment ? 'Appointment required' : 'No appointment required' }}<small>{{ type.requires_physical_retrieval ? 'Physical folder retrieval' : 'No physical retrieval' }}</small><small v-if="type.physical_copy_required">Hard copy from every student</small></td>
             <td>{{ type.processing_days }} business day{{ Number(type.processing_days) === 1 ? '' : 's' }}</td>
             <td><label class="dr-status-switch"><input type="checkbox" :checked="type.status === 'active'" :disabled="togglingId === type.id" :aria-label="`${type.status === 'active' ? 'Disable' : 'Enable'} ${type.document_name}`" @change="toggle(type, $event)"><span class="dr-status-switch-track" aria-hidden="true"></span><span>{{ togglingId === type.id ? 'Updating…' : type.status === 'active' ? 'Active' : 'Inactive' }}</span></label></td>
             <td>
@@ -324,7 +338,11 @@ onBeforeUnmount(() => {
         <p class="wide document-type-policy-note">Existing requests are not added to the retrieval queue when this setting changes.</p>
         <label class="checkbox wide"><input v-model="form.student_requestable" type="checkbox" /> Students may request this document from the Registrar</label>
         <label v-if="form.workflow_category === 'supporting_record'" class="checkbox wide"><input v-model="form.student_uploadable" type="checkbox" /> Students may upload this supporting record</label>
-        <p v-else class="wide document-type-policy-note">Official documents cannot be uploaded or issued by Students.</p>
+        <template v-if="form.workflow_category === 'supporting_record' && form.student_uploadable">
+          <label class="checkbox wide"><input v-model="form.physical_copy_required" type="checkbox" /> Hard copy required from every student</label>
+          <p class="wide document-type-policy-note">Every current Student (regular, irregular or on leave) must also hand in the original, and new Students get it too. Turning it off removes only the requirements this setting created.</p>
+        </template>
+        <p v-else-if="form.workflow_category !== 'supporting_record'" class="wide document-type-policy-note">Official documents cannot be uploaded or issued by Students.</p>
       </div>
       <footer class="dr-dialog-footer">
         <button type="button" class="dr-button dr-button--secondary" :disabled="saving" @click="closeModal">Cancel</button>

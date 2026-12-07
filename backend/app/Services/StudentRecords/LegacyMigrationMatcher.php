@@ -78,7 +78,7 @@ class LegacyMigrationMatcher
         if (Student::where('student_number', $data['student_number'])->exists()) {
             return ['needs_review', 'student_already_exists', null];
         }
-        foreach (['first_name', 'last_name', 'course_code', 'curriculum_code', 'year_level', 'student_status', 'admission_date', 'gender'] as $field) {
+        foreach (['first_name', 'last_name', 'course_code', 'year_level', 'student_status', 'admission_date', 'gender'] as $field) {
             if (trim($data[$field] ?? '') === '') {
                 return ['needs_review', 'missing_required_roster_field', null];
             }
@@ -87,7 +87,9 @@ class LegacyMigrationMatcher
         if (! $course || $course->course_code !== $data['course_code']) {
             return ['needs_review', 'unknown_course', null];
         }
-        $curriculum = Curriculum::where('course_id', $course->id)->where('curriculum_code', $data['curriculum_code'])->first();
+        // Checked after the course: a curriculum can only be filled in for a program the portal knows.
+        $curriculum = trim($data['curriculum_code'] ?? '') === '' ? null
+            : Curriculum::where('course_id', $course->id)->where('curriculum_code', $data['curriculum_code'])->first();
         if (! $curriculum || $curriculum->curriculum_code !== $data['curriculum_code']) {
             return ['needs_review', 'unknown_curriculum', null];
         }

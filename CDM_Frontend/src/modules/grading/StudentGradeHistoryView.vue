@@ -1,9 +1,13 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { clientPlatform } from '../../config/clientPlatform'
 import { gradingError, gradingService } from './gradingService'
 import HistoryExportMenu from '../../components/HistoryExportMenu.vue'
 import './grading.css'
 
+const route = useRoute()
+const router = useRouter()
 const students = ref([])
 const courses = ref([])
 const loading = ref(true)
@@ -90,7 +94,63 @@ const gradeExportParams = () => ({
   semester_id: gradeSemester.value || undefined,
 })
 
-onMounted(() => Promise.all([loadStudents(), loadOptions()]))
+// "All grades": every student's grades in one list, with the directory filters plus term,
+// subject, result and source. The export uses the filters applied by the last search.
+const view = ref(route.query.view === 'all' ? 'all' : 'students')
+const allFilters = reactive({ academic_year_id: '', semester_id: '', subject: '', result: '', source: '' })
+const allRows = ref([])
+const allLoading = ref(false)
+const allLoaded = ref(false)
+const allMeta = reactive({ current_page: 1, last_page: 1, total: 0, from: 0, to: 0, students: 0 })
+const termOptions = ref({ academic_years: [], semesters: [] })
+const appliedAllFilters = ref({})
+const allResultLabel = computed(() => allMeta.total
+  ? `${allMeta.from.toLocaleString()}–${allMeta.to.toLocaleString()} of ${allMeta.total.toLocaleString()} grades · ${allMeta.students.toLocaleString()} ${allMeta.students === 1 ? 'student' : 'students'}`
+  : '0 grades')
+const compact = (values) => Object.fromEntries(Object.entries(values).filter(([, value]) => value !== '' && value !== null && value !== undefined))
+
+async function loadAllGrades(page = 1) {
+  allLoading.value = true
+  error.value = ''
+  appliedAllFilters.value = compact({ ...filters, ...allFilters })
+  try {
+    const response = await gradingService.allGrades({ ...appliedAllFilters.value, page })
+    allRows.value = response.data
+    Object.assign(allMeta, response.meta)
+    termOptions.value = response.options || termOptions.value
+    allLoaded.value = true
+  } catch (requestError) {
+    allRows.value = []
+    error.value = gradingError(requestError)
+  } finally {
+    allLoading.value = false
+  }
+}
+
+function resetAllFilters() {
+  Object.assign(filters, { search: '', course: '', year_level: '', section: '' })
+  Object.assign(allFilters, { academic_year_id: '', semester_id: '', subject: '', result: '', source: '' })
+  loadAllGrades(1)
+}
+
+function switchView(next) {
+  if (view.value === next) return
+  view.value = next
+  closeStudent()
+  router.replace({ query: { ...route.query, view: next === 'all' ? 'all' : undefined } })
+  if (next === 'all' && !allLoaded.value) loadAllGrades(1)
+  if (next === 'students') loadStudents(1)
+}
+
+function openStudentFromGrade(row) {
+  view.value = 'students'
+  router.replace({ query: { ...route.query, view: undefined } })
+  openStudent({ id: row.student_id, full_name: row.student_name, student_number: row.student_number, course: { code: row.program } })
+}
+
+const resultTone = (result) => ({ passed: 'approved', failed: 'rejected', incomplete: 'pending' }[String(result || '').toLowerCase()] || 'draft')
+
+onMounted(() => Promise.all([view.value === 'all' ? loadAllGrades() : loadStudents(), loadOptions()]))
 </script>
 
 <template>
@@ -105,7 +165,102 @@ onMounted(() => Promise.all([loadStudents(), loadOptions()]))
 
     <p v-if="error" class="grading-alert error" role="alert">{{ error }}</p>
 
-    <template v-if="!selectedStudent">
+    <nav v-if="!selectedStudent" :class="[clientPlatform === 'desktop' ? 'registrar-configuration-tabs' : 'grading-tabs', 'grade-history-views']" aria-label="Grade history view">
+      <button type="button" :class="{ active: view === 'students' }" :aria-current="view === 'students' ? 'page' : undefined" @click="switchView('students')">By student</button>
+      <button type="button" :class="{ active: view === 'all' }" :aria-current="view === 'all' ? 'page' : undefined" @click="switchView('all')">All grades</button>
+    </nav>
+
+    <template v-if="!selectedStudent && view === 'all'">
+      <form class="grading-review-filters grade-history-directory-filters grade-history-all-filters" @submit.prevent="loadAllGrades(1)">
+        <label class="grade-history-search">Student name / number
+          <input v-model.trim="filters.search" type="search" placeholder="Search student name or number">
+        </label>
+        <label>Program
+          <select v-model="filters.course">
+            <option value="">All programs</option>
+            <option v-for="course in courses" :key="course.id" :value="course.id">{{ course.course_code }} — {{ course.course_name }}</option>
+          </select>
+        </label>
+        <label>Year Level
+          <select v-model="filters.year_level">
+            <option value="">All year levels</option>
+            <option v-for="level in 4" :key="level" :value="level">Year {{ level }}</option>
+          </select>
+        </label>
+        <label>Section<input v-model.trim="filters.section" placeholder="Section name"></label>
+        <label>Academic Year
+          <select v-model="allFilters.academic_year_id">
+            <option value="">All years</option>
+            <option v-for="year in termOptions.academic_years" :key="year.id" :value="year.id">{{ year.school_year }}</option>
+          </select>
+        </label>
+        <label>Semester
+          <select v-model="allFilters.semester_id">
+            <option value="">All semesters</option>
+            <option v-for="semester in termOptions.semesters" :key="semester.id" :value="semester.id">{{ semester.semester_name }}</option>
+          </select>
+        </label>
+        <label>Subject<input v-model.trim="allFilters.subject" placeholder="Code or name"></label>
+        <label>Result
+          <select v-model="allFilters.result">
+            <option value="">All results</option>
+            <option value="passed">Passed</option>
+            <option value="failed">Failed</option>
+            <option value="incomplete">Incomplete</option>
+          </select>
+        </label>
+        <label>Source
+          <select v-model="allFilters.source">
+            <option value="">All sources</option>
+            <option value="cdm">CDM grade sheets only</option>
+            <option value="previous">Previous records only</option>
+          </select>
+        </label>
+        <div class="grade-history-filter-actions">
+          <button class="grading-button primary" :disabled="allLoading">Search</button>
+          <button class="grading-button secondary" type="button" :disabled="allLoading" @click="resetAllFilters">Reset</button>
+        </div>
+      </form>
+
+      <section class="grade-history-directory" aria-live="polite">
+        <header class="grade-history-all-header">
+          <strong>{{ allLoading ? 'Loading grades…' : allResultLabel }}</strong>
+          <HistoryExportMenu endpoint="/grading/staff/grades/export" :params="() => appliedAllFilters" :disabled="allLoading || !allMeta.total" />
+        </header>
+        <div v-if="allLoading && !allRows.length" class="grading-skeleton grade-history-list-skeleton" aria-label="Loading grades">
+          <span v-for="item in 5" :key="item" class="grading-skeleton-line"></span>
+        </div>
+        <div v-else-if="!allRows.length" class="grading-state">
+          <strong>No grades match</strong>
+          <span>Published CDM grade sheets and verified previous records appear here. Try other filters.</span>
+        </div>
+        <div v-else class="grading-table-wrap grade-history-directory-table grade-history-all-table">
+          <table>
+            <thead><tr><th>Student</th><th>Program</th><th>Term</th><th>Subject</th><th>Units</th><th>Final Grade</th><th>Grade Point</th><th>Result</th><th>Source</th></tr></thead>
+            <tbody>
+              <tr v-for="row in allRows" :key="row.id">
+                <td><button class="grade-history-student-link" type="button" :title="`Open ${row.student_name}'s grade history`" @click="openStudentFromGrade(row)"><strong>{{ row.student_name }}</strong><small>{{ row.student_number }}</small></button></td>
+                <td>{{ row.program || '—' }}<small v-if="row.year_level">Year {{ row.year_level }}<template v-if="row.section"> · {{ row.section }}</template></small></td>
+                <td>{{ row.academic_year || '—' }}<small>{{ row.semester }}</small></td>
+                <td><strong>{{ row.subject_code }}</strong><small>{{ row.subject_name }}</small></td>
+                <td>{{ row.units }}</td>
+                <td><strong>{{ row.final_grade ?? '—' }}</strong></td>
+                <td>{{ row.grade_point ?? '—' }}</td>
+                <td><span class="status-badge" :data-status="resultTone(row.result)">{{ row.result || 'Not set' }}</span></td>
+                <td>{{ row.source === 'cdm' ? 'Grade sheet' : 'Previous record' }}<small v-if="row.source === 'cdm' ? row.professor : row.reference">{{ row.source === 'cdm' ? row.professor : row.reference }}</small></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <footer v-if="allMeta.last_page > 1" class="grade-history-pagination">
+          <button type="button" :disabled="allLoading || allMeta.current_page <= 1" @click="loadAllGrades(allMeta.current_page - 1)">Previous</button>
+          <span>Page {{ allMeta.current_page }} of {{ allMeta.last_page }}</span>
+          <button type="button" :disabled="allLoading || allMeta.current_page >= allMeta.last_page" @click="loadAllGrades(allMeta.current_page + 1)">Next</button>
+        </footer>
+      </section>
+    </template>
+
+    <template v-else-if="!selectedStudent">
       <form class="grading-review-filters grade-history-directory-filters" @submit.prevent="loadStudents(1)">
         <label class="grade-history-search">Student name / number
           <input v-model.trim="filters.search" type="search" placeholder="Search student name or number">
@@ -240,4 +395,14 @@ onMounted(() => Promise.all([loadStudents(), loadOptions()]))
 .grade-history-previous { display: grid; gap: 12px; margin-top: 20px; padding: 20px; border: 1px solid var(--color-border, #dce4e0); border-radius: 16px; background: var(--color-surface, #fff); }
 .grade-history-previous h3, .grade-history-previous p { margin: 0; }
 .grade-history-previous table { min-width: 580px; }
+.grade-history-views { margin-bottom: 14px; }
+.grade-history-all-filters { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.grade-history-all-filters .grade-history-filter-actions { align-self: end; }
+.grade-history-all-header { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
+.grade-history-all-table table { min-width: 980px; }
+.grade-history-all-table td small { color: var(--ledger-muted, var(--color-muted, #646960)); display: block; font-size: .78rem; margin-top: 2px; }
+/* A name that opens the student's history: plain text, not a boxed button (desktop buttons are boxed globally). */
+.grade-history-all-table td .grade-history-student-link { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 2px; text-align: left; }
+.grade-history-all-table td .grade-history-student-link:focus-visible { border-radius: 3px; outline: 2px solid var(--ledger-green, #0e5e3d); outline-offset: 3px; }
+.grade-history-student-link:hover strong { color: var(--ledger-green, var(--color-dartmouth-green, #0e5e3d)); text-decoration: underline; text-underline-offset: 3px; }
 </style>

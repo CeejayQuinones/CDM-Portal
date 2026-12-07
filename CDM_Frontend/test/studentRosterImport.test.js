@@ -18,16 +18,24 @@ test('Registrar roster import page compiles and is reachable from Student Record
   assert.match(routes, /name: 'student-roster-import'/)
 })
 
-test('legacy migration review compiles and requires step-up for approval without direct commit', () => {
+test('Access migration compiles, and approval and import both require step-up and the checked file', () => {
   const { descriptor, errors } = parse(migrationReview, { filename: 'LegacyMigrationReviewPanel.vue' })
   assert.deepEqual(errors, [])
   compileScript(descriptor, { id: 'legacy-review-test' })
   assert.deepEqual(compileTemplate({ source: descriptor.template.content, filename: 'LegacyMigrationReviewPanel.vue', id: 'legacy-review-test' }).errors, [])
   assert.match(page, /<LegacyMigrationReviewPanel\s*\/>/)
   assert.match(migrationReview, /apiClient\.get\('\/registrar\/legacy-migration\/batches'\)/)
-  assert.match(migrationReview, /runWithStepUp\(\(\) => apiClient\.post\(`/)
-  assert.match(migrationReview, /source_sha256: batch\.source_sha256/)
-  assert.doesNotMatch(migrationReview, /\/commit`/)
+  assert.match(migrationReview, /runWithStepUp\(\(\) => apiClient\.post\(`\/registrar\/legacy-migration\/batches\/\$\{current\.batch_id\}\/approve`/)
+  assert.match(migrationReview, /runWithStepUp\(\(\) => apiClient\.post\(`\/registrar\/legacy-migration\/batches\/\$\{target\.batch_id\}\/commit`, \{ source_sha256: target\.source_sha256 \}\)\)/)
+  assert.match(migrationReview, /source_sha256: current\.source_sha256/)
+  // Import is offered only after approval, and only once the backup is confirmed.
+  assert.match(migrationReview, /canImport = computed\(\(\) => \['approved', 'importing'\]\.includes\(batch\.value\?\.status\)/)
+  assert.match(migrationReview, /if \(!target \|\| !approval\.backupConfirmed\) return/)
+  assert.match(migrationReview, /accept="\.xlsx,\.csv"/)
+})
+
+test('roster import accepts the template filled in Excel', () => {
+  assert.match(page, /accept="\.csv,\.xlsx,text\/csv"/)
 })
 
 test('roster preview uploads the actual file and confirm requires explicit review', () => {
@@ -36,4 +44,26 @@ test('roster preview uploads the actual file and confirm requires explicit revie
   assert.match(page, /preview\.value\?\.preview_token && reviewed\.value && !busy\.value/)
   assert.match(page, /runWithStepUp\(\(\) => apiClient\.post\('\/students\/roster-import\/confirm'/)
   assert.match(page, /function clear\(\)/)
+})
+
+test('reopened Access mappings never reuse an array for named translations', () => {
+  assert.match(migrationReview, /const asObject = \(value\) => \(value && typeof value === 'object' && !Array\.isArray\(value\) \? value : \{\}\)/)
+  assert.match(migrationReview, /form\.values = Object\.fromEntries\(Object\.entries\(asObject\(saved\?\.values\)\)/)
+  assert.match(migrationReview, /\.\.\.asObject\(saved\?\.defaults\)/)
+})
+
+test('approval notes are pre-filled with editable suggestions', () => {
+  assert.match(migrationReview, /function suggestApprovalNotes\(\)/)
+  assert.match(migrationReview, /approval\.approval_reference = suggestions\.reconciliation/)
+  assert.match(migrationReview, /v-model="approval\.approval_reference"/)
+  assert.match(migrationReview, /@click="approval\.backup_reference = suggestions\.backup">Use suggestion<\/button>/)
+})
+
+test('a file that failed while being read can still be discarded', () => {
+  assert.match(migrationReview, /v-if="selected\.state === 'failed' && !selected\.batch && !selected\.scan" class="migration-actions"><button type="button" class="migration-quiet" :disabled="busy" @click="discard">Discard file<\/button>/)
+})
+
+test('an approval with nothing imported can be withdrawn behind step-up', () => {
+  assert.match(migrationReview, /runWithStepUp\(\(\) => apiClient\.post\(`\/registrar\/legacy-migration\/batches\/\$\{target\.batch_id\}\/withdraw`\)\)/)
+  assert.match(migrationReview, /v-if="batch\.status === 'approved' && !importedCount"/)
 })

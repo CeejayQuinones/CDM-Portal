@@ -90,11 +90,15 @@ Run only after reviewing the migration preview:
 php artisan migrate --pretend
 php artisan migrate --force
 php artisan db:seed --force
+php artisan storage:link   # once per server; profile photos are served from /storage
 php artisan optimize
 ```
 
 Reload Octane and queue workers through the deployment service manager after the
 release. Invoke `php artisan schedule:run` every minute using one scheduler owner.
+Ready-to-use systemd and cron entries for both are in
+[IT validation deployment](IT_VALIDATION_DEPLOYMENT.md#background-worker-and-scheduler-both-required);
+run `php artisan queue:restart` after each release so the worker loads the new code.
 
 ## 5. Existing account cleanup
 

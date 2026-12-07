@@ -5,14 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Role;
 use App\Models\StudentAccountVisitRequest;
-use App\Services\TurnstileVerificationService;
+use App\Services\StudentAccountVisitService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 class StudentAccountVisitController extends Controller
 {
-    public function __construct(private readonly TurnstileVerificationService $turnstile) {}
+    public function __construct(private readonly StudentAccountVisitService $visits) {}
 
     public function store(Request $request): JsonResponse
     {
@@ -20,47 +19,40 @@ class StudentAccountVisitController extends Controller
             'student_number' => ['required', 'string', 'max:20'],
             'full_name' => ['required', 'string', 'min:3', 'max:200'],
             'contact_email' => ['required', 'email', 'max:255'],
-            'preferred_date' => ['required', 'date_format:Y-m-d', 'after:today'],
+            // The Registrar needs a day's notice; "today" is the school's date, not the server's.
+            'preferred_date' => ['required', 'date_format:Y-m-d', 'after:'.StudentAccountVisitService::today()],
             'preferred_time' => ['required', 'in:morning,afternoon'],
-            'turnstile_token' => ['nullable', 'string', 'max:2048'],
         ]);
-        $this->turnstile->verify($data['turnstile_token'] ?? null, 'registration', (string) $request->ip());
-
-        $visit = StudentAccountVisitRequest::query()->create([
-            'reference' => (string) Str::uuid(),
-            'student_number' => trim($data['student_number']),
-            'full_name' => trim($data['full_name']),
-            'contact_email' => mb_strtolower(trim($data['contact_email'])),
-            'preferred_date' => $data['preferred_date'],
-            'preferred_time' => $data['preferred_time'],
-        ]);
+        [$visit, $repeated] = $this->visits->request($data);
 
         return response()->json([
             'success' => true,
-            'message' => 'Visit requested. Your preferred date is not yet confirmed. Bring your physical school ID when the Registrar confirms your visit.',
-            'data' => ['reference' => $visit->reference],
-        ], 201);
+            'message' => $repeated
+                ? 'You already have an open visit request for this student number. We e-mailed its reference to your contact email again.'
+                : 'Visit requested. Your preferred date is not confirmed yet. We e-mailed your reference and will e-mail you when the Registrar schedules it.',
+            'data' => $this->visits->publicData($visit),
+        ], $repeated ? 200 : 201);
+    }
+
+    public function show(string $reference): JsonResponse
+    {
+        $this->visits->expireStale();
+        $visit = StudentAccountVisitRequest::query()->where('reference', $reference)->firstOrFail();
+
+        return response()->json(['success' => true, 'data' => $this->visits->publicData($visit)]);
     }
 
     public function index(Request $request): JsonResponse
     {
         abort_unless($request->user()?->role?->role_name === Role::REGISTRAR_STAFF, 403);
+        $queue = $this->visits->queue();
 
-        return response()->json(['success' => true, 'data' => StudentAccountVisitRequest::query()
-            ->whereIn('status', ['requested', 'scheduled'])
-            ->orderBy('preferred_date')->orderBy('id')->limit(100)->get()]);
-    }
-
-    public function show(string $reference): JsonResponse
-    {
-        $visit = StudentAccountVisitRequest::query()->where('reference', $reference)->firstOrFail();
-
-        return response()->json(['success' => true, 'data' => [
-            'reference' => $visit->reference,
-            'status' => $visit->status,
-            'scheduled_date' => $visit->scheduled_date?->toDateString(),
-            'scheduled_time' => $visit->scheduled_time,
-        ]]);
+        return response()->json([
+            'success' => true,
+            'data' => $queue,
+            'counts' => ['open' => $queue->count(), 'today' => $queue->where('is_today', true)->count()],
+            'today' => StudentAccountVisitService::today(),
+        ]);
     }
 
     public function update(Request $request, StudentAccountVisitRequest $visit): JsonResponse
@@ -68,24 +60,30 @@ class StudentAccountVisitController extends Controller
         abort_unless($request->user()?->role?->role_name === Role::REGISTRAR_STAFF, 403);
         $data = $request->validate([
             'status' => ['required', 'in:scheduled,resolved,declined'],
-            'scheduled_date' => ['required_if:status,scheduled', 'nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'scheduled_date' => ['required_if:status,scheduled', 'nullable', 'date_format:Y-m-d'],
             'scheduled_time' => ['required_if:status,scheduled', 'nullable', 'date_format:H:i'],
+            'decline_reason' => ['required_if:status,declined', 'nullable', 'string', 'min:5', 'max:500'],
+            'email' => ['required_if:status,resolved', 'nullable', 'email', 'max:255'],
             'physical_school_id_checked' => ['required_if:status,resolved', 'boolean'],
         ]);
         if ($data['status'] === 'resolved' && empty($data['physical_school_id_checked'])) {
             abort(422, 'Confirm the physical school ID, name, and student number before resolving the visit.');
         }
-        abort_unless(in_array($visit->status, ['requested', 'scheduled'], true), 409);
-        $visit->forceFill([
-            'status' => $data['status'],
-            'scheduled_date' => $data['status'] === 'scheduled' ? $data['scheduled_date'] : null,
-            'scheduled_time' => $data['status'] === 'scheduled' ? $data['scheduled_time'] : null,
-            'handled_by_user_id' => $request->user()->id,
-            'handled_at' => now(),
-            'identity_checked_by_user_id' => $data['status'] === 'resolved' ? $request->user()->id : $visit->identity_checked_by_user_id,
-            'identity_checked_at' => $data['status'] === 'resolved' ? now() : $visit->identity_checked_at,
-        ])->save();
 
-        return response()->json(['success' => true, 'data' => $visit->fresh()]);
+        $updated = match ($data['status']) {
+            'scheduled' => $this->visits->schedule($request->user(), $visit, $data['scheduled_date'], $data['scheduled_time']),
+            'declined' => $this->visits->decline($request->user(), $visit, $data['decline_reason']),
+            'resolved' => $this->visits->resolve($request->user(), $visit, $data['email']),
+        };
+
+        return response()->json([
+            'success' => true,
+            'message' => match ($data['status']) {
+                'scheduled' => 'Visit scheduled. The student was e-mailed the date, time and visit pass.',
+                'declined' => 'Visit declined. The student was e-mailed the reason.',
+                'resolved' => 'Email corrected. The student was e-mailed to activate the account with the new address.',
+            },
+            'data' => [...$this->visits->publicData($updated), 'id' => $updated->id],
+        ]);
     }
 }

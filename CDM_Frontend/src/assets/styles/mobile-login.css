@@ -1,0 +1,69 @@
+/* Android app sign-in screen (LoginView, clientPlatform 'mobile'): a full-screen app login with a
+   brand header and a sign-in sheet, not the Website's homepage. */
+.app-login {
+  --app-green-1: #0a4b35;
+  --app-green-2: #0f7650;
+  --app-gold: #d9ad36;
+  --app-sheet: #ffffff;
+  --app-ink: #15281f;
+  --app-muted: #5f7268;
+  --app-line: #cfdcd4;
+  --app-field: #f3f7f4;
+  --app-danger: #b42318;
+  --app-link: #0f7650;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(165deg, var(--app-green-1), var(--app-green-2));
+  color: var(--app-ink);
+}
+@media (prefers-color-scheme: dark) {
+  .app-login { --app-sheet: #0f1c16; --app-ink: #e8f3ec; --app-muted: #9fb3a8; --app-line: #2a3d33; --app-field: #16261e; --app-danger: #f97066; --app-link: #5ed39a; }
+}
+:global(html[data-student-theme='light']) .app-login { --app-sheet: #ffffff; --app-ink: #15281f; --app-muted: #5f7268; --app-line: #cfdcd4; --app-field: #f3f7f4; --app-danger: #b42318; --app-link: #0f7650; }
+:global(html[data-student-theme='dark']) .app-login { --app-sheet: #0f1c16; --app-ink: #e8f3ec; --app-muted: #9fb3a8; --app-line: #2a3d33; --app-field: #16261e; --app-danger: #f97066; --app-link: #5ed39a; }
+
+.app-login-brand { flex: 1 0 auto; min-height: 34dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: calc(28px + env(safe-area-inset-top)) 24px 36px; color: #fff; text-align: center; }
+.app-login-brand img { width: 92px; height: 92px; object-fit: contain; margin-bottom: 8px; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .3)); animation: app-login-pop 420ms cubic-bezier(.2, 0, 0, 1.2) both; }
+.app-login-brand h1 { margin: 0; font-size: 1.75rem; font-weight: 800; letter-spacing: -.02em; }
+.app-login-brand p { margin: 0; color: rgba(255, 255, 255, .72); font-size: .85rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+
+.app-login-sheet { position: relative; border-radius: 28px 28px 0 0; padding: 28px 22px calc(20px + env(safe-area-inset-bottom)); background: var(--app-sheet); box-shadow: 0 -10px 30px rgba(0, 0, 0, .18); animation: app-login-rise 360ms cubic-bezier(.2, 0, 0, 1) both; }
+.app-login-sheet h2 { margin: 0; font-size: 1.5rem; font-weight: 800; }
+.app-login-intro { margin: 6px 0 20px; color: var(--app-muted); font-size: .9rem; line-height: 1.5; }
+.app-login-sheet form { display: grid; gap: 12px; }
+
+.app-login-banner { margin: 0; border-radius: 14px; padding: 12px 14px; background: color-mix(in srgb, var(--app-green-2) 12%, transparent); font-size: .86rem; line-height: 1.45; }
+.app-login-banner.error { background: color-mix(in srgb, var(--app-danger) 12%, transparent); color: var(--app-danger); }
+.app-login-banner.success { margin-bottom: 12px; }
+.app-login-remembered { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; font-size: .88rem; }
+.app-login-remembered button { border: 0; background: none; color: var(--app-link); font: inherit; font-weight: 700; }
+
+/* Material-style filled fields with a floating label. */
+.app-field { position: relative; }
+.app-field input { width: 100%; height: 58px; box-sizing: border-box; border: 1.5px solid transparent; border-radius: 16px; padding: 22px 16px 6px; background: var(--app-field); color: var(--app-ink); font: inherit; font-size: 16px; outline: none; transition: border-color 160ms ease; }
+.app-field:has(.app-field-action) input { padding-right: 54px; }
+.app-field label { position: absolute; top: 19px; left: 17px; color: var(--app-muted); font-size: 1rem; pointer-events: none; transform-origin: left top; transition: transform 160ms ease, color 160ms ease; }
+.app-field input:focus { border-color: var(--app-green-2); }
+.app-field input:focus + label, .app-field input:not(:placeholder-shown) + label { color: var(--app-green-2); transform: translateY(-10px) scale(.76); }
+.app-field.invalid input { border-color: var(--app-danger); }
+.app-field-action { position: absolute; top: 7px; right: 6px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--app-muted); }
+.app-field-action svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.app-field-error { margin: -6px 0 0 6px; color: var(--app-danger); font-size: .8rem; }
+
+.app-login-remember { display: flex; align-items: center; gap: 10px; min-height: 40px; color: var(--app-muted); font-size: .9rem; }
+.app-login-remember input { width: 20px; height: 20px; accent-color: var(--app-green-2); }
+.app-login-submit { height: 54px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; margin-top: 4px; border: 0; border-radius: 999px; background: var(--app-green-2); color: #fff; font: inherit; font-size: 1rem; font-weight: 800; box-shadow: 0 8px 20px color-mix(in srgb, var(--app-green-2) 35%, transparent); }
+.app-login-submit:disabled { opacity: .75; }
+.app-login-spinner { width: 18px; height: 18px; border: 2.5px solid rgba(255, 255, 255, .4); border-top-color: #fff; border-radius: 50%; animation: app-login-spin 700ms linear infinite; }
+
+.app-login-footer { display: grid; justify-items: center; gap: 14px; margin-top: 22px; }
+.app-login-text-button { min-height: 44px; border: 0; background: none; color: var(--app-muted); font: inherit; font-size: .9rem; }
+.app-login-text-button strong { color: var(--app-link); }
+.app-login-footer p { display: flex; gap: 8px; margin: 0; color: var(--app-muted); font-size: .8rem; }
+.app-login-footer a { color: var(--app-muted); }
+
+@keyframes app-login-rise { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes app-login-pop { from { transform: scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes app-login-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .app-login-sheet, .app-login-brand img { animation: none; } .app-login-spinner { animation-duration: 1.6s; } }

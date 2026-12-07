@@ -123,6 +123,41 @@ class StudentRecordRequirementTest extends TestCase
         }
     }
 
+    public function test_registrar_document_actions_reach_the_student_bell_and_buddy(): void
+    {
+        Storage::fake('local');
+        $student = $this->student('26-10009', 'Notified');
+        $registrar = $this->user(Role::REGISTRAR_STAFF);
+        $type = DocumentType::query()->where('document_name', 'Form 137')->firstOrFail();
+        Sanctum::actingAs($student->user);
+        $this->post('/api/student/settings/record-requirements/'.$type->id.'/upload', [
+            'file' => UploadedFile::fake()->create('form-137.pdf', 10, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $document = StudentDocument::query()->where('student_id', $student->id)->firstOrFail();
+
+        Sanctum::actingAs($registrar);
+        $url = '/api/students/'.$student->id.'/record-requirements/'.$type->id;
+        $this->patchJson('/api/student-documents/'.$document->id.'/needs-resubmission', ['version' => 1, 'reason' => 'The scan is blurry.'])->assertOk();
+        $this->patchJson($url.'/require', ['instruction' => 'Bring it to Window 3.'])->assertOk();
+        $this->patchJson($url.'/receive')->assertOk();
+        // A rejected request writes nothing, including no notification.
+        $this->patchJson($url.'/receive')->assertConflict();
+
+        Sanctum::actingAs($student->user);
+        $bell = $this->getJson('/api/enrollment/academic/notifications')->assertOk()->assertJsonPath('unread_count', 3);
+        $events = collect($bell->json('data.data'))->pluck('data.event')->all();
+        $this->assertEqualsCanonicalizing(['document_resubmission', 'hard_copy_required', 'hard_copy_received'], $events);
+        $messages = collect($bell->json('data.data'))->pluck('data.message', 'data.event');
+        $this->assertSame('The Registrar asked you to upload your Form 137 again. Reason: The scan is blurry.', $messages['document_resubmission']);
+        $this->assertSame('Please bring the hard copy of your Form 137 to the Registrar Office. Bring it to Window 3.', $messages['hard_copy_required']);
+        $this->assertSame($document->id, $bell->json('data.data.0.data.reference_id'));
+
+        $this->getJson('/api/portal-notices')->assertOk()
+            ->assertJsonFragment(['title' => 'Hard copy needed', 'link' => '/settings?section=record-requirements']);
+        // Staff are not notified about their own actions.
+        $this->assertSame(0, $registrar->notifications()->count());
+    }
+
     public function test_admin_is_allowed_and_unrelated_roles_cannot_change_requirements(): void
     {
         $student = $this->student('26-10005', 'Access');

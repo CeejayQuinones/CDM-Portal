@@ -27,7 +27,7 @@ class StudentRosterImportController extends Controller
     public function preview(Request $request): JsonResponse
     {
         $this->registrarOnly($request);
-        $file = $request->validate(['file' => ['required', 'file', 'mimes:csv,txt', 'max:2048']])['file'];
+        $file = $request->validate(['file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'max:2048']])['file'];
 
         return response()->json(['success' => true, 'data' => $this->import->preview($file, $request->user())])
             ->header('Cache-Control', 'private, no-store');

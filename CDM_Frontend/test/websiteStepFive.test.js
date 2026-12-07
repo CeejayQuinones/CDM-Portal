@@ -34,7 +34,7 @@ test('Step 5 presentation stays behind the website client branch', async () => {
     source('src/views/GuestDashboardView.vue'),
     source('src/modules/dashboard/ProfessorDashboardView.vue'),
   ])
-  assert.match(layout, /<WebsiteAppShell v-if="isWebsitePresentation" \/>/)
+  assert.match(layout, /<WebsiteAppShell v-else-if="isWebsitePresentation" \/>/)
   assert.match(guest, /<GuestWebsiteDashboard v-if="isWebsitePresentation"/)
   assert.match(professor, /<ProfessorWebsiteDashboard v-if="isWebsitePresentation"/)
 })

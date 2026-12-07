@@ -17,7 +17,6 @@ use App\Services\GuestRegistrationService;
 use App\Services\LoginOtpService;
 use App\Services\RegistrationEmailVerificationService;
 use App\Services\StepUpAuthenticationService;
-use App\Services\TurnstileVerificationService;
 use App\Support\ClientPlatform;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -31,7 +30,6 @@ class AuthController extends Controller
         private readonly RegistrationEmailVerificationService $emailVerificationService,
         private readonly StepUpAuthenticationService $stepUpAuthentication,
         private readonly LoginOtpService $loginOtpService,
-        private readonly TurnstileVerificationService $turnstile,
     ) {}
 
     /** Register a public Guest account after verified-email proof is supplied. */
@@ -50,12 +48,6 @@ class AuthController extends Controller
 
     public function sendEmailVerification(SendEmailVerificationRequest $request): JsonResponse
     {
-        $this->turnstile->verify(
-            $request->validated('turnstile_token'),
-            'registration',
-            (string) $request->ip(),
-        );
-
         if (! $this->emailVerificationService->deliveryIsConfigured()) {
             return response()->json([
                 'success' => false,

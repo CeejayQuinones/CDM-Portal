@@ -6,7 +6,7 @@ const login = readFileSync(new URL('../src/views/LoginView.vue', import.meta.url
 const store = readFileSync(new URL('../src/stores/authStore.js', import.meta.url), 'utf8')
 const styles = readFileSync(new URL('../src/assets/styles/public-home.css', import.meta.url), 'utf8')
 const frontendSources = [login, store, readFileSync(new URL('../src/services/apiClient.js', import.meta.url), 'utf8')].join('\n')
-const developmentEnvironment = readFileSync(new URL('../.env.development', import.meta.url), 'utf8')
+const developmentEnvironment = readFileSync(new URL('../.env.example', import.meta.url), 'utf8')
 
 test('login keeps password access and clearly offers Google for Professor and Student accounts', () => {
   for (const text of ['Username', 'Password', 'Sign in to portal', 'Continue with Google']) {

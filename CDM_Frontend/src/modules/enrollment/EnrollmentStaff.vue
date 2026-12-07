@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import EnrollmentLoad from './EnrollmentLoad.vue'
@@ -153,7 +154,7 @@ onBeforeUnmount(() => { epoch++ })
     </header>
 
     <div v-if="error" class="ui4-feedback ui4-error" role="alert"><span>{{ error }}</span><button type="button" class="ui4-button ui4-outline" :disabled="busy" @click="detail?inspect(detail):load()">Reload</button></div>
-    <p v-if="notice" class="ui4-feedback ui4-success" role="status">{{ notice }}</p>
+    <StatusToast v-model="notice" />
     <p v-if="busy" class="ui4-loading" role="status">Loading enrollment records…</p>
 
     <template v-if="data && !periodsPage">

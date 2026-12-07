@@ -144,8 +144,8 @@ test('loader is carried only by the compile-time website homepage path', async (
     source('src/components/website/WebsiteLoginLoading.vue'),
   ])
 
-  assert.match(login, /import\.meta\.env\.VITE_CDM_CLIENT === 'web'[\s\S]*import\('\.\.\/components\/public\/WebsitePublicHome\.vue'\)/)
-  assert.match(login, /<WebsitePublicHome v-if="clientPlatform === 'web'"[\s\S]*:authenticating="showPostLoginLoading"/)
+  assert.match(login, /import\.meta\.env\.VITE_CDM_CLIENT === 'web'\s*\?[\s\S]*import\('\.\.\/components\/public\/WebsitePublicHome\.vue'\)/)
+  assert.match(login, /<WebsitePublicHome v-if="WebsitePublicHome"[\s\S]*:authenticating="showPostLoginLoading"/)
   assert.match(login, /const navigateAfterAuthentication = async \(\) => \{[\s\S]*showPostLoginLoading\.value = true[\s\S]*await router\.replace\(destination\)/)
   assert.match(homepage, /import WebsiteLoginLoading from '\.\.\/website\/WebsiteLoginLoading\.vue'/)
   assert.match(homepage, /<WebsiteLoginLoading v-if="authenticating"/)

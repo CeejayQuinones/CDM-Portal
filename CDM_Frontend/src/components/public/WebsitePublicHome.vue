@@ -3,6 +3,8 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import WebsiteLoginLoading from '../website/WebsiteLoginLoading.vue'
 import buildingUrl from '../../assets/styles/images/display/CDM-bdng.webp'
+import { androidApp, canDownloadAndroidApp, detectDevice } from '../../config/mobileApp.js'
+import { clientPlatform } from '../../config/clientPlatform.js'
 import {
   academicInstitutes,
   homepageRoles,
@@ -20,6 +22,11 @@ const emit = defineEmits(['start-admission'])
 
 const root = ref(null)
 const mobileMenuOpen = ref(false)
+// Mobile app promotion: everyone sees it, but only Android phones get the download button.
+// Not shown inside the Android app itself.
+const promoteApp = clientPlatform === 'web'
+const device = detectDevice()
+const showApkDownload = canDownloadAndroidApp(device)
 let revealObserver
 
 const iconPaths = Object.freeze({
@@ -84,6 +91,7 @@ onBeforeUnmount(() => revealObserver?.disconnect())
           <button type="button" @click="scrollToSection('about')">About</button>
           <button type="button" @click="scrollToSection('programs')">Academic Programs</button>
           <button type="button" @click="scrollToSection('portal-services')">Portal Services</button>
+          <button v-if="promoteApp" class="website-home-app-link" type="button" @click="scrollToSection('mobile-app')"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="2.2" /><path d="M11 18.5h2" /></svg>Get the App</button>
           <button class="website-home-login-link" type="button" @click="scrollToSection('login')">Log In</button>
           <button class="website-home-admission-link" type="button" @click="startAdmission">Admission / Get Started</button>
         </nav>
@@ -112,6 +120,42 @@ onBeforeUnmount(() => revealObserver?.disconnect())
           </div>
         </div>
         <p class="website-home-photo-label">Colegio de Montalban</p>
+      </section>
+
+      <section v-if="promoteApp" id="mobile-app" class="website-home-section website-home-app" aria-labelledby="mobile-app-title">
+        <div class="website-home-shell website-home-app-grid" data-reveal>
+          <div class="website-home-app-copy">
+            <p class="website-home-section-label">CDM Portal mobile</p>
+            <h2 id="mobile-app-title">Your portal, in your pocket.</h2>
+            <p class="website-home-lead">Check grades, schedules, enrollment and document requests from your phone, with the same account you use here.</p>
+            <ul class="website-home-app-points">
+              <li>Same secure sign-in as the website</li>
+              <li>Built for Students, Professors and applicants</li>
+              <li>Free to install, no app store needed</li>
+            </ul>
+            <div v-if="showApkDownload" class="website-home-app-download">
+              <a class="website-home-button primary" :href="androidApp.url" download="CDM-Portal.apk" type="application/vnd.android.package-archive">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14" /></svg>
+                Download for Android
+              </a>
+              <small>Version {{ androidApp.version }} · {{ androidApp.size }} · {{ androidApp.minimumAndroid }}. If Android asks, allow your browser to install apps.</small>
+            </div>
+            <p v-else-if="device === 'android'" class="website-home-app-note">The Android app is not offered on this site. Keep using this website — it works in your phone's browser.</p>
+            <p v-else-if="device === 'ios'" class="website-home-app-note">The CDM Portal app is available for Android phones. On iPhone, keep using this website — it works in Safari.</p>
+            <p v-else class="website-home-app-note"><strong>Open this page on your Android phone</strong> to download the app. The download is only offered on phones.</p>
+          </div>
+          <div class="website-home-app-visual" aria-hidden="true">
+            <div class="website-home-app-phone">
+              <span class="website-home-app-notch"></span>
+              <div class="website-home-app-screen">
+                <img :src="logoUrl" alt="" width="1254" height="1254" />
+                <strong>CDM Portal</strong>
+                <span class="website-home-app-placeholder">App screenshot placeholder</span>
+                <span class="website-home-app-bar"></span><span class="website-home-app-bar short"></span><span class="website-home-app-bar"></span>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
 
       <section id="about" class="website-home-section website-home-about" aria-labelledby="about-cdm-title">

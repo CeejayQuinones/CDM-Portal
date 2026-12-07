@@ -124,6 +124,35 @@ class DocumentSubmissionLogTest extends TestCase
         $this->withHeader('X-CDM-Client', 'web')->getJson(self::URL.'/export?format=csv')->assertForbidden();
     }
 
+    public function test_every_page_matches_the_full_log_in_both_orders_when_records_and_enrollment_uploads_mix(): void
+    {
+        $f = EnrollmentAcademicFixture::create('submission-pages');
+        $types = DocumentType::query()->whereNot('document_name', 'Birth Certificate')->orderBy('id')->get();
+        // 7 Student Records versions (even days) and 5 enrollment uploads (odd days), so pages of 10 mix both sources.
+        $document = DB::table('student_documents')->insertGetId(['student_id' => $f['student']->id, 'document_type_id' => $types[0]->id, 'created_at' => now(), 'updated_at' => now()]);
+        foreach (range(1, 7) as $version) {
+            DB::table('student_document_submissions')->insert(['student_document_id' => $document, 'version' => $version, 'file_path' => "records/v$version.pdf",
+                'submitted_at' => now()->subDays(30 - $version * 2), 'verification_status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
+        }
+        foreach ($types->slice(1, 5)->values() as $i => $type) {
+            DB::table('enrollment_documents')->insert([
+                'application_id' => $f['application']->id, 'document_type_id' => $type->id, 'file_path' => "enrollment/upload-$i.pdf",
+                'original_name' => "upload-$i.pdf", 'mime_type' => 'application/pdf', 'created_at' => now(), 'updated_at' => now()->subDays(27 - $i * 2),
+            ]);
+        }
+
+        Sanctum::actingAs($f['registrar']);
+        foreach (['newest', 'oldest'] as $sort) {
+            $all = $this->withHeader('X-CDM-Client', 'desktop')->getJson(self::URL.'?per_page=100&sort='.$sort)->assertOk()->json('data');
+            $this->assertSame(12, $all['total']);
+            $oldestFirst = ['record', 'enrollment', 'record', 'enrollment', 'record', 'enrollment', 'record', 'enrollment', 'record', 'enrollment', 'record', 'record'];
+            $this->assertSame($oldestFirst, collect($all['data'])->pluck('kind')->when($sort === 'newest', fn ($kinds) => $kinds->reverse())->values()->all());
+            $paged = collect([1, 2])->flatMap(fn (int $page) => $this->getJson(self::URL."?per_page=10&page=$page&sort=$sort")->assertOk()
+                ->assertJsonPath('data.total', 12)->assertJsonPath('data.last_page', 2)->json('data.data'));
+            $this->assertSame(collect($all['data'])->pluck('id')->all(), $paged->pluck('id')->all());
+        }
+    }
+
     private function upload(Student $student, DocumentType $type, string $name): void
     {
         Sanctum::actingAs($student->user);

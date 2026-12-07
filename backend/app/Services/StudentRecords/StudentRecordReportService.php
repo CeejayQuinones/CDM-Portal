@@ -263,7 +263,20 @@ class StudentRecordReportService
             'academic_year' => $enrollment?->academicYear?->school_year,
             'semester' => $enrollment?->semester?->semester_name,
             'enrollment_status' => $enrollment?->status,
+            'enrollment_note' => $enrollment ? null : $this->unenrolledNote($student->student_status),
         ];
+    }
+
+    /** Why a student has no enrollment to show, so an empty term row is never left unexplained. */
+    private function unenrolledNote(?string $studentStatus): string
+    {
+        return match ($studentStatus) {
+            'graduated' => 'Not enrolled (graduated)',
+            'transferred' => 'Not enrolled (transferred out)',
+            'dropped' => 'Not enrolled (dropped)',
+            'leave_of_absence' => 'Not enrolled (leave of absence)',
+            default => 'Not enrolled',
+        };
     }
 
     /** @param list<int> $studentIds @param array<string, mixed> $filters */
@@ -396,8 +409,8 @@ class StudentRecordReportService
     private function csvRow(string $type, array $row): array
     {
         $values = match ($type) {
-            'master-list' => [$row['student_number'], $row['student_name'], $row['program'], $row['year_level'], $row['section'], $row['academic_year'], $row['semester'], $row['enrollment_status']],
-            'academic-summary' => [$row['student_number'], $row['student_name'], $row['program'], $row['academic_year'], $row['semester'], $row['section'], $row['enrollment_status'], $row['enrolled_subject_count'], $row['published_subject_count']],
+            'master-list' => [$row['student_number'], $row['student_name'], $row['program'], $row['year_level'], $row['section'], $row['academic_year'], $row['semester'], $row['enrollment_status'] ?? $row['enrollment_note']],
+            'academic-summary' => [$row['student_number'], $row['student_name'], $row['program'], $row['academic_year'], $row['semester'], $row['section'], $row['enrollment_status'] ?? $row['enrollment_note'], $row['enrolled_subject_count'], $row['published_subject_count']],
             'physical-records' => [$row['student_number'], $row['student_name'], $row['program'], $row['physical_record_status'], $row['cabinet'], $row['location'], $row['document_count'], $row['unavailable_document_count']],
             'activity-summary' => [$row['activity_at'], $row['student_number'], $row['student_name'], $row['action_type'], $row['source'], $row['staff_name'], $row['staff_role']],
         };

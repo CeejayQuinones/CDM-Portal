@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import DocumentRequestDialog from './DocumentRequestDialog.vue'
 import DocumentRequestAppointmentSkeleton from './DocumentRequestAppointmentSkeleton.vue'
@@ -278,7 +279,7 @@ onMounted(refresh)
 
 <template>
   <DocumentRequestPageHeader eyebrow="Registrar Staff" title="Today's Appointments" description="Verify the student's claim code before completing or cancelling a document release." />
-  <Transition name="toast"><p v-if="message" class="notice success" role="status">{{ message }}</p></Transition>
+  <StatusToast v-model="message" />
   <p v-if="error" class="notice error" role="alert">{{ error }}</p>
 
   <section class="dr-panel appointment-filter-panel verification-panel" :class="{ 'is-verified': verifiedRequest }">
@@ -335,7 +336,7 @@ onMounted(refresh)
   <DocumentRequestDialog v-if="availabilityOpen" labelledby="capacity-title" panel-class="capacity-planner-modal" wide :busy="savingCapacity" @cancel="closeAvailability">
     <header class="appointment-details-header"><div><p class="page-kicker">Availability</p><h2 id="capacity-title">Daily Appointment Capacity</h2></div><button class="capacity-close" aria-label="Close daily appointment capacity" @click="closeAvailability">&times;</button></header>
     <div class="appointment-details-body capacity-planner-body">
-      <p v-if="message" class="notice success" role="status">{{ message }}</p>
+      <StatusToast v-model="message" />
       <div class="capacity-month-heading"><div><h3>{{ monthLabel }}</h3><p>Choose a day to change its capacity. Default: <strong>{{ defaultCapacity }} appointments per day</strong>.</p></div><nav class="calendar-navigation" aria-label="Calendar navigation"><button type="button" @click="changeMonth(-1)">Previous</button><button type="button" @click="goToToday">Today</button><button type="button" @click="changeMonth(1)">Next</button></nav></div>
       <p v-if="calendarError && calendar" class="capacity-validation" role="alert">{{ calendarError }}</p>
 

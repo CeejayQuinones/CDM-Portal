@@ -13,6 +13,14 @@ async function updateDocumentType(id, payload) {
   return result
 }
 
+/** Create or edit from the form; keeps the server message (it reports hard-copy changes). */
+async function saveDocumentType(id, payload) {
+  const response = id
+    ? await apiClient.patch(`/registrar/document-types/${id}`, payload)
+    : await apiClient.post('/registrar/document-types', payload)
+  return { data: response.data.data, message: response.data.message }
+}
+
 async function deleteDocumentType(id) {
   const result = await unwrap(apiClient.delete(`/registrar/document-types/${id}`))
   return result
@@ -59,5 +67,6 @@ export const documentRequestService = {
   registrarDocumentTypes: () => unwrap(apiClient.get('/registrar/document-types')),
   createDocumentType,
   updateDocumentType,
+  saveDocumentType,
   deleteDocumentType,
 }

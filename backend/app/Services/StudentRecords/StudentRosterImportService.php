@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 class StudentRosterImportService
 {
@@ -23,6 +24,10 @@ class StudentRosterImportService
         'student_status', 'admission_date', 'gender', 'birth_date',
         'contact_number', 'address', 'record_reference',
     ];
+
+    private const GENDERS = ['male' => 'Male', 'female' => 'Female', 'prefer not to say' => 'Prefer not to say'];
+
+    private const DATE_HINT = 'must be YYYY-MM-DD, for example 2026-08-01. If Excel changed the dates, format that column as Text and type them again.';
 
     public function __construct(private readonly StudentRecordAuditWriter $audit) {}
 
@@ -120,43 +125,55 @@ class StudentRosterImportService
         return $student;
     }
 
+    /** Reads the template from a CSV file or the first sheet of an Excel workbook. */
     private function readCsv(UploadedFile $file): array
     {
-        $stream = fopen($file->getRealPath(), 'rb');
-        if ($stream === false) {
-            throw ValidationException::withMessages(['file' => ['Cannot read this CSV file.']]);
-        }
+        $extension = strtolower($file->getClientOriginalExtension() ?: 'csv');
+        $workbook = $extension === 'xlsx';
         try {
-            $headers = fgetcsv($stream);
-            if ($headers !== false && isset($headers[0])) {
-                $headers[0] = preg_replace('/^\xEF\xBB\xBF/', '', $headers[0]);
-            }
-            if ($headers === false || array_map(fn ($value) => strtolower(trim((string) $value)), $headers) !== self::HEADERS) {
-                throw ValidationException::withMessages(['file' => ['Use the supplied CSV template with its exact column order.']]);
-            }
+            $headers = null;
             $rows = [];
-            while (($values = fgetcsv($stream)) !== false) {
-                if (count($values) === 1 && trim((string) $values[0]) === '') {
+            foreach (SpreadsheetRows::read($file->getRealPath(), $workbook ? 'xlsx' : 'csv') as $values) {
+                if ($headers === null) {
+                    $headers = array_map(fn ($value) => strtolower(trim($value)), $values);
+                    if ($headers !== self::HEADERS) {
+                        throw ValidationException::withMessages(['file' => ['Use the supplied template with its exact column order.']]);
+                    }
+
+                    continue;
+                }
+                if (SpreadsheetCsv::isBlank($values)) {
                     continue;
                 }
                 if (count($values) !== count(self::HEADERS)) {
                     throw ValidationException::withMessages(['file' => ['A row does not match the template column count.']]);
                 }
-                $row = array_map(fn ($value) => trim((string) $value), array_combine(self::HEADERS, $values));
+                $row = array_map(fn ($value) => trim($value), array_combine(self::HEADERS, $values));
                 $row['enrollment_email'] = mb_strtolower($row['enrollment_email']);
+                $row['student_status'] = strtolower($row['student_status']);
+                $row['gender'] = self::GENDERS[strtolower($row['gender'])] ?? $row['gender'];
+                if ($workbook) {
+                    // Excel stores date cells as day numbers; text dates stay as typed.
+                    foreach (['admission_date', 'birth_date'] as $field) {
+                        $row[$field] = SpreadsheetRows::serialDate($row[$field]) ?? $row[$field];
+                    }
+                }
                 $rows[] = $row;
                 if (count($rows) > 1000) {
-                    throw ValidationException::withMessages(['file' => ['Import at most 1,000 records per file.']]);
+                    throw ValidationException::withMessages(['file' => ['Import at most 1,000 records per file. Use "Migrate from MS Access" above for larger files.']]);
                 }
             }
-            if ($rows === []) {
-                throw ValidationException::withMessages(['file' => ['The roster has no student rows.']]);
-            }
-
-            return $rows;
-        } finally {
-            fclose($stream);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['file' => [$exception->getMessage()]]);
         }
+        if ($headers === null) {
+            throw ValidationException::withMessages(['file' => ['Use the supplied template with its exact column order.']]);
+        }
+        if ($rows === []) {
+            throw ValidationException::withMessages(['file' => ['The roster has no student rows.']]);
+        }
+
+        return $rows;
     }
 
     /** Shared row validation for the small-file importer and legacy migration preflight. */
@@ -184,6 +201,9 @@ class StudentRosterImportService
                 'contact_number' => ['nullable', 'string', 'max:20'],
                 'address' => ['nullable', 'string', 'max:2000'],
                 'record_reference' => ['required', 'string', 'max:120'],
+            ], [
+                'admission_date.date_format' => 'Admission date '.self::DATE_HINT,
+                'birth_date.date_format' => 'Birth date '.self::DATE_HINT,
             ])->errors()->all())->flatten()->all();
             $numberKey = mb_strtolower($row['student_number']);
             if (isset($numbers[$numberKey])) {

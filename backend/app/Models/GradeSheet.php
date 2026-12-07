@@ -12,7 +12,8 @@ class GradeSheet extends Model
 
     protected function casts(): array
     {
-        return ['midterm_weight' => 'float', 'finals_weight' => 'float', 'submitted_at' => 'datetime', 'reviewed_at' => 'datetime', 'returned_at' => 'datetime', 'published_at' => 'datetime'];
+        return ['midterm_weight' => 'float', 'finals_weight' => 'float', 'submitted_at' => 'datetime', 'reviewed_at' => 'datetime', 'returned_at' => 'datetime', 'published_at' => 'datetime',
+            'midterm_submitted_at' => 'datetime', 'midterm_reviewed_at' => 'datetime', 'midterm_release_at' => 'datetime', 'midterm_published_at' => 'datetime'];
     }
 
     public function sectionSubject()
@@ -48,5 +49,15 @@ class GradeSheet extends Model
     public function latestSubmission()
     {
         return $this->hasOne(GradeSubmissionAttempt::class)->latestOfMany('attempt_number');
+    }
+
+    public function midtermSubmissions()
+    {
+        return $this->hasMany(GradeMidtermSubmission::class);
+    }
+
+    public function latestMidtermSubmission()
+    {
+        return $this->hasOne(GradeMidtermSubmission::class)->latestOfMany('attempt_number');
     }
 }

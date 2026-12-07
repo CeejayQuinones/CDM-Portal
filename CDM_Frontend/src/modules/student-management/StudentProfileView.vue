@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { apiClient } from '../../services/apiClient'
@@ -399,7 +400,7 @@ onMounted(loadProfile)
       </div>
     </section>
 
-    <p v-if="success" class="success" role="status">{{ success }}</p>
+    <StatusToast v-model="success" />
     <p v-if="editMode && error" class="save-error" role="alert">{{ error }}</p>
     <p v-if="editMode" class="security-note">Saving official record changes may require password verification.</p>
 

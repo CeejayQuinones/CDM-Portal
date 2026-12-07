@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { calculateLiveGradeResult, displayLiveGrade } from '../src/modules/grading/gradeLivePreview.js'
+import { calculateLiveGradeResult, displayLiveGrade, scaleLookupValue } from '../src/modules/grading/gradeLivePreview.js'
 
 const student = { enrollment_subject_id: 1 }
 const sheet = {
@@ -29,12 +29,54 @@ test('draft scores calculate the period, final grade, and registrar grade point 
   assert.equal(preview({ '1:11': '80' }).remarks, 'PASSED')
 })
 
-test('zero marks INC, not a failing numeric result or grade point', () => {
-  const result = preview({ '1:11': '0' })
+// Two Midterm quizzes: 0 + 100 with Finals 100 -> 50 x 40% + 100 x 60% = 80, a pass unless the sheet counts a 0 as failed.
+const zeroSheet = policy => ({
+  ...sheet,
+  zero_score_policy: policy,
+  assessments: [
+    { id: 11, period: 'midterm', category: 'Quiz', max_score: 100, status: 'active', scores: [] },
+    { id: 13, period: 'midterm', category: 'Quiz', max_score: 100, status: 'active', scores: [] },
+    { id: 12, period: 'finals', category: 'Quiz', max_score: 100, status: 'active', scores: [] },
+  ],
+})
+const zeroPreview = (policy, drafts) => calculateLiveGradeResult({ student, sheet: zeroSheet(policy), drafts, scales })
+
+test('by default a 0 fails the student but the Midterm still shows its number (policy 2026-12-07)', () => {
+  for (const policy of [undefined, 'failed', 'unknown']) {
+    const result = zeroPreview(policy, { '1:11': '0', '1:13': '100', '1:12': '100' })
+    assert.equal(displayLiveGrade(result.midterm), '50.00')
+    assert.equal(result.midterm.failed, true)
+    assert.equal(displayLiveGrade(result.final), '80.00')
+    assert.equal(result.gradePoint, '5.00')
+    assert.equal(result.remarks, 'FAILED')
+  }
+  // Decided as soon as the Midterm has the 0, before Finals are entered, so the row marker turns red.
+  const early = zeroPreview('failed', { '1:11': '0', '1:13': '100' })
+  assert.equal(early.final.state, 'pending')
+  assert.equal(early.remarks, 'FAILED')
+})
+
+test('INC setting: a 0 makes the period and the final grade INC', () => {
+  const result = zeroPreview('inc', { '1:11': '0', '1:13': '100', '1:12': '100' })
   assert.equal(displayLiveGrade(result.midterm), 'INC')
   assert.equal(displayLiveGrade(result.final), 'INC')
-  assert.equal(result.remarks, 'INCOMPLETE')
+  assert.equal(result.remarks, 'INC')
   assert.equal(result.gradePoint, null)
+})
+
+test('normal setting: a 0 is an ordinary score and the scale decides', () => {
+  const result = zeroPreview('normal', { '1:11': '0', '1:13': '100', '1:12': '100' })
+  assert.equal(result.midterm.failed, undefined)
+  assert.equal(displayLiveGrade(result.final), '80.00')
+  assert.equal(result.remarks, 'PASSED')
+  assert.equal(zeroPreview('normal', { '1:11': '0', '1:13': '0', '1:12': '90' }).remarks, 'FAILED')
+})
+
+test('the scale lookup uses the final grade rounded half-up to a whole number, like the server', () => {
+  assert.equal(scaleLookupValue(7450), 75)
+  assert.equal(scaleLookupValue(7449), 74)
+  assert.equal(scaleLookupValue(10000), 100)
+  assert.equal(scaleLookupValue(0), 0)
 })
 
 test('missing and invalid scores never claim an official final result', () => {
@@ -69,4 +111,16 @@ test('an active custom category with zero weight cannot show a misleading grade'
   assert.equal(displayLiveGrade(result.midterm), 'Set weight')
   assert.equal(displayLiveGrade(result.final), 'Set weight')
   assert.equal(result.gradePoint, null)
+})
+
+test('class summary averages only complete final grades and counts passed, failed and pending', async () => {
+  const { summarizeClass } = await import('../src/modules/grading/gradeLivePreview.js')
+  const summary = summarizeClass([
+    { final: { state: 'complete', value: 86 }, remarks: 'PASSED' },
+    { final: { state: 'complete', value: 74.5 }, remarks: 'PASSED' },
+    { final: { state: 'complete', value: 60.25 }, remarks: 'FAILED' },
+    { final: { state: 'pending', value: null }, remarks: null },
+  ])
+  assert.deepEqual(summary, { students: 4, computed: 3, pending: 1, average: '73.58', highest: '86.00', lowest: '60.25', passed: 2, failed: 1 })
+  assert.equal(summarizeClass([]).average, null)
 })

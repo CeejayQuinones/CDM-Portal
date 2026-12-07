@@ -60,6 +60,7 @@ test('main sidebar follows Settings identity changes, retries, and restored Stud
       export { applyPortalAppearance, useStudentTheme } from './src/composables/useStudentTheme.js'
       export { useAuthStore } from './src/stores/authStore.js'
       export { useStudentProfileStore } from './src/stores/studentProfile.js'
+      export { toasts } from './src/services/toast.js'
     ` },
     plugins: [{ name: 'student-avatar-components', setup(builder) {
       builder.onLoad({ filter: /\.vue$/ }, async ({ path }) => {
@@ -67,7 +68,7 @@ test('main sidebar follows Settings identity changes, retries, and restored Stud
         return { contents: compileScript(descriptor, { id: path, inlineTemplate: true }).content, loader: 'js' }
       })
       builder.onLoad({ filter: /\.(png|webp)$/ }, () => ({ contents: 'export default "seal.png"', loader: 'js' }))
-      builder.onLoad({ filter: /\/services\/apiClient\.js$/ }, () => ({ contents: `
+      builder.onLoad({ filter: /[\\/]services[\\/]apiClient\.js$/ }, () => ({ contents: `
         import { resolveApiAssetUrl } from '../utils/apiAssetUrl.js'
         export const apiClient = globalThis.__studentSidebarApi
         export const apiAssetUrl = path => resolveApiAssetUrl(path, 'https://api.example.test/api', 'https://portal.example.test/')
@@ -77,7 +78,7 @@ test('main sidebar follows Settings identity changes, retries, and restored Stud
   const compiled = { exports: {} }
   new Function('require', 'module', 'exports', bundle.outputFiles[0].text)(createRequire(import.meta.url), compiled, compiled.exports)
   const { createRenderer, h, nextTick, ref, createPinia, defineStore, createRouter, createMemoryHistory,
-    Sidebar, Settings, applyPortalAppearance, useStudentTheme, useAuthStore, useStudentProfileStore } = compiled.exports
+    Sidebar, Settings, applyPortalAppearance, useStudentTheme, useAuthStore, useStudentProfileStore, toasts } = compiled.exports
   const stored = new Map()
   globalThis.localStorage = {
     getItem: key => stored.get(key) ?? null,
@@ -186,7 +187,8 @@ test('main sidebar follows Settings identity changes, retries, and restored Stud
       await settle()
       assert.equal(sidebarName(tree), name.trim() || 'Maya Santos')
       assert.equal(find(tree, target => target.props.role === 'alert'), undefined)
-      assert.ok(find(tree, target => target.text === 'Profile saved.'))
+      // Saved notices are floating toasts now, not text inside the page.
+      assert.ok(toasts.some(toast => toast.text === 'Profile saved.'))
     }
     await saveName('  May Rivera  ')
     expectInitials(tree, 'MR')

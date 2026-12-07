@@ -25,7 +25,7 @@ test('Student Enrollment retains dirty personal details through upload, replacem
   globalThis.URL.revokeObjectURL = () => {}
   try {
     await build({
-      stdin: { contents: "export { default as EnrollmentStudent } from './src/modules/enrollment/EnrollmentStudent.vue'; export { apiState } from './src/services/apiClient';", resolveDir: frontend },
+      stdin: { contents: "export { default as EnrollmentStudent } from './src/modules/enrollment/EnrollmentStudent.vue'; export { apiState } from './src/services/apiClient'; export { toasts } from './src/services/toast.js';", resolveDir: frontend },
       outfile: path.join(temporary, 'harness.mjs'), bundle: true, platform: 'node', format: 'esm', packages: 'external',
       plugins: [{ name: 'enrollment-upload-test', setup(builder) {
         builder.onResolve({ filter: /services\/apiClient$/ }, () => ({ path: 'api', namespace: 'test' }))
@@ -37,15 +37,19 @@ test('Student Enrollment retains dirty personal details through upload, replacem
           router: 'export const onBeforeRouteLeave=()=>{};',
         }[name] }))
         builder.onLoad({ filter: /\.css$/ }, () => ({ contents: '', loader: 'js' }))
-        builder.onLoad({ filter: /\.vue$/ }, async ({ path: filename }) => {
+        builder.onLoad({ filter: /\.vue$/ }, async ({ path: loadedPath }) => {
+          // Forward slashes on every OS, so the file checks below also hold on Windows.
+          const filename = loadedPath.replaceAll('\\', '/')
           if (filename.endsWith('/EnrollmentDialog.vue')) return { contents: "import {h} from 'vue';export default {setup(_,context){return ()=>h('div',{},context.slots.default?.())}}" }
-          if (!filename.endsWith('/EnrollmentStudent.vue')) return { contents: 'export default { render(){ return null } }' }
+          if (!filename.endsWith('/EnrollmentStudent.vue') && !filename.endsWith('/components/StatusToast.vue')) return { contents: 'export default { render(){ return null } }' }
           const { descriptor } = parse(await readFile(filename, 'utf8'), { filename })
           return { contents: compileScript(descriptor, { id: filename, inlineTemplate: true }).content, resolveDir: path.dirname(filename) }
         })
       } }],
     })
-    const { EnrollmentStudent, apiState } = await import(pathToFileURL(path.join(temporary, 'harness.mjs')))
+    const { EnrollmentStudent, apiState, toasts } = await import(pathToFileURL(path.join(temporary, 'harness.mjs')))
+    // Success notices are floating toasts now, not text inside the page.
+    const toastText = () => toasts.map(toast => toast.text).join(' ')
     const saved = { first_name: 'Saved', middle_name: '', last_name: 'Student', birth_date: '2004-01-01', gender: 'Female', contact_number: '09111111111', email: 'saved@example.com', address: 'Old address' }
     let version = 1
     let failUpload = null
@@ -121,7 +125,7 @@ test('Student Enrollment retains dirty personal details through upload, replacem
       await edit('Email', 'edited@example.com')
       assertDirty()
       for (const id of [1, 2, 3]) { await upload(id); assertDirty(); assert.equal(attachments.size, id) }
-      assert.match(textOf(root), /Document uploaded successfully/)
+      assert.match(toastText(), /Document uploaded successfully/)
       await upload(1)
       assertDirty()
       assert.equal(attachments.size, 3)
@@ -129,11 +133,12 @@ test('Student Enrollment retains dirty personal details through upload, replacem
       await button('View full Form 137 image').props.onClick({ stopPropagation() {} })
       await wait()
       assertDirty()
+      toasts.splice(0)
       failUpload = 422
       await upload(2)
       assertDirty()
       assert.match(textOf(root), /The file must be a PDF, JPEG, or PNG/)
-      assert.doesNotMatch(textOf(root), /Document uploaded successfully/)
+      assert.doesNotMatch(toastText(), /Document uploaded successfully/)
       failUpload = 503
       await upload(2)
       assertDirty()

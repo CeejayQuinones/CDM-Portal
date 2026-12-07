@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useAuthStore } from '../../stores/authStore'
 import { apiClient } from '../../services/apiClient'
@@ -199,7 +200,7 @@ onBeforeUnmount(() => { epoch++ })
       <span>{{ error }}</span>
       <button type="button" :disabled="busy" @click="load">Retry</button>
     </div>
-    <p v-if="notice" class="ear-feedback ear-feedback--success" role="status">{{ notice }}</p>
+    <StatusToast v-model="notice" />
     <p v-if="busy && !data" class="ear-loading" role="status">Loading academic enrollment…</p>
 
     <template v-if="data">
@@ -286,7 +287,7 @@ onBeforeUnmount(() => { epoch++ })
     <h2>Subjects and academic enrollment</h2>
     <p v-if="error" ref="errorSummary" role="alert" tabindex="-1">{{ error }} <button :disabled="busy" @click="load">Reload load</button></p>
     <p v-if="busy" role="status">Loading…</p>
-    <p v-if="notice" role="status">{{ notice }}</p>
+    <StatusToast v-model="notice" />
     <template v-if="data">
       <p>{{ label(data.application.classification) }} · {{ termLabel(data.application.period) }}</p>
       <p v-if="data.application.classification === 'regular'">Your standard load comes directly from your curriculum, year level and semester.</p>

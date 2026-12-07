@@ -274,6 +274,13 @@ class GradingController extends Controller
         return $this->ok($this->workflow->readiness($request->user(), $gradeSheet));
     }
 
+    public function zeroPolicy(Request $request, GradeSheet $gradeSheet)
+    {
+        $input = $request->validate(['zero_score_policy' => ['required', Rule::in(GradingWorkflowService::ZERO_POLICIES)], 'version' => 'required|integer|min:1']);
+
+        return $this->ok($this->workflow->updateZeroPolicy($request->user(), $gradeSheet, $input['zero_score_policy'], (int) $input['version']));
+    }
+
     public function finalWeights(Request $request, GradeSheet $gradeSheet)
     {
         $input = $request->validate(['midterm_weight' => 'required|numeric|min:0|max:100', 'finals_weight' => 'required|numeric|min:0|max:100', 'version' => 'required|integer|min:1']);

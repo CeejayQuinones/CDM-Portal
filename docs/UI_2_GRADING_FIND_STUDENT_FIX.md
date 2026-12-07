@@ -114,7 +114,7 @@ The frontend suite still prints the existing non-failing Node/esbuild warning th
 
 The durable pre-change worktree archive is:
 
-`/home/kenneth/projects/CDM_Portal/.local-recovery/professor-grading-4b1-prechange-20261028/worktree.tar.gz`
+`~/projects/CDM_Portal/.local-recovery/professor-grading-4b1-prechange-20261028/worktree.tar.gz`
 
 SHA-256: `f63f2a94d437ef7c3d43fb6fb84d753ad235d3410b466f9dec50da79582d7cb3`
 

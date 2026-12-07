@@ -15,15 +15,15 @@ class LegacyMigrationReviewController extends Controller
 
     public function index(): JsonResponse
     {
-        $batches = LegacyMigrationBatch::query()->orderByDesc('id')->limit(50)->get()
-            ->map(fn ($batch) => $this->matcher->report($batch));
+        $batches = LegacyMigrationBatch::query()->with('upload')->orderByDesc('id')->limit(50)->get()
+            ->map(fn ($batch) => $this->report($batch));
 
         return $this->ok($batches);
     }
 
     public function show(LegacyMigrationBatch $batch): JsonResponse
     {
-        $report = $this->matcher->report($batch);
+        $report = $this->report($batch);
         $report['exceptions'] = $batch->rows()->where('status', 'needs_review')
             ->select('source_row', 'reason_code')->orderBy('source_row')->limit(100)
             ->get()->map(fn ($row) => $row->only(['source_row', 'reason_code']))->all();
@@ -42,7 +42,17 @@ class LegacyMigrationReviewController extends Controller
         ]);
         $approval->approve($batch, $request->user(), $data);
 
-        return $this->ok($this->matcher->report($batch->fresh()));
+        return $this->ok($this->report($batch->fresh()));
+    }
+
+    private function report(LegacyMigrationBatch $batch): array
+    {
+        return $this->matcher->report($batch) + [
+            'job_state' => $batch->job_state,
+            'job_error' => $batch->job_error,
+            'committed_at' => $batch->committed_at?->toIso8601String(),
+            'upload_id' => $batch->upload?->uuid,
+        ];
     }
 
     private function ok(mixed $data): JsonResponse

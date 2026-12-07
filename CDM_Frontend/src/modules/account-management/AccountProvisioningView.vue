@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useAuthStore } from '../../stores/authStore'
 import { apiClient } from '../../services/apiClient'
@@ -300,7 +301,7 @@ onMounted(load)
     </CdmPageHeader>
 
     <p v-if="error && !form" class="account-alert error" role="alert">{{ error }} <button type="button" @click="load">Retry</button></p>
-    <p v-if="notice" class="account-alert success" role="status">{{ notice }}</p>
+    <StatusToast v-model="notice" />
 
     <section class="account-overview" aria-label="Account overview">
       <article><div><small>Total {{ accountKind }}s</small><strong>{{ totalAccounts }}</strong></div></article>

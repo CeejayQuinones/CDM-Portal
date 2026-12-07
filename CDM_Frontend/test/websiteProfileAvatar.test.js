@@ -57,7 +57,7 @@ test('account-scoped avatar state invalidates same-path images and clears on ide
       export { useStudentProfileStore } from './src/stores/studentProfile.js'
     ` },
     plugins: [{ name: 'avatar-api-boundary', setup(builder) {
-      builder.onLoad({ filter: /\/services\/apiClient\.js$/ }, () => ({ contents: `
+      builder.onLoad({ filter: /[\\/]services[\\/]apiClient\.js$/ }, () => ({ contents: `
         import { resolveApiAssetUrl } from '../utils/apiAssetUrl.js'
         export const apiClient = {}
         export const apiAssetUrl = path => resolveApiAssetUrl(path, 'https://api.example.test/api', 'https://portal.example.test/')

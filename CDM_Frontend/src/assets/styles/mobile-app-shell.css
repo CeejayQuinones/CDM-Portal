@@ -1,0 +1,19 @@
+/* Android app shell (html.cdm-app-shell): the shared pages, tightened for a phone screen under an
+   app bar. Only loaded by MobileAppShell.vue, so the Website is unaffected. */
+
+/* The app bar already shows the page title; the page's own large heading becomes a compact line. */
+html.cdm-app-shell .app-shell-android :is(.website-page-heading, .website-module-header) { margin-bottom: 14px; }
+html.cdm-app-shell .app-shell-android :is(.website-page-heading, .website-module-header) h1 { font-size: 1.15rem; line-height: 1.3; letter-spacing: 0; }
+html.cdm-app-shell .app-shell-android :is(.website-page-heading, .website-module-header) :is(.eyebrow, .website-module-meta) { display: none; }
+
+/* Cards read as app surfaces: softer corners, no heavy shadows, full width. */
+html.cdm-app-shell .app-shell-android :is(.website-section-panel, .website-stat-card, .website-academic-record-card, .website-activity-panel) {
+  border-radius: 18px;
+  box-shadow: none;
+}
+
+/* Tables scroll sideways inside their card rather than widening the screen. */
+html.cdm-app-shell .app-shell-android :is(.website-data-table, .grading-table-wrap) { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* Bigger touch targets for form controls. */
+html.cdm-app-shell .app-shell-android :is(input:not([type='checkbox']):not([type='radio']), select, textarea) { min-height: 46px; font-size: 16px; }

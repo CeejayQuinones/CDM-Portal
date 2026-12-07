@@ -32,7 +32,33 @@ class StudentRecordAuditWriter
         'student_document_hard_copy_required',
         'student_document_hard_copy_received',
         'student_document_hard_copy_reopened',
+        'student_document_hard_copy_required_by_type',
+        'student_document_hard_copy_released_by_type',
     ];
+
+    /**
+     * The same event for many Students at once (a Document Type setting), inserted in one statement.
+     *
+     * @param  list<int>  $studentIds
+     * @param  array<string, mixed>  $metadata
+     */
+    public function recordMany(User $actor, array $studentIds, string $action, array $metadata = []): void
+    {
+        if (DB::transactionLevel() < 1 || ! in_array($action, self::ACTIONS, true)) {
+            throw new \LogicException('Invalid Student Records audit event.');
+        }
+        if ($studentIds === []) {
+            return;
+        }
+        $now = now();
+        StudentRecordAuditEvent::query()->insert(array_map(fn (int $studentId): array => [
+            'student_id' => $studentId,
+            'actor_user_id' => $actor->id,
+            'action' => $action,
+            'metadata' => json_encode($metadata),
+            'created_at' => $now,
+        ], $studentIds));
+    }
 
     /** @param array<string, mixed> $metadata */
     public function record(User $actor, int $studentId, string $action, array $metadata = []): void

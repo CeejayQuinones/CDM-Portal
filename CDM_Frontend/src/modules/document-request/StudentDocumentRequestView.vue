@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PaginationControls from '../../components/PaginationControls.vue'
@@ -430,7 +431,7 @@ onMounted(refresh)
     </template>
   </DocumentRequestPageHeader>
 
-  <p v-if="message" class="notice success" role="status">{{ message }}</p>
+  <StatusToast v-model="message" />
   <p v-if="error" class="notice error" role="alert">{{ error }}</p>
 
   <section class="dr-summary-row student-request-summary" aria-label="Document request summary">

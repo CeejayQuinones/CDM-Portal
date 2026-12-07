@@ -136,6 +136,26 @@ class StudentRecordReportTest extends TestCase
         $this->assertStringNotContainsString('26-11003', $csv);
     }
 
+    public function test_students_without_an_enrollment_explain_why_in_report_and_export(): void
+    {
+        $this->enroll($this->student('26-12001', 'Current', 'Student'), '2026-2027', 'First Semester', 'BSIT-1A');
+        $this->student('26-12002', 'Waiting', 'Student');
+        $graduate = $this->student('26-12003', 'Alumni', 'Student');
+        $graduate->update(['student_status' => 'graduated']);
+        Sanctum::actingAs($this->user(Role::REGISTRAR_STAFF));
+
+        $this->getJson('/api/student-record-reports/master-list')
+            ->assertOk()
+            ->assertJsonPath('data.rows.0.enrollment_status', 'enrolled')
+            ->assertJsonPath('data.rows.0.enrollment_note', null)
+            ->assertJsonPath('data.rows.1.enrollment_status', null)
+            ->assertJsonPath('data.rows.1.enrollment_note', 'Not enrolled')
+            ->assertJsonPath('data.rows.2.enrollment_note', 'Not enrolled (graduated)');
+
+        $csv = $this->get('/api/student-record-reports/master-list/export')->assertOk()->streamedContent();
+        $this->assertStringContainsString('Not enrolled (graduated)', $csv);
+    }
+
     public function test_empty_and_large_result_sets_remain_valid_and_paginated(): void
     {
         foreach (range(1, 12) as $index) {

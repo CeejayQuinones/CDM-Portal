@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { apiClient } from '../../services/apiClient'
 
@@ -353,7 +354,7 @@ onBeforeUnmount(revokePreview)
       <div v-if="reviewLoading" class="panel-state" role="status">Loading document record…</div>
       <div v-else class="review-content">
         <p v-if="reviewError" class="review-notice error" role="alert">{{ reviewError }}</p>
-        <p v-if="reviewSuccess" class="review-notice success" role="status">{{ reviewSuccess }}</p>
+        <StatusToast v-model="reviewSuccess" />
 
         <label class="document-picker">
           <span>Requirement</span>

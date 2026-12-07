@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, ref } from 'vue'
 import { apiClient } from '../../services/apiClient'
 import { isStepUpCancelled, useStepUpAuth } from '../../composables/useStepUpAuth'
@@ -83,20 +84,20 @@ async function confirm() {
 
     <section class="roster-card" aria-label="Import instructions">
       <h2>How it works</h2>
-      <ol class="roster-steps"><li><strong>Download the template</strong><span>Use one row per student or alumni. Keep the exact CSV headers.</span></li><li><strong>Fill official record details</strong><span>Student number, name, program, curriculum, year, status, admission date and file reference are required. Use <em>graduated</em> for alumni. Leave unknown emails blank.</span></li><li><strong>Preview and confirm</strong><span>Correct every error first. The import creates inactive records only; each email must still be checked against the original enrollment file in that student's record before account activation.</span></li></ol>
+      <ol class="roster-steps"><li><strong>Download the template</strong><span>Use one row per student or alumni. Keep the exact column headers; you can fill it in Excel.</span></li><li><strong>Fill official record details</strong><span>Student number, name, program, curriculum, year, status, admission date and file reference are required. Use <em>graduated</em> for alumni. Leave unknown emails blank.</span></li><li><strong>Preview and confirm</strong><span>Correct every error first. The import creates inactive records only; each email must still be checked against the original enrollment file in that student's record before account activation.</span></li></ol>
       <p class="roster-hint"><strong>Required columns:</strong> student_number, first_name, last_name, course_code, curriculum_code, year_level, student_status, admission_date (YYYY-MM-DD), gender, record_reference. Optional columns hold middle name, suffix, enrollment email, birth date, contact number, and address.</p>
       <p class="roster-hint"><strong>Accepted values:</strong> student_status = regular, irregular, graduated, transferred, dropped, or leave_of_absence; gender = Male, Female, or Prefer not to say. Course and curriculum codes must already exist in CDM Portal.</p>
       <button type="button" class="roster-secondary" :disabled="busy" @click="template">Download CSV template</button>
     </section>
 
     <section class="roster-card" aria-label="Upload roster">
-      <div class="roster-section-heading"><div><h2>Upload roster</h2><p>CSV, up to 1,000 rows and 2 MB. Existing student numbers are never overwritten.</p></div></div>
-      <label class="roster-file"><span>Choose completed CSV file</span><input ref="input" type="file" accept=".csv,text/csv" @change="select" /><small>{{ file?.name || 'No file selected' }}</small></label>
+      <div class="roster-section-heading"><div><h2>Upload roster</h2><p>CSV or Excel (.xlsx), up to 1,000 rows and 2 MB. For larger files or your own Access columns, use “Migrate from MS Access” above. Existing student numbers are never overwritten.</p></div></div>
+      <label class="roster-file"><span>Choose the completed template (CSV or Excel)</span><input ref="input" type="file" accept=".csv,.xlsx,text/csv" @change="select" /><small>{{ file?.name || 'No file selected' }}</small></label>
       <div class="roster-actions"><button type="button" :disabled="!file || busy" @click="validate">{{ busy ? 'Working…' : 'Validate and preview' }}</button><button v-if="file || preview" type="button" class="roster-secondary" :disabled="busy" @click="clear">Cancel</button></div>
     </section>
 
     <p v-if="error" class="roster-error" role="alert">{{ error }}</p>
-    <p v-if="success" class="roster-success" role="status">{{ success }}</p>
+    <StatusToast v-model="success" />
 
     <section v-if="preview" class="roster-card" aria-label="Roster preview">
       <div class="roster-section-heading"><div><h2>Review before import</h2><p>{{ preview.message }}</p></div><span>{{ preview.counts.valid }} valid · {{ preview.counts.invalid }} errors</span></div>

@@ -166,11 +166,7 @@ class StudentAccountActivationService
         DB::transaction(function () use ($registrar, $student, $email, $reference): void {
             $student = Student::query()->with(['user', 'userProfile'])->lockForUpdate()->findOrFail($student->id);
             $activation = StudentAccountActivation::query()->where('student_id', $student->id)->lockForUpdate()->first();
-            if ($activation?->claimed_at !== null || $student->user?->role?->role_name !== Role::STUDENT
-                || $student->user?->status !== 'inactive'
-                || $student->user->last_login !== null || ! $student->user->is_first_login
-                || $student->user->google_subject_id !== null
-                || $student->user->tokens()->exists()) {
+            if ($this->correctionBlocker($student, $activation) !== null) {
                 throw ValidationException::withMessages(['student' => ['This account is not eligible for activation email correction.']]);
             }
             $email = mb_strtolower(trim($email));
@@ -195,6 +191,25 @@ class StudentAccountActivationService
                 'identity_check_reference' => $reference,
             ]);
         });
+    }
+
+    /**
+     * Why the activation email of this Student cannot be corrected, or null when it can. The
+     * correction is only for a Student account that has never been activated or used.
+     */
+    public function correctionBlocker(Student $student, ?StudentAccountActivation $activation = null): ?string
+    {
+        $student->loadMissing('user.role');
+        $activation ??= StudentAccountActivation::query()->where('student_id', $student->id)->first();
+        $user = $student->user;
+
+        return match (true) {
+            $user === null || $user->role?->role_name !== Role::STUDENT => 'This Student record has no Student account.',
+            $activation?->claimed_at !== null || $user->status !== 'inactive' || $user->last_login !== null || ! $user->is_first_login
+                || $user->tokens()->exists() => 'This account is already activated, so its activation email cannot be corrected here.',
+            $user->google_subject_id !== null => 'This account is linked to Google sign-in.',
+            default => null,
+        };
     }
 
     private function invalidCode(): ValidationException

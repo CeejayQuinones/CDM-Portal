@@ -25,9 +25,17 @@ class LoginOtpService
 
     private const ACCOUNT_SEND_LIMIT = 5;
 
-    private const IP_SEND_LIMIT = 15;
+    // Per network address, every 10 minutes. A whole class or office signs in from one campus
+    // address, so this is a ceiling against abuse, not a per-person limit (that is ACCOUNT_SEND_LIMIT).
+    private const IP_SEND_LIMIT = 120;
 
     private const SEND_DECAY_SECONDS = 600;
+
+    // Code checks every 10 minutes: per sign-in attempt (MAX_ATTEMPTS still ends a code after 5 wrong
+    // tries) and per network address, sized for a classroom.
+    private const CHALLENGE_VERIFY_LIMIT = 20;
+
+    private const IP_VERIFY_LIMIT = 300;
 
     public function __construct(private readonly AuthenticationService $authentication) {}
 
@@ -221,11 +229,11 @@ class LoginOtpService
     private function enforceAttemptRateLimit(LoginOtpChallenge $challenge, string $ipAddress): void
     {
         $keys = [
-            'login-otp:verify:challenge:'.hash('sha256', $challenge->public_id),
-            'login-otp:verify:ip:'.$this->ipHash($ipAddress),
+            'login-otp:verify:challenge:'.hash('sha256', $challenge->public_id) => self::CHALLENGE_VERIFY_LIMIT,
+            'login-otp:verify:ip:'.$this->ipHash($ipAddress) => self::IP_VERIFY_LIMIT,
         ];
-        foreach ($keys as $key) {
-            if (RateLimiter::tooManyAttempts($key, 20)) {
+        foreach ($keys as $key => $limit) {
+            if (RateLimiter::tooManyAttempts($key, $limit)) {
                 abort(429, 'Too many verification attempts. Please sign in again later.');
             }
             RateLimiter::hit($key, 600);

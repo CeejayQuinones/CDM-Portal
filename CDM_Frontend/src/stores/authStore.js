@@ -1,5 +1,6 @@
 import { computed, onScopeDispose, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { isNavigationFailure } from 'vue-router'
 import { apiClient } from '../services/apiClient'
 import { clearGradeRecoveryForAccount } from '../modules/grading/gradeDraftRecovery'
 import { clientPlatform } from '../config/clientPlatform'
@@ -240,11 +241,31 @@ export const useAuthStore = defineStore('auth', () => {
   // Resolves once the start-up account check has finished.
   const whenAccountChecked = () => accountCheck
 
+  // Signing out ends the session on this device at once; the server revokes the token in the
+  // background, so a slow or offline connection never keeps the user waiting on the page.
   const logout = async () => {
+    const sessionToken = token.value
+    clearAuth()
+    if (sessionToken) {
+      apiClient.post('/logout', null, { headers: { Authorization: `Bearer ${sessionToken}` }, timeout: 8000 }).catch(() => {})
+    }
+  }
+
+  // Every Sign out button uses this. The current page is asked to leave first, so a page with
+  // unsaved work can keep the user (still signed in) instead of leaving them signed out on a
+  // page they cannot leave. The login page is guest-only, so the router lets it open while
+  // signingOut is set.
+  const signingOut = ref(false)
+  const signOut = async (router) => {
+    if (signingOut.value) return false
+    signingOut.value = true
     try {
-      if (token.value) await apiClient.post('/logout')
+      const failure = await router.replace({ name: 'login' })
+      if (isNavigationFailure(failure)) return false
+      await logout()
+      return true
     } finally {
-      clearAuth()
+      signingOut.value = false
     }
   }
 
@@ -275,6 +296,8 @@ export const useAuthStore = defineStore('auth', () => {
     cancelLoginOtp,
     register,
     logout,
+    signOut,
+    signingOut,
     fetchCurrentUser,
     changePassword,
     initialize,

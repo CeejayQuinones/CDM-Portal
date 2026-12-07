@@ -1,6 +1,7 @@
 <script setup>
+import StatusToast from '../components/StatusToast.vue'
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { apiClient } from '../services/apiClient'
 import { clientPlatform } from '../config/clientPlatform'
 import { ROLES } from '../config/accessControl'
@@ -14,6 +15,7 @@ const isWebsitePresentation=clientPlatform==='web'||clientPlatform==='mobile'
 
 const props = defineProps({ staffMode: { type: Boolean, default: false } })
 const router = useRouter()
+const route = useRoute()
 const authStore = useAuthStore()
 const isRegistrarDesktop = computed(() => props.staffMode && clientPlatform === 'desktop' && authStore.currentRole === ROLES.REGISTRAR_STAFF)
 const studentProfile = useStudentProfileStore()
@@ -257,7 +259,13 @@ const uploadRequirement = async (requirement, event) => {
     requirementSaving.value = null
   }
 }
-onMounted(load)
+// Notifications link to a section with ?section=record-requirements (the section name in kebab case).
+const openLinkedSection = (value) => {
+  const wanted = sections.value.find(name => name.toLowerCase().replace(/\s+/g, '-') === String(value || ''))
+  if (wanted) active.value = wanted
+}
+watch(() => route.query.section, openLinkedSection)
+onMounted(() => { openLinkedSection(route.query.section); load() })
 </script>
 
 <template>
@@ -311,7 +319,7 @@ onMounted(load)
         <div v-if="loading" class="settings-loading" role="status"><span aria-hidden="true"></span><p>Loading settings...</p></div>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <article v-if="!loading && data" id="settings-category-panel">
-          <p v-if="success" class="toast" role="status">{{ success }}</p>
+          <StatusToast v-model="success" />
           <div v-if="dirty" class="save-bar" role="status"><span>You have unsaved changes</span><div><button type="button" :disabled="saving" @click="reset">Reset</button><button type="button" :disabled="saving" @click="saveActive">{{ saving ? 'Saving...' : 'Save Changes' }}</button></div></div>
           <header class="settings-content-heading">
             <div><span>{{ activeMeta.group }}</span><h2>{{ active }}</h2><p>{{ activeMeta.description }}</p></div>

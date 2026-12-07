@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 // Registrar Staff / Admin queue for subject petitions (Enrollment → Petitions).
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -149,7 +150,7 @@ onBeforeUnmount(() => { clearTimeout(searchTimer); requestSequence++ })
 <template>
   <section class="en-card en-petitions en-petitions--staff" aria-label="Subject petitions">
     <p v-if="error" class="en-petitions-error" role="alert">{{ error }}</p>
-    <p v-if="notice" class="en-petitions-notice" role="status">{{ notice }}</p>
+    <StatusToast v-model="notice" />
     <p v-if="loading && !queue" role="status">Loading petitions…</p>
 
     <template v-if="queue">

@@ -16,12 +16,17 @@ class LegacyMigrationCommitService
         private readonly LegacyMigrationMatcher $matcher,
     ) {}
 
-    public function commit(LegacyMigrationBatch $batch): array
+    /**
+     * @param  User|null  $actor  the Registrar who started the commit; server-run commits act as the approver
+     * @param  int|null  $maxSeconds  stop after the chunk that passes this budget (the batch stays importing and can resume)
+     */
+    public function commit(LegacyMigrationBatch $batch, ?User $actor = null, ?int $maxSeconds = null): array
     {
         if (! in_array($batch->status, ['approved', 'importing'], true) || ! $batch->approved_by || ! $batch->approved_at) {
             throw new InvalidArgumentException('Batch must be approved by a Registrar after reconciliation.');
         }
-        $actor = User::findOrFail($batch->approved_by);
+        $actor ??= User::findOrFail($batch->approved_by);
+        $deadline = $maxSeconds === null ? null : microtime(true) + $maxSeconds;
         do {
             $processed = DB::transaction(function () use ($batch, $actor): int {
                 $locked = LegacyMigrationBatch::whereKey($batch->id)->lockForUpdate()->firstOrFail();
@@ -39,7 +44,7 @@ class LegacyMigrationCommitService
                 }
                 $rows = $locked->rows()->where('status', 'ready')->orderBy('id')->limit(100)->get();
                 if ($rows->isEmpty()) {
-                    $locked->update(['status' => 'imported']);
+                    $locked->update(['status' => 'imported', 'committed_by' => $locked->committed_by ?? $actor->id, 'committed_at' => $locked->committed_at ?? now()]);
 
                     return 0;
                 }
@@ -65,12 +70,12 @@ class LegacyMigrationCommitService
                     ]]);
                 }
                 if ($locked->rows()->where('status', 'imported')->count() === $total) {
-                    $locked->update(['status' => 'imported']);
+                    $locked->update(['status' => 'imported', 'committed_by' => $actor->id, 'committed_at' => now()]);
                 }
 
                 return $rows->count();
             }, 3);
-        } while ($processed > 0);
+        } while ($processed > 0 && ($deadline === null || microtime(true) < $deadline));
 
         return $this->matcher->report($batch->fresh());
     }

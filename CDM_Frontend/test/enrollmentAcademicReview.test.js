@@ -22,7 +22,7 @@ test('Registrar Academic Enrollment review finalizes without schedule fields and
   try {
     await build({
       stdin: {
-        contents: "export { default as EnrollmentLoad } from './src/modules/enrollment/EnrollmentLoad.vue'; export { apiState } from './src/services/apiClient';",
+        contents: "export { default as EnrollmentLoad } from './src/modules/enrollment/EnrollmentLoad.vue'; export { apiState } from './src/services/apiClient'; export { toasts } from './src/services/toast';",
         resolveDir: frontend,
       },
       outfile: path.join(temporary, 'harness.mjs'),
@@ -52,7 +52,7 @@ test('Registrar Academic Enrollment review finalizes without schedule fields and
       }],
     })
 
-    const { EnrollmentLoad, apiState } = await import(pathToFileURL(path.join(temporary, 'harness.mjs')))
+    const { EnrollmentLoad, apiState, toasts } = await import(pathToFileURL(path.join(temporary, 'harness.mjs')))
     const period = { academic_year: { school_year: '2026-2027' }, semester: { semester_name: 'First Semester' } }
     const section = { id: 4, section_name: 'BSIT-1A', enrolled_count: 2, reserved_count: 1, capacity: 40 }
     const application = {
@@ -67,7 +67,7 @@ test('Registrar Academic Enrollment review finalizes without schedule fields and
       load_reviewed_by: null,
       course: { course_code: 'BSIT', course_name: 'Bachelor of Science in Information Technology' },
       period,
-      owner: { profile: { first_name: 'Kenneth', last_name: 'Gallaza' } },
+      owner: { profile: { first_name: 'Juan', last_name: 'Santos' } },
       admission_applicant: { applicant_number: 'APP-1001' },
       student: null,
     }
@@ -170,7 +170,7 @@ test('Registrar Academic Enrollment review finalizes without schedule fields and
       assert.match(textOf(root), /Schedule not required/)
       assert.match(textOf(root), /To be announced/)
       assert.match(textOf(root), /Schedule pending/)
-      assert.match(textOf(root), /Kenneth Gallaza/)
+      assert.match(textOf(root), /Juan Santos/)
       assert.equal(findButton(root, 'Finalize Academic Enrollment').props.disabled, true)
       assert.match(textOf(root), /IT102 has an unmet prerequisite/)
       assert.match(textOf(root), /Review the subject load using the button below/)
@@ -223,7 +223,8 @@ test('Registrar Academic Enrollment review finalizes without schedule fields and
       await Promise.all([firstSubmission, duplicateSubmission])
       await settle()
       assert.doesNotMatch(textOf(root), /Confirm Academic Enrollment/)
-      assert.match(textOf(root), /Academic enrollment completed/)
+      // The confirmation now floats as a toast instead of an inline box.
+      assert.ok(toasts.some(toast => /Academic enrollment completed/.test(toast.text)))
       assert.equal(findButton(root, 'Finalize Academic Enrollment'), undefined)
 
       application.status = 'submitted'

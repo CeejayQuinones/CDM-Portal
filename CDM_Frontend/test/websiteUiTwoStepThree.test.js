@@ -120,7 +120,7 @@ test('Step 3 remains isolated from Android and Electron presentation', async () 
     read('src/composables/useStudentTheme.js'),
   ])
 
-  assert.match(layout, /<WebsiteAppShell v-if="isWebsitePresentation"/)
+  assert.match(layout, /<WebsiteAppShell v-else-if="isWebsitePresentation"/)
   assert.match(layout, /<div v-else class="app-shell"/)
   assert.match(shell, /website-ui-2\.css/)
   assert.match(shell, /emerald-academic-web\.css/)

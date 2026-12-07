@@ -95,7 +95,7 @@ class PortalNoticeAggregator
                     'enrollment',
                     $this->enrollmentTitle($data['event'] ?? null),
                     (string) ($data['message'] ?? 'Your Enrollment record was updated.'),
-                    'Enrollment record',
+                    preg_match('/^(document_|hard_copy_)/', (string) ($data['event'] ?? '')) ? 'Student records' : 'Enrollment record',
                     70,
                     $notification->created_at?->toIso8601String(),
                     $this->enrollmentLink($data),
@@ -189,7 +189,10 @@ class PortalNoticeAggregator
             'schedule_changed' => 'Class schedule updated', 'section_assigned' => 'Section assigned',
             'finalized' => 'Enrollment completed', 'rejected' => 'Enrollment application update',
             'back_subject_add' => 'Subject added to your load', 'back_subject_drop' => 'Subject dropped from your load',
-            'back_subject_roster_changed' => 'Class list changed', 'petition_reviewed' => 'Petition reviewed', 'petition_reopened' => 'Petition reopened', 'academic_standing_changed' => 'Student status updated', default => 'Enrollment update',
+            'back_subject_roster_changed' => 'Class list changed', 'petition_reviewed' => 'Petition reviewed', 'petition_reopened' => 'Petition reopened', 'academic_standing_changed' => 'Student status updated',
+            'document_verified' => 'Document verified', 'document_resubmission' => 'Upload your document again',
+            'hard_copy_required' => 'Hard copy needed', 'hard_copy_reopened' => 'Hard copy needed again', 'hard_copy_received' => 'Hard copy received', 'hard_copy_cancelled' => 'Hard copy no longer needed',
+            default => 'Enrollment update',
         };
     }
 
@@ -203,6 +206,7 @@ class PortalNoticeAggregator
             'back_subject_add', 'back_subject_drop' => '/enrollment/schedule'.($reference > 0 ? '?record='.$reference : ''),
             'back_subject_roster_changed' => '/enrollment/teaching',
             'petition_reviewed', 'petition_reopened', 'academic_standing_changed' => '/enrollment/my-petitions',
+            'document_verified', 'document_resubmission', 'hard_copy_required', 'hard_copy_reopened', 'hard_copy_received', 'hard_copy_cancelled' => '/settings?section=record-requirements',
             default => '/enrollment/status',
         };
     }

@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DocumentRequestPageHeader from './DocumentRequestPageHeader.vue'
@@ -346,7 +347,7 @@ watch(
     </template>
   </DocumentRequestPageHeader>
 
-  <p v-if="message" class="notice success">{{ message }}</p>
+  <StatusToast v-model="message" />
   <p v-if="error && !selected" class="notice error" role="alert">{{ error }}</p>
 
   <RegistrarStudentRequests ref="unifiedWorkspace" @process="selectRequest" @retrieval-change="returnQueue?.refresh()" />

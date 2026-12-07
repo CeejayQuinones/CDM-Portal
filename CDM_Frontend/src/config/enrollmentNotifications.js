@@ -11,6 +11,13 @@ const STUDENT = {
   back_subject_drop: { title: 'Subject dropped from your load', link: '/enrollment/schedule', tone: 'warn' },
   rejected: { title: 'Enrollment application update', link: '/enrollment/status', tone: 'warn' },
   finalized: { title: 'Enrollment completed', link: '/enrollment/schedule', tone: 'good' },
+  // Registrar actions on the Student's record requirements (Settings > Record Requirements).
+  document_verified: { title: 'Document verified', link: '/settings?section=record-requirements', tone: 'good' },
+  document_resubmission: { title: 'Upload your document again', link: '/settings?section=record-requirements', tone: 'warn' },
+  hard_copy_required: { title: 'Hard copy needed', link: '/settings?section=record-requirements', tone: 'warn' },
+  hard_copy_reopened: { title: 'Hard copy needed again', link: '/settings?section=record-requirements', tone: 'warn' },
+  hard_copy_received: { title: 'Hard copy received', link: '/settings?section=record-requirements', tone: 'good' },
+  hard_copy_cancelled: { title: 'Hard copy no longer needed', link: '/settings?section=record-requirements', tone: 'good' },
 }
 const PROFESSOR = {
   schedule_published: { title: 'Class schedule published', link: '/enrollment/teaching', tone: 'info' },

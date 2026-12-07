@@ -28,8 +28,13 @@ class GradingWorkflowService
         return $this->compute($sheet);
     }
 
-    public function compute(GradeSheet $sheet): array
+    /**
+     * @param  list<string>  $periods  ['midterm', 'finals'] for the official final grade (default), or
+     *                                ['midterm'] for a Midterm submission (no final grade is computed)
+     */
+    public function compute(GradeSheet $sheet, array $periods = ['midterm', 'finals']): array
     {
+        $bothPeriods = $periods === ['midterm', 'finals'];
         $sheet->load([
             'sectionSubject.subject',
             'sectionSubject.section.academicYear',
@@ -42,12 +47,12 @@ class GradingWorkflowService
         ]);
         $errors = [];
         $finalWeights = ['midterm' => $this->scaled($sheet->midterm_weight), 'finals' => $this->scaled($sheet->finals_weight)];
-        if (array_sum($finalWeights) !== 10000) {
+        if ($bothPeriods && array_sum($finalWeights) !== 10000) {
             $errors[] = 'Midterm and Finals weights must total 100%.';
         }
 
         $weights = [];
-        foreach (['midterm', 'finals'] as $period) {
+        foreach ($periods as $period) {
             $rows = $sheet->weights->where('period', $period)->sortBy('category');
             if (array_diff(GradingService::CATEGORIES, $rows->pluck('category')->all()) || $rows->sum(fn ($row) => $this->scaled($row->weight_percentage)) !== 10000) {
                 $errors[] = ucfirst($period).' category weights must contain all categories and total 100%.';
@@ -76,10 +81,12 @@ class GradingWorkflowService
             $errors[] = 'The official class roster is empty.';
         }
         $results = [];
+        $zeroPolicy = in_array($sheet->zero_score_policy, self::ZERO_POLICIES, true) ? $sheet->zero_score_policy : 'failed';
         foreach ($roster as $student) {
             $periodGrades = [];
             $breakdown = [];
-            foreach (['midterm', 'finals'] as $period) {
+            $hasZero = false;
+            foreach ($periods as $period) {
                 $periodBasis = 0;
                 foreach ($weights[$period] ?? [] as $category => $weightBasis) {
                     $assessments = $sheet->assessments->where('period', $period)->where('category', $category);
@@ -97,8 +104,13 @@ class GradingWorkflowService
                         if ($scoreValue < 0 || $scoreValue > $this->scaled($assessment->max_score)) {
                             $errors[] = $student->student_number.' has an invalid score for '.$assessment->label.'.';
                         }
+                        // The sheet's zero-score setting: failed (default) = the result becomes 5.00 FAILED,
+                        // inc = the student is Incomplete and the sheet cannot be submitted, normal = an ordinary score.
                         if ($scoreValue === 0) {
-                            $errors[] = $student->student_number.' has 0 for '.$assessment->label.' (INC). Complete this score before submission.';
+                            $hasZero = true;
+                            if ($zeroPolicy === 'inc') {
+                                $errors[] = $student->student_number.' has 0 for '.$assessment->label.' (INC). Complete this score before submission.';
+                            }
                         }
                         $earned += $scoreValue;
                     }
@@ -108,13 +120,22 @@ class GradingWorkflowService
                 }
                 $periodGrades[$period] = $periodBasis;
             }
+            // With the default zero-score setting, any 0 makes this result 5.00 FAILED (the numeric grade is still shown).
+            $zeroFailed = $zeroPolicy === 'failed' && $hasZero;
+            if (! $bothPeriods) {
+                // Midterm submission: the Midterm grade and its grade point only; no final grade or remark.
+                $midtermGrade = ($periodGrades['midterm'] ?? 0) / 100;
+                $results[] = ['enrollment_subject_id' => $student->enrollment_subject_id, 'student_id' => $student->student_id, 'student_number' => $student->student_number, 'student_name' => trim($student->last_name.', '.$student->first_name.' '.($student->middle_name ?? '')), 'midterm_grade' => $midtermGrade, 'grade_point' => $zeroFailed ? 5.0 : ($this->scales->resolve($midtermGrade)['grade_point'] ?? null), 'remarks' => $zeroFailed ? 'FAILED' : null, 'breakdown' => $breakdown];
+
+                continue;
+            }
             $finalBasis = (int) round((($periodGrades['midterm'] ?? 0) * $finalWeights['midterm'] + ($periodGrades['finals'] ?? 0) * $finalWeights['finals']) / 10000, 0, PHP_ROUND_HALF_UP);
             $finalGrade = $finalBasis / 100;
             $scale = $this->scales->resolve($finalGrade);
-            $results[] = ['enrollment_subject_id' => $student->enrollment_subject_id, 'student_id' => $student->student_id, 'student_number' => $student->student_number, 'student_name' => trim($student->last_name.', '.$student->first_name.' '.($student->middle_name ?? '')), 'midterm_grade' => ($periodGrades['midterm'] ?? 0) / 100, 'finals_grade' => ($periodGrades['finals'] ?? 0) / 100, 'final_grade' => $finalGrade, 'grade_point' => $scale['grade_point'] ?? null, 'remarks' => $scale['remarks'] ?? null, 'breakdown' => $breakdown];
+            $results[] = ['enrollment_subject_id' => $student->enrollment_subject_id, 'student_id' => $student->student_id, 'student_number' => $student->student_number, 'student_name' => trim($student->last_name.', '.$student->first_name.' '.($student->middle_name ?? '')), 'midterm_grade' => ($periodGrades['midterm'] ?? 0) / 100, 'finals_grade' => ($periodGrades['finals'] ?? 0) / 100, 'final_grade' => $finalGrade, 'grade_point' => $zeroFailed ? 5.0 : ($scale['grade_point'] ?? null), 'remarks' => $zeroFailed ? 'FAILED' : ($scale['remarks'] ?? null), 'breakdown' => $breakdown];
         }
         $errors = array_values(array_unique($errors));
-        $configuration = ['rounding' => 'integer hundredths, half up', 'grade_scale_configured' => $results !== [] && collect($results)->every(fn ($result) => $result['grade_point'] !== null && $result['remarks'] !== null), 'midterm_weight' => $finalWeights['midterm'] / 100, 'finals_weight' => $finalWeights['finals'] / 100, 'category_weights' => collect($weights)->map(fn ($period) => collect($period)->map(fn ($value) => $value / 100)->all())->all(), 'assessments' => $sheet->assessments->map(fn ($row) => ['id' => $row->id, 'period' => $row->period, 'label' => $row->label, 'category' => $row->category, 'max_score' => (float) $row->max_score, 'version' => $row->version])->values()->all(), 'context' => $this->contextSnapshot($sheet)];
+        $configuration = ['rounding' => 'integer hundredths, half up', 'zero_score_policy' => $zeroPolicy, 'grade_scale_configured' => $results !== [] && collect($results)->every(fn ($result) => $result['grade_point'] !== null && (! $bothPeriods || $result['remarks'] !== null)), 'midterm_weight' => $finalWeights['midterm'] / 100, 'finals_weight' => $finalWeights['finals'] / 100, 'category_weights' => collect($weights)->map(fn ($period) => collect($period)->map(fn ($value) => $value / 100)->all())->all(), 'assessments' => $sheet->assessments->map(fn ($row) => ['id' => $row->id, 'period' => $row->period, 'label' => $row->label, 'category' => $row->category, 'max_score' => (float) $row->max_score, 'version' => $row->version])->values()->all(), 'context' => $this->contextSnapshot($sheet)];
         $checksum = $this->checksum($configuration, $results);
 
         return ['ready' => $errors === [], 'errors' => $errors, 'results' => $errors === [] ? $results : [], 'configuration' => $configuration, 'checksum' => $checksum];
@@ -153,6 +174,28 @@ class GradingWorkflowService
             $this->grading->audit($actor, $attemptNumber > 1 ? 'grade_sheet.resubmitted' : 'grade_sheet.submitted', $locked, null, ['old_status' => $oldStatus, 'new_status' => 'submitted', 'attempt_number' => $attemptNumber, 'version' => $locked->version]);
 
             return $locked->fresh(['latestSubmission.students']);
+        });
+    }
+
+    /** How a score of 0 is treated; set per grade sheet by its Professor. */
+    public const ZERO_POLICIES = ['failed', 'inc', 'normal'];
+
+    public function updateZeroPolicy(User $actor, GradeSheet $sheet, string $policy, int $version): GradeSheet
+    {
+        $professor = $this->grading->professor($actor);
+        abort_unless(in_array($policy, self::ZERO_POLICIES, true), 422, 'Choose failed, INC or normal for scores of 0.');
+
+        return DB::transaction(function () use ($actor, $sheet, $policy, $version, $professor) {
+            $locked = GradeSheet::lockForUpdate()->findOrFail($sheet->id);
+            abort_unless($locked->professor_id === $professor->id, 404, 'Grade sheet not found.');
+            abort_unless(in_array($locked->status, ['draft', 'returned'], true), 409, 'This grade sheet is locked for review or publication.');
+            abort_if(in_array($locked->midterm_status, GradingMidtermService::LOCKING, true), 409, 'The Midterm was already submitted with the current setting. Ask the Registrar to return it first.');
+            abort_unless($locked->version === $version, 409, 'This grade sheet changed. Reload before saving.');
+            $old = $locked->zero_score_policy;
+            $locked->forceFill(['zero_score_policy' => $policy, 'version' => $locked->version + 1])->save();
+            $this->grading->audit($actor, 'grade_zero_policy.updated', $locked, null, ['old' => $old, 'new' => $policy, 'version' => $locked->version]);
+
+            return $locked;
         });
     }
 

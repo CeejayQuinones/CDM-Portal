@@ -13,7 +13,7 @@ test('Emerald Academic module styling is activated only by the web client shell'
   ])
 
   assert.match(layout, /const isWebsitePresentation = clientPlatform === 'web'/)
-  assert.match(layout, /<WebsiteAppShell v-if="isWebsitePresentation"/)
+  assert.match(layout, /<WebsiteAppShell v-else-if="isWebsitePresentation"/)
   assert.match(layout, /<div v-else class="app-shell"/)
   assert.match(shell, /class="website-ui-2-shell website-academic-shell"/)
   assert.match(shell, /website-academic-client/)

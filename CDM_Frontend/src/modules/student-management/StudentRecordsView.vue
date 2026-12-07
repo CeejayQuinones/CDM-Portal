@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import PaginationControls from '../../components/PaginationControls.vue'
@@ -446,7 +447,7 @@ onBeforeUnmount(() => {
   </section>
   <div v-if="auth.currentRole === ROLES.REGISTRAR_STAFF" class="student-records-tools">
     <router-link class="button button-primary" to="/student-management/import">Import students and alumni</router-link>
-    <details><summary>Account visit requests</summary><StudentAccountVisitQueue /></details>
+    <StudentAccountVisitQueue class="student-records-visits" />
     <details><summary>Historical grades</summary><HistoricalGradesPanel /></details>
   </div>
 
@@ -527,7 +528,7 @@ onBeforeUnmount(() => {
     </Transition>
   </section>
 
-  <p v-if="success" class="notice notice-success" role="status">{{ success }}</p>
+  <StatusToast v-model="success" />
 
   <section class="student-records-panel records-panel" aria-live="polite">
     <div class="directory-title"><div><p class="page-kicker">Official records</p><h2>Student Directory</h2></div><span>{{ displayedRange }}</span></div>

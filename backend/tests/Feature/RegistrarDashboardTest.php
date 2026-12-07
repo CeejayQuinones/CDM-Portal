@@ -199,6 +199,52 @@ class RegistrarDashboardTest extends TestCase
             ->assertJsonFragment(['student_name' => 'Fixture Student']);
     }
 
+    public function test_dashboard_lists_queues_with_waiting_time_and_groups_a_students_pickups_into_one_visit(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-08-26 09:30:00', 'Asia/Manila'));
+        $student = $this->createStudent('26-05001', 'Dana', 'Lopez');
+        $type = fn (string $name) => DocumentType::query()->create([
+            'document_name' => $name, 'processing_fee' => 0, 'processing_days' => 1,
+            'requires_appointment' => true, 'student_uploadable' => false, 'status' => 'active',
+        ]);
+        $request = fn (string $name, string $status, string $created) => tap(DocumentRequest::query()->create([
+            'student_id' => $student->id, 'document_type_id' => $type($name)->id, 'quantity' => 1, 'total_fee' => 0,
+            'status' => $status, 'request_date' => substr($created, 0, 10),
+        ]), fn (DocumentRequest $made) => $made->forceFill(['created_at' => $created])->save());
+        $transcript = $request('Transcript of Records', 'approved', '2026-08-20 09:00:00');
+        $moral = $request('Good Moral Certificate', 'pending', '2026-08-21 09:00:00');
+        $request('Diploma', 'pending', '2026-08-26 08:00:00');
+        foreach ([$transcript, $moral] as $made) {
+            Appointment::query()->create([
+                'student_id' => $student->id, 'document_request_id' => $made->id, 'appointment_date' => '2026-08-26',
+                'appointment_time' => '10:00', 'purpose' => 'Document release', 'status' => 'confirmed',
+            ]);
+        }
+        Appointment::query()->create([
+            'student_id' => $student->id, 'document_request_id' => $moral->id, 'appointment_date' => '2026-08-27',
+            'appointment_time' => '00:00', 'purpose' => 'Document release', 'status' => 'pending',
+        ]);
+        Sanctum::actingAs($this->createRegistrar()->user);
+
+        $data = $this->getJson('/api/registrar/dashboard')->assertOk()->json('data');
+
+        $this->assertSame('2026-08-26', $data['today']);
+        $queues = collect($data['queues'])->keyBy('key');
+        $this->assertSame(['count' => 2, 'overdue' => 1], collect($queues['document_requests_to_review'])->only(['count', 'overdue'])->all());
+        $this->assertSame(1, $queues['document_requests_in_process']['count']);
+        foreach (['uploads_to_verify', 'enrollment_applications_to_review', 'petitions_pending', 'grade_sheets_to_review', 'grades_to_release', 'visit_requests_to_schedule'] as $key) {
+            $this->assertArrayHasKey($key, $queues->all());
+        }
+        // Two documents for one student at one time are one visit at the counter.
+        $this->assertCount(1, $data['agenda']['items']);
+        $this->assertSame(['appointments' => 2, 'students' => 1, 'done' => 0], collect($data['agenda'])->only(['appointments', 'students', 'done'])->all());
+        $visit = $data['agenda']['items'][0];
+        $this->assertSame(['10:00', 'Dana Lopez', 'confirmed'], [$visit['time'], $visit['student_name'], $visit['status']]);
+        $this->assertSame([true, false], array_column($visit['documents'], 'ready'), 'the unapproved Good Moral is flagged');
+        $this->assertSame(['appointments' => 1, 'students' => 1, 'not_ready' => 1], $data['tomorrow']);
+        $this->assertSame(3, $data['week']['received']);
+    }
+
     private function createStudent(string $number, string $firstName, string $lastName): Student
     {
         DB::table('departments')->insertOrIgnore([

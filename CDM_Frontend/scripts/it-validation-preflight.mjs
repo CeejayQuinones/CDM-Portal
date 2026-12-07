@@ -22,6 +22,30 @@ function httpsOrigin(value, label) {
   return url
 }
 
+// The website's "Download for Android" button. The APK is not in Git, and a copy left in
+// public/downloads/ on a developer PC is built for the live API, so a test website must say
+// explicitly which APK it offers: none, or one built for the test API and hosted over HTTPS.
+function validateTestApkChoice(value) {
+  const choice = String(value || '').trim()
+  if (!choice) {
+    throw new Error('VITE_ANDROID_APK_URL is required for the test Website: set it to "none" to hide the Android download, or to the HTTPS address of an APK built for the test API.')
+  }
+  if (choice.toLowerCase() === 'none') return
+  let url
+  try {
+    url = new URL(choice)
+  } catch {
+    throw new Error('VITE_ANDROID_APK_URL must be "none" or an absolute HTTPS address.')
+  }
+  if (url.protocol !== 'https:') throw new Error('VITE_ANDROID_APK_URL must use HTTPS.')
+  // The live Pages project also answers on branch and preview aliases (main.cdm-portal.pages.dev,
+  // <hash>.cdm-portal.pages.dev), and the live API domain may have other subdomains.
+  const liveDomains = [productionWebsiteHost, productionApiHost.split('.').slice(-2).join('.')]
+  if (liveDomains.some((domain) => url.hostname === domain || url.hostname.endsWith(`.${domain}`))) {
+    throw new Error('VITE_ANDROID_APK_URL must not point at the live site: that APK talks to the live API.')
+  }
+}
+
 export function validateItValidationTargets(env, platform = 'web') {
   if (!platforms.has(platform)) throw new Error(`Unknown client platform: ${platform}.`)
 
@@ -43,6 +67,7 @@ export function validateItValidationTargets(env, platform = 'web') {
   if (clientApi !== `${api.origin}/api`) {
     throw new Error(`${clientKey} must equal the test API origin followed by /api.`)
   }
+  if (platform === 'web') validateTestApkChoice(env.VITE_ANDROID_APK_URL)
 
   return { platform, website: website.origin, api: api.origin, database }
 }

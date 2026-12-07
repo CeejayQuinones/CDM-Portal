@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import WebsiteLoadingState from '../../components/website/WebsiteLoadingState.vue'
@@ -37,7 +38,7 @@ onMounted(load)
       <p>Review authoritative readiness checks and submit a completed grade sheet to the Registrar.</p>
     </header>
 
-    <p v-if="notice" class="grading-alert success" role="status">{{notice}}</p>
+    <StatusToast v-model="notice" />
     <p v-if="error" class="grading-alert error" role="alert">{{error}}</p>
     <WebsiteLoadingState v-if="loading" label="Loading grade submission workspace"/>
 

@@ -18,6 +18,8 @@ import {
 
 const isSidebarOpen = ref(false)
 const WebsiteAppShell = defineAsyncComponent(() => import('./WebsiteAppShell.vue'))
+// The Android app has its own shell (app bar, bottom navigation); its pages are the Website's.
+const MobileAppShell = clientPlatform === 'mobile' ? defineAsyncComponent(() => import('./MobileAppShell.vue')) : null
 const DesktopAppShell = defineAsyncComponent(() => import('./DesktopAppShell.vue'))
 const desktopSidebarCollapsed = ref(false)
 const isDesktopViewport = ref(typeof window !== 'undefined' && window.matchMedia(WEBSITE_DESKTOP_SIDEBAR_QUERY).matches)
@@ -105,7 +107,8 @@ useStudentTheme(authStore)
 </script>
 
 <template>
-  <WebsiteAppShell v-if="isWebsitePresentation" />
+  <MobileAppShell v-if="MobileAppShell" />
+  <WebsiteAppShell v-else-if="isWebsitePresentation" />
   <DesktopAppShell v-else-if="isDesktopPresentation" />
   <div v-else class="app-shell" :class="{ 'student-portal-shell': isStudentTheme, 'registrar-theme-shell': isStaffTheme }">
     <StepUpAuthModal />

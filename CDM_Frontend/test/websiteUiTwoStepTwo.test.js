@@ -37,7 +37,7 @@ test('Step 2 presentation is activated only by the persistent web shell', async 
     read('src/assets/styles/website-academic-modules.css'),
   ])
 
-  assert.match(dashboardLayout, /<WebsiteAppShell v-if="isWebsitePresentation"/)
+  assert.match(dashboardLayout, /<WebsiteAppShell v-else-if="isWebsitePresentation"/)
   assert.match(dashboardLayout, /<div v-else class="app-shell"/)
   assert.match(shell, /website-academic-modules\.css/)
   assert.match(shell, /<CDMBuddy \/>/)

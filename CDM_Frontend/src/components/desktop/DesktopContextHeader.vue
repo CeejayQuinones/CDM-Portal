@@ -33,8 +33,7 @@ async function logout() {
   if (signingOut.value) return
   signingOut.value = true
   try {
-    await auth.logout()
-    await router.replace({ name: 'login' })
+    await auth.signOut(router)
   } finally { signingOut.value = false }
 }
 </script>

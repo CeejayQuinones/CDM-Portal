@@ -8,7 +8,6 @@ use App\Models\Student;
 use App\Models\StudentAccountActivation;
 use App\Services\RegistrationEmailVerificationService;
 use App\Services\StudentAccountActivationService;
-use App\Services\TurnstileVerificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -16,7 +15,6 @@ class StudentAccountActivationController extends Controller
 {
     public function __construct(
         private readonly StudentAccountActivationService $activation,
-        private readonly TurnstileVerificationService $turnstile,
         private readonly RegistrationEmailVerificationService $emailDelivery,
     ) {}
 
@@ -25,9 +23,7 @@ class StudentAccountActivationController extends Controller
         $data = $request->validate([
             'student_number' => ['required', 'string', 'max:20'],
             'email' => ['required', 'email', 'max:255'],
-            'turnstile_token' => ['nullable', 'string', 'max:2048'],
         ]);
-        $this->turnstile->verify($data['turnstile_token'] ?? null, 'registration', (string) $request->ip());
         if (! $this->emailDelivery->deliveryIsConfigured()) {
             return response()->json(['success' => false, 'message' => 'Email delivery is unavailable. Please contact the portal administrator.'], 503);
         }

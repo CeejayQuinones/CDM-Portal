@@ -23,7 +23,7 @@ test('Enrollment academic UI supports subjects, scheduling, COR and protected na
         export {default as EnrollmentView} from './src/modules/enrollment/EnrollmentAcademicView.vue';
         export {default as PetitionsView} from './src/modules/enrollment/EnrollmentPetitionsView.vue';
         export {useNavigationStore} from './src/stores/navigation.js';
-        export {auth} from './src/stores/authStore'; export {apiState} from './src/services/apiClient';`, resolveDir:frontend},
+        export {auth} from './src/stores/authStore'; export {apiState} from './src/services/apiClient'; export {toasts} from './src/services/toast.js';`, resolveDir:frontend},
       outfile:path.join(temporary,'harness.mjs'),bundle:true,platform:'node',format:'esm',packages:'external',
       plugins:[{name:'enrollment-test',setup(builder) {
         builder.onLoad({filter:/\.css$/},()=>({contents:'',loader:'js'}))
@@ -37,14 +37,18 @@ test('Enrollment academic UI supports subjects, scheduling, COR and protected na
         builder.onLoad({filter:/.*/,namespace:'performance'},()=>({contents:"export const performanceMonitor={beginRoute(){},markRouteRendered(){}};"}))
         builder.onResolve({filter:/services\/apiClient$/},()=>({path:'api',namespace:'api'}))
         builder.onLoad({filter:/.*/,namespace:'api'},()=>({contents:"export const apiState={calls:[],handler:async()=>({})}; const call=(method,url,payload)=>{apiState.calls.push({method,url,payload});return apiState.handler(method,url,payload)}; export const apiClient={get:(u,p)=>call('get',u,p),post:(u,p)=>call('post',u,p),put:(u,p)=>call('put',u,p),delete:(u,p)=>call('delete',u,p),patch:(u,p)=>call('patch',u,p)};"}))
-        builder.onLoad({filter:/\.vue$/},async({path:filename})=>{
-          if(!filename.includes('/modules/enrollment/')&&!filename.includes('/components/website/')&&!filename.includes('/design-system/')) return {contents:'export default {render(){return null}}'}
+        builder.onLoad({filter:/\.vue$/},async({path:loadedPath})=>{
+          // Forward slashes on every OS, so the folder checks below also hold on Windows.
+          const filename=loadedPath.replaceAll('\\','/')
+          if(!filename.includes('/modules/enrollment/')&&!filename.includes('/components/website/')&&!filename.includes('/design-system/')&&!filename.endsWith('/components/StatusToast.vue')) return {contents:'export default {render(){return null}}'}
           const {descriptor}=parse(await readFile(filename,'utf8'),{filename})
           return {contents:compileScript(descriptor,{id:filename,inlineTemplate:true}).content,resolveDir:path.dirname(filename)}
         })
       }}],
     })
-    const {router,auth,EnrollmentView,PetitionsView,useNavigationStore,apiState}=await import(pathToFileURL(path.join(temporary,'harness.mjs')))
+    const {router,auth,EnrollmentView,PetitionsView,useNavigationStore,apiState,toasts}=await import(pathToFileURL(path.join(temporary,'harness.mjs')))
+    // Saved/sent notices are floating toasts now, not text inside the page.
+    const toastText=()=>toasts.map(toast=>toast.text).join(' ')
     setActivePinia(createPinia())
     const navigation=useNavigationStore()
     await t.test('Student and staff navigation have the correct boundaries',async()=>{
@@ -160,7 +164,7 @@ test('Enrollment academic UI supports subjects, scheduling, COR and protected na
     await t.test('student requests an unoffered subject and registrar endorses without creating a schedule',async()=>{
       petitionRows=[];auth.currentRole=ROLES.STUDENT;apiState.handler=handler;apiState.calls=[];await router.push('/enrollment/my-petitions')
       const studentView=mount()
-      try{await settle();assert.match(textOf(studentView.root),/Subject petitions/);await click(studentView.root,'Request a subject');assert.match(textOf(studentView.root),/Year 2 · Second/);await model(all(studentView.root,'select').find(node=>node.props.id==='sp-opening-subject'),12);await all(studentView.root,'form').find(node=>node.props.id==='sp-opening-form').props.onSubmit({preventDefault(){}});await settle();assert.equal(apiState.calls.find(call=>call.url==='/enrollment/academic/petitions/mine'&&call.method==='post').payload.subject_id,12);assert.match(textOf(studentView.root),/Request sent\. The Registrar will decide whether a section can be opened/)}finally{studentView.app.unmount()}
+      try{await settle();assert.match(textOf(studentView.root),/Subject petitions/);await click(studentView.root,'Request a subject');assert.match(textOf(studentView.root),/Year 2 · Second/);await model(all(studentView.root,'select').find(node=>node.props.id==='sp-opening-subject'),12);await all(studentView.root,'form').find(node=>node.props.id==='sp-opening-form').props.onSubmit({preventDefault(){}});await settle();assert.equal(apiState.calls.find(call=>call.url==='/enrollment/academic/petitions/mine'&&call.method==='post').payload.subject_id,12);assert.match(toastText(),/Request sent\. The Registrar will decide whether a section can be opened/)}finally{studentView.app.unmount()}
       auth.currentRole=ROLES.REGISTRAR_STAFF;apiState.calls=[];await router.push('/enrollment/petitions')
       const staffView=mountPetitions()
       try{await settle();assert.match(textOf(staffView.root),/IT999/);assert.equal(apiState.calls.find(call=>call.url==='/enrollment/academic/petitions').payload.params.status,'pending');const row=all(staffView.root,'button').find(node=>node.props.class==='en-petitions-row-trigger');await row.props.onClick();await settle();assert.match(textOf(staffView.root),/Endorsing does not enroll the student/);await click(staffView.root,'Endorse request');assert.equal(apiState.calls.find(call=>call.url==='/enrollment/academic/petitions/91/review').payload.decision,'endorsed')}finally{staffView.app.unmount()}
@@ -191,7 +195,7 @@ test('Enrollment academic UI supports subjects, scheduling, COR and protected na
     await t.test('student can select a failed-subject retake request',async()=>{
       petitionRows=[];auth.currentRole=ROLES.STUDENT;apiState.handler=handler;apiState.calls=[];await router.push('/enrollment/my-petitions')
       const studentView=mount()
-      try{await settle();assert.match(textOf(studentView.root),/Failed Programming/);await click(studentView.root,'Request retake');await all(studentView.root,'form').find(node=>node.props.id==='retake-form-13').props.onSubmit({preventDefault(){}});await settle();const request=apiState.calls.find(call=>call.url==='/enrollment/academic/petitions/mine'&&call.method==='post');assert.equal(request.payload.petition_type,'retake');assert.equal(request.payload.subject_id,13);assert.match(textOf(studentView.root),/Retake a failed subject/);assert.match(textOf(studentView.root),/Retake request sent/)}finally{studentView.app.unmount()}
+      try{await settle();assert.match(textOf(studentView.root),/Failed Programming/);await click(studentView.root,'Request retake');await all(studentView.root,'form').find(node=>node.props.id==='retake-form-13').props.onSubmit({preventDefault(){}});await settle();const request=apiState.calls.find(call=>call.url==='/enrollment/academic/petitions/mine'&&call.method==='post');assert.equal(request.payload.petition_type,'retake');assert.equal(request.payload.subject_id,13);assert.match(textOf(studentView.root),/Retake a failed subject/);assert.match(toastText(),/Retake request sent/)}finally{studentView.app.unmount()}
     })
     await t.test('back subjects explain offered and enrolled states without adding extra request buttons',async()=>{
       petitionRows=[];auth.currentRole=ROLES.STUDENT;apiState.handler=handler;apiState.calls=[];await router.push('/enrollment/my-petitions')
@@ -242,7 +246,7 @@ test('Enrollment academic UI supports subjects, scheduling, COR and protected na
     })
     await t.test('staff can create sections and inspect enrollment records with filters',async()=>{
       auth.currentRole=ROLES.ADMIN;apiState.handler=handler;await router.push('/enrollment/sections');const {root,app}=mount()
-      try{await settle();assert.match(textOf(root),/CS-1A/);await click(root,'Create section');const form=all(root,'form').at(-1);await model(field(form,'Section name','input'),'CS-1B');await model(field(form,'Course','select'),1);await model(field(form,'Academic year','select'),1);await model(field(form,'Semester','select'),1);await form.props.onSubmit({preventDefault(){}});await settle();assert.match(textOf(root),/Saved successfully/)}finally{app.unmount()}
+      try{await settle();assert.match(textOf(root),/CS-1A/);await click(root,'Create section');const form=all(root,'form').at(-1);await model(field(form,'Section name','input'),'CS-1B');await model(field(form,'Course','select'),1);await model(field(form,'Academic year','select'),1);await model(field(form,'Semester','select'),1);await form.props.onSubmit({preventDefault(){}});await settle();assert.match(toastText(),/Saved successfully/)}finally{app.unmount()}
       await router.push('/enrollment/records');const records=mount();try{await settle();assert.match(textOf(records.root),/26-ACADEMIC/);assert.equal(button(records.root,'Manage OVRF format drafts'),undefined);assert.doesNotMatch(textOf(records.root),/OVRF format drafts/);assert.equal(all(records.root,'input').some(node=>node.props.type==='file'),false);assert.ok(button(records.root,'Preview OVRF'));assert.ok(button(records.root,'Download OVRF'));assert.ok(button(records.root,'Print OVRF'));await model(field(records.root,'Sort','select'),'name');await all(records.root,'form')[0].props.onSubmit({preventDefault(){}});await settle();assert.equal(apiState.calls.filter(c=>c.url==='/enrollment/academic/records').at(-1).payload.params.sort,'name');await click(records.root,'View COR');assert.equal(apiState.calls.at(-1).url,'/enrollment/academic/records/42');const dialogs=all(records.root,'div').filter(n=>n.props.role==='dialog');assert.equal(dialogs.length,1);assert.equal(dialogs[0].props['aria-modal'],'true');assert.match(textOf(dialogs[0]),/Certificate of Registration/);await click(records.root,'Close');assert.equal(all(records.root,'div').filter(n=>n.props.role==='dialog').length,0);assert.doesNotMatch(textOf(records.root),/Certificate of Registration/)}finally{records.app.unmount()}
     })
     await t.test('general schedule shows all assignments and applies year, program, and level filters',async()=>{
@@ -282,7 +286,7 @@ test('Enrollment academic UI supports subjects, scheduling, COR and protected na
         await click(root,'Publish schedule')
         const request=apiState.calls.find(call=>call.url==='/enrollment/academic/schedules/1/publish')
         assert.deepEqual(request.payload,{version:1,confirmed:true})
-        assert.match(textOf(root),/Schedule published/)
+        assert.match(toastText(),/Schedule published/)
       }finally{app.unmount();apiState.handler=handler}
     })
     await t.test('scheduling supports views, copy and safe server conflict feedback',async()=>{
@@ -360,7 +364,7 @@ test('Enrollment academic UI supports subjects, scheduling, COR and protected na
           {day:'Monday',start_time:'10:00',end_time:'11:00'},
           {day:'Tuesday',start_time:'13:00',end_time:'14:30'},
         ])
-        assert.match(textOf(root),/Draft saved/)
+        assert.match(toastText(),/Draft saved/)
         await click(root,'Edit');const editForm=all(root,'form').at(-1);await waitAvailability();await editForm.props.onSubmit({preventDefault(){}});await settle()
         assert.ok(apiState.calls.find(c=>c.method==='put'&&c.url==='/enrollment/academic/schedules/1'))
         assert.equal(apiState.calls.some(c=>c.url.includes('/undefined')),false)

@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import PaginationControls from '../../components/PaginationControls.vue'
 import CdmButton from '../../design-system/CdmButton.vue'
@@ -125,7 +126,7 @@ defineExpose({ refresh })
     </div>
     <div v-if="cabinetError && status === 'awaiting'" class="retrieval-feedback notice" role="status">{{ cabinetError }} <button type="button" class="dr-button dr-button--secondary" @click="loadCabinets">Retry cabinet list</button></div>
     <div v-if="error" class="retrieval-feedback notice error" role="alert">{{ error }} <CdmButton type="button" variant="outline" @click="refresh()">Retry</CdmButton></div>
-    <p v-if="message" class="notice success" role="status">{{ message }}</p>
+    <StatusToast v-model="message" />
     <div v-if="!error && (!returnOnly || (expanded && total > 0))" id="return-folder-list">
       <div v-if="loading" role="status" aria-label="Loading physical retrieval work" class="retrieval-loading"><span></span><span></span><span></span></div>
       <div v-else-if="!cabinetGroups.length" class="retrieval-empty"><strong>{{ returnOnly ? 'No folders awaiting return' : filtersActive ? 'No matching folders' : 'No folders in the retrieval queue' }}</strong><p v-if="!returnOnly">{{ filtersActive ? 'Try another student or clear the status filter.' : 'Physical retrieval is enabled per document type and applies only to new eligible requests.' }}</p><router-link v-if="!returnOnly && !filtersActive" :to="{ name: 'registrar-document-types' }" class="dr-button dr-button--secondary">Manage document types</router-link></div>

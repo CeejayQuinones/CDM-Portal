@@ -135,9 +135,8 @@ const logout = async () => {
 
   signingOut.value = true
   try {
-    await authStore.logout()
     emit('close')
-    await router.replace({ name: 'login' })
+    await authStore.signOut(router)
   } finally {
     signingOut.value = false
   }

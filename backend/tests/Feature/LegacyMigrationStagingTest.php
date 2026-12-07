@@ -49,6 +49,28 @@ class LegacyMigrationStagingTest extends TestCase
         }
     }
 
+    public function test_windows_access_export_with_accented_names_and_cleared_rows_stages(): void
+    {
+        $f = EnrollmentAcademicFixture::create('legacy-ansi');
+        $path = tempnam(sys_get_temp_dir(), 'legacy-stage-');
+        // Access/Excel on Windows: Windows-1252 text, CRLF, cleared rows left as commas.
+        file_put_contents($path, mb_convert_encoding(implode("\r\n", [
+            'Student Number,First Name,Last Name,Course Code,Curriculum Code,Year Level,Student Status,Date of Admission,Sex',
+            "18-90001,José,Muñoz,{$f['course']->course_code},{$f['curriculum']->curriculum_code},4,graduated,2018-06-01,Male",
+            ',,,,,,,,',
+        ])."\r\n", 'Windows-1252', 'UTF-8'));
+        try {
+            $report = app(\App\Services\StudentRecords\LegacyExportInspector::class)->inspect($path, 'students');
+            $this->assertSame(1, $report['counts']['rows']);
+            $batch = app(LegacyMigrationStagingService::class)->stage($path, 'students', 'test-operator');
+            $this->assertSame(1, $batch->row_count);
+            $this->assertSame('Muñoz', $batch->rows()->firstOrFail()->payload['last_name']);
+            $this->assertSame('José', $batch->rows()->firstOrFail()->payload['first_name']);
+        } finally {
+            unlink($path);
+        }
+    }
+
     public function test_grade_matching_uses_student_curriculum_and_reports_unknown_subject(): void
     {
         $f = EnrollmentAcademicFixture::create('legacy-grade');

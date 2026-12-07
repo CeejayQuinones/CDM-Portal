@@ -191,17 +191,19 @@ class GradingPhaseTwoTest extends TestCase
         ])->assertUnprocessable();
     }
 
-    public function test_zero_score_is_incomplete_and_cannot_be_submitted_as_a_failing_numeric_grade(): void
+    public function test_zero_score_is_a_real_score_that_lowers_the_grade_and_can_be_submitted(): void
     {
+        // School policy (2026-12-07): a 0 (e.g. absent from an exam) counts as a score, not as INC.
+        $before = app(GradingWorkflowService::class)->compute($this->sheet)['results'][0]['final_grade'];
         $assessmentId = GradeAssessment::query()->where('grade_sheet_id', $this->sheet->id)->where('period', 'midterm')->where('category', 'Quiz')->value('id');
         GradeScore::query()->where('grade_assessment_id', $assessmentId)->update(['score' => 0]);
 
         $computed = app(GradingWorkflowService::class)->compute($this->sheet);
-        $this->assertFalse($computed['ready']);
-        $this->assertEmpty($computed['results']);
-        $this->assertContains($this->f['student']->student_number.' has 0 for midterm Quiz (INC). Complete this score before submission.', $computed['errors']);
+        $this->assertTrue($computed['ready']);
+        $this->assertSame([], $computed['errors']);
+        $this->assertLessThan($before, $computed['results'][0]['final_grade']);
 
-        $this->postJson('/api/grading/sheets/'.$this->sheet->id.'/submit', ['version' => $this->sheet->version])->assertUnprocessable();
+        $this->postJson('/api/grading/sheets/'.$this->sheet->id.'/submit', ['version' => $this->sheet->version])->assertOk();
     }
 
     public function test_saved_score_history_can_restore_an_earlier_value_without_erasing_the_audit_trail(): void

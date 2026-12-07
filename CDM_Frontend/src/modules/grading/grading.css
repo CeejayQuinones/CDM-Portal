@@ -2352,6 +2352,36 @@
   padding-bottom: .55rem;
 }
 
+/* Midterm submission on the website and Android grade entry (desktop shows it in the readiness bar). */
+.website-professor-grading .grade-entry-midterm {
+  align-items: center;
+  border-bottom: 1px solid rgba(15, 23, 42, .12);
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem 1rem;
+  justify-content: space-between;
+  margin-bottom: .55rem;
+  padding: .45rem 0 .55rem;
+}
+
+.website-professor-grading .grade-entry-midterm > div {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem .75rem;
+  min-width: 0;
+}
+
+/* Muted helper text only; the status pill keeps its own state colours. */
+.website-professor-grading .grade-entry-midterm > div > span:not(.grading-midterm-status) {
+  color: #64748b;
+  font-size: .9rem;
+}
+
+.website-professor-grading .grade-entry-midterm .grading-midterm-status[data-state="returned"] {
+  color: #b42318;
+}
+
 .website-professor-grading .grade-entry-header > div {
   align-items: center;
   display: flex;
@@ -2802,7 +2832,8 @@
   box-sizing: border-box;
   min-width: var(--grade-table-width);
   table-layout: fixed;
-  width: var(--grade-table-width);
+  /* Fill the available space when there are few assessments; keep the model width (and scroll) when there are many. */
+  width: max(100%, var(--grade-table-width));
 }
 
 .website-professor-grading .registrar-inspired-grid :is(col, th, td) {
@@ -4281,4 +4312,55 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
 @media (prefers-reduced-motion: reduce) {
   .website-professor-grading .criteria-drop-enter-active,
   .website-professor-grading .criteria-drop-leave-active { transition: none; }
+}
+
+/* Professor class summary above the final-grade preview */
+.grade-class-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:0 0 12px}
+.grade-class-summary div{border:1px solid var(--border-color);border-radius:9px;padding:9px 11px;display:grid;gap:2px;background:var(--bg-surface)}
+.grade-class-summary small{color:var(--text-secondary);font-size:.75rem;text-transform:uppercase;letter-spacing:.04em}
+.grade-class-summary strong{font-size:1.15rem;color:var(--text-primary)}
+.grade-class-summary span{color:var(--warning);font-size:.78rem}
+
+/* Professor Midterm status beside the submit buttons */
+.grading-midterm-status{display:inline-flex;align-items:center;font-size:.78rem;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--warning-bg);color:var(--warning);max-width:100%;overflow-wrap:anywhere}
+.grading-midterm-status[data-state=approved]{background:var(--info-bg);color:var(--info)}
+.grading-midterm-status[data-state=published]{background:var(--success-bg);color:var(--success)}
+.grading-midterm-status[data-state=returned]{background:var(--danger-bg);color:var(--danger)}
+
+/* Professor row highlight (click a student row; click again to clear) */
+.grade-row-selectable{cursor:pointer}
+.grade-row-selectable :is(input,button,select,textarea){cursor:auto}
+.grading-page tbody tr.is-row-highlighted > :is(td,th),
+.website-professor-grading .registrar-inspired-grid tbody tr.is-row-highlighted > :is(td,th){background:color-mix(in srgb,var(--success-bg) 85%,var(--success) 15%)}
+.grading-page tbody tr.is-row-highlighted > :is(td,th):first-child,
+.website-professor-grading .registrar-inspired-grid tbody tr.is-row-highlighted > :is(td,th):first-child{box-shadow:inset 4px 0 0 var(--success)}
+
+/* Marker bar to the left of the grade tables (highlighted, score errors, failed) */
+.grade-sheet-with-markers{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:stretch}
+.grade-sheet-with-markers > .grade-sheet-scroll,.grade-sheet-with-markers > .grade-final-scroll{min-width:0}
+.grade-final-scroll{max-height:70vh;overflow:auto}
+
+/* Tools menu: one "When a score is 0" item; hovering it opens a side panel with the three choices. */
+.grade-zero-policy-menu { position: relative; }
+.website-professor-grading .grade-entry-tools-dropdown .grade-zero-policy-trigger { grid-template-columns: 30px minmax(0, 1fr) auto; width: 100%; }
+.grade-zero-policy-menu.is-open .grade-zero-policy-trigger { background: var(--bg-hover); }
+.grade-zero-policy-caret { color: var(--text-secondary); font-size: 1.1rem; }
+.grade-zero-policy {
+  background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 14px; box-shadow: 0 18px 40px rgba(0, 24, 18, .16);
+  display: grid; gap: 2px; min-width: 250px; padding: 7px; position: absolute; right: calc(100% + 10px); top: -7px; z-index: 21;
+}
+/* Invisible bridge so the pointer can cross the gap without closing the panel. */
+.grade-zero-policy::after { content: ''; position: absolute; top: 0; bottom: 0; left: 100%; width: 12px; }
+.grade-zero-policy .grade-zero-policy-dot {
+  width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border-color); justify-self: center; display: block;
+}
+.website-professor-grading .grade-entry-tools-dropdown .grade-zero-policy button { min-height: 44px; }
+.website-professor-grading .grade-entry-tools-dropdown .grade-zero-policy button.is-selected { background: var(--success-bg); }
+.website-professor-grading .grade-entry-tools-dropdown .grade-zero-policy button.is-selected .grade-zero-policy-dot { border-color: var(--success); background: var(--success); box-shadow: inset 0 0 0 2px var(--bg-surface); }
+.grading-page .grade-zero-policy strong em { background: none; border-radius: 0; color: var(--text-secondary); font-size: inherit; font-style: normal; font-weight: 500; padding: 0; }
+.grade-zero-policy-note { color: var(--text-secondary); font-size: .68rem; padding: .25rem .65rem .4rem; }
+.grade-period-result .grade-zero-failed { color: var(--danger); font-weight: 800; letter-spacing: .04em; }
+@media (max-width: 640px) {
+  .grade-zero-policy { position: static; box-shadow: none; margin: 2px 0 2px 1.5rem; }
+  .grade-zero-policy::after { display: none; }
 }

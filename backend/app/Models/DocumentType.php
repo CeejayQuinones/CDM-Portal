@@ -9,7 +9,7 @@ class DocumentType extends Model
 {
     protected $fillable = [
         'document_name', 'description', 'workflow_category', 'processing_fee', 'processing_days',
-        'requires_appointment', 'requires_physical_retrieval', 'student_requestable', 'student_uploadable', 'registrar_window', 'status',
+        'requires_appointment', 'requires_physical_retrieval', 'student_requestable', 'student_uploadable', 'physical_copy_required', 'registrar_window', 'status',
     ];
 
     protected function casts(): array
@@ -19,6 +19,7 @@ class DocumentType extends Model
             'processing_days' => 'integer',
             'requires_appointment' => 'boolean',
             'requires_physical_retrieval' => 'boolean',
+            'physical_copy_required' => 'boolean',
             'student_requestable' => 'boolean',
             'student_uploadable' => 'boolean',
         ];

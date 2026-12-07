@@ -283,7 +283,7 @@ class LargeDatasetSeeder extends Seeder
         $programContexts = $coursePairs->flatMap(fn ($course) => collect(range(1, $course->years))
             ->map(fn (int $level) => (object) [
                 'course_id' => $course->course_id, 'curriculum_id' => $course->curriculum_id,
-                'year_level' => $level,
+                'year_level' => $level, 'program_years' => (int) $course->years,
             ]))->values();
 
         [$userIds, $studentIds] = $this->seedStudentAccounts($faker, $roleId, $programContexts, $now);
@@ -366,7 +366,9 @@ class LargeDatasetSeeder extends Seeder
                 'username' => $identity['username'],
                 'password' => $password,
                 'role_id' => $roleId,
-                'status' => $identity['sequence'] % 20 === 0 ? 'inactive' : 'active',
+                // Only students who left the school lose portal access; graduates and students
+                // on leave keep their accounts to request documents.
+                'status' => in_array($identity['student_status'], ['transferred', 'dropped'], true) ? 'inactive' : 'active',
                 'last_login' => null,
                 'is_first_login' => true,
                 'created_at' => $now,
@@ -420,7 +422,6 @@ class LargeDatasetSeeder extends Seeder
 
         foreach ($userIds as $offset => $userId) {
             $identity = $identities[$offset];
-            $sequence = $identity['sequence'];
             $students[] = [
                 'user_id' => $userId,
                 'user_profile_id' => $profileIdsByUser[$userId],
@@ -429,7 +430,7 @@ class LargeDatasetSeeder extends Seeder
                 'student_number' => $identity['student_number'],
                 'admission_date' => '20'.$identity['batch'].'-08-01',
                 'year_level' => $identity['year_level'],
-                'student_status' => $identity['batch'] === '22' ? 'irregular' : $this->studentStatus($sequence),
+                'student_status' => $identity['student_status'],
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
@@ -1173,8 +1174,11 @@ class LargeDatasetSeeder extends Seeder
 
         for ($sequence = 1; $sequence <= self::STUDENT_COUNT; $sequence++) {
             $context = $programContexts[($sequence - 1) % $programContexts->count()];
-            $yearLevel = $context->year_level;
-            $batch = $sequence % 20 === 0 ? '22' : $batchForYearLevel[$yearLevel];
+            // Batch 2022 students are delayed: still enrolled as irregular students in their
+            // program's final year instead of having graduated on schedule.
+            $delayed = $sequence % 20 === 0;
+            $yearLevel = $delayed ? $context->program_years : $context->year_level;
+            $batch = $delayed ? '22' : $batchForYearLevel[$yearLevel];
             $gender = $sequence % 2 === 0 ? 'Female' : 'Male';
             $firstNames = $gender === 'Male' ? self::MALE_FIRST_NAMES : self::FEMALE_FIRST_NAMES;
             $firstName = $firstNames[($sequence * 7) % count($firstNames)];
@@ -1219,6 +1223,7 @@ class LargeDatasetSeeder extends Seeder
                 'sequence' => $sequence,
                 'batch' => $batch,
                 'year_level' => $yearLevel,
+                'student_status' => $delayed ? 'irregular' : $this->studentStatus($sequence),
                 'course_id' => $context->course_id,
                 'curriculum_id' => $context->curriculum_id,
                 'student_number' => $studentNumber,

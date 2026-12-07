@@ -1,4 +1,5 @@
 <script setup>
+import StatusToast from '../../components/StatusToast.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ROLES } from '../../config/accessControl'
@@ -412,7 +413,7 @@ onBeforeUnmount(() => {
       }}
     </p>
   </section>
-  <p v-if="success" class="notice success" role="status">{{ success }}</p>
+  <StatusToast v-model="success" />
   <p v-if="actionError" class="notice error" role="alert">{{ actionError }}</p>
   <section v-if="loading" class="panel state">Loading student documents…</section>
   <section v-else-if="error" class="panel state error" role="alert">
@@ -513,7 +514,7 @@ onBeforeUnmount(() => {
               <dd>{{ document.remarks || 'No remarks' }}</dd>
             </div>
             <div><dt>Digital Copy</dt><dd>{{ title(document.digital_status) }}</dd></div>
-            <div><dt>Physical Copy</dt><dd>{{ document.physical_status === 'submitted' ? 'Received' : title(document.physical_status) }}</dd></div>
+            <div><dt>Physical Copy</dt><dd>{{ document.physical_status === 'submitted' ? 'Received' : title(document.physical_status) }}<small v-if="document.physical_required_for_all && document.physical_status === 'required'" class="physical-source"> · every student (Document Types)</small></dd></div>
           </dl>
 
           <p v-if="document.physical_status === 'required'" class="physical-instruction"><strong>Hard-copy instruction:</strong> {{ document.physical_copy_instruction || 'Please submit the physical/original copy to the Registrar Office.' }}</p>
@@ -585,7 +586,7 @@ onBeforeUnmount(() => {
         </div>
         <p v-if="uploading" class="upload-state" role="status">Uploading… {{ uploadProgress }}%</p>
         <p v-if="uploadError" class="modal-notice error" role="alert">{{ uploadError }}</p>
-        <p v-if="uploadSuccess" class="modal-notice success" role="status">{{ uploadSuccess }}</p>
+        <StatusToast :model-value="uploadSuccess" />
         <div class="modal-actions">
           <button type="button" :disabled="uploading" @click="closeUpload">{{ uploadSuccess ? 'Done' : 'Cancel' }}</button>
           <button class="primary" type="submit" :disabled="uploading || !selectedFile">
