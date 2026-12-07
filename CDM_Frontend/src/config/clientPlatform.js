@@ -19,3 +19,8 @@ export const PLATFORM_ACCESS_BY_ROLE = Object.freeze({
 
 export const isRoleAllowedOnClient = (role, client = clientPlatform) =>
   PLATFORM_ACCESS_BY_ROLE[role]?.includes(client) === true
+
+// Some pages exist only on one app (for example Grade Submission on the website). Links to them
+// are hidden elsewhere so a tap never lands on "not authorized".
+export const isRouteOnClient = (route, client = clientPlatform) =>
+  !route?.meta?.platforms || route.meta.platforms.includes(client)

@@ -303,10 +303,10 @@ onMounted(load)
     <p v-if="notice" class="account-alert success" role="status">{{ notice }}</p>
 
     <section class="account-overview" aria-label="Account overview">
-      <article><span class="stat-icon"><AccountManagementIcon name="users"/></span><div><small>Total {{ accountKind }}s</small><strong>{{ totalAccounts }}</strong></div></article>
-      <article><span class="stat-icon success"><AccountManagementIcon name="check"/></span><div><small>Active shown</small><strong>{{ visibleActive }}</strong></div></article>
-      <article><span class="stat-icon danger"><AccountManagementIcon name="pause"/></span><div><small>Inactive shown</small><strong>{{ visibleInactive }}</strong></div></article>
-      <article><span class="stat-icon gold"><AccountManagementIcon :name="isAdmin ? 'briefcase' : 'building'"/></span><div><small>{{ isAdmin ? 'Roles shown' : 'Departments shown' }}</small><strong>{{ visibleCoverage }}</strong></div></article>
+      <article><div><small>Total {{ accountKind }}s</small><strong>{{ totalAccounts }}</strong></div></article>
+      <article><div><small>Active shown</small><strong>{{ visibleActive }}</strong></div></article>
+      <article><div><small>Inactive shown</small><strong>{{ visibleInactive }}</strong></div></article>
+      <article><div><small>{{ isAdmin ? 'Roles shown' : 'Departments shown' }}</small><strong>{{ visibleCoverage }}</strong></div></article>
     </section>
 
     <form class="account-filter" :class="{ 'registrar-filter': isAdmin }" @submit.prevent="applyFilters">

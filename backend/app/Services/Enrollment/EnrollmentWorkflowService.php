@@ -28,6 +28,7 @@ class EnrollmentWorkflowService
         private EnrollmentAuditWriter $audit,
         private AdmissionHandoffService $handoff,
         private EnrollmentYearLevelReview $yearLevels,
+        private EnrollmentDocumentBoundary $documentBoundary,
     ) {}
 
     public function period(User $user, array $input, ?int $id = null): EnrollmentPeriod
@@ -238,6 +239,7 @@ class EnrollmentWorkflowService
                 // Approval is an application decision only, never an academic enrollment.
                 if ($action === 'approve') {
                     $this->documentsComplete($a, $p);
+                    $this->documentBoundary->attestUploads($actor, $a, (bool) ($input['documents_reviewed'] ?? false));
                     $review = $this->yearLevels->assertEligible($a, true);
                     abort_if($review['requires_promotion'] && ! filled($input['notes'] ?? null), 422,
                         'Record the Registrar review reason before approving year-level advancement.');
@@ -249,6 +251,9 @@ class EnrollmentWorkflowService
             $a->status = ['save' => 'draft', 'submit' => 'submitted', 'cancel' => 'cancelled', 'review' => 'under_review', 'approve' => 'approved', 'reject' => 'rejected'][$action];
             $a->version++;
             $a->save();
+            if ($action === 'approve' && $student) {
+                $this->documentBoundary->verifyForStudentRecords($a, $student);
+            }
             if ($action === 'reject') {
                 $owner->notify(new EnrollmentNotice('rejected', 'Your enrollment application was rejected. Review the staff notes.', $a->id));
             }
@@ -283,7 +288,8 @@ class EnrollmentWorkflowService
                 'attached' => $doc !== null, 'document_id' => $doc?->id, 'filename' => $presentation['filename'] ?? null,
                 'mime_type' => $presentation['mime_type'] ?? null, 'preview_kind' => $presentation['preview_kind'] ?? 'file',
                 'preview_url' => $doc ? "/enrollment/applications/{$a->id}/documents/{$doc->id}?preview=1" : null,
-                'reusable' => $reusable, 'student_document_id' => $reusable ? $reuse->id : null];
+                'reusable' => $reusable, 'student_document_id' => $reusable ? $reuse->id : null,
+                'requires_verification' => $doc && ! $doc->student_document_id && filled($doc->file_path)];
         })->all();
     }
 
@@ -357,11 +363,16 @@ class EnrollmentWorkflowService
         if (! $doc) {
             return null;
         }
+        // A promoted upload retains its own application evidence even if the
+        // official Student Records copy is later replaced or reopened.
+        if ($doc->file_path) {
+            return $doc->file_path;
+        }
         if ($doc->student_document_id) {
             return StudentDocument::whereKey($doc->student_document_id)->where('student_id', $a->student_id)->where('document_type_id', $doc->document_type_id)->where('verification_status', 'verified')->when($lock, fn ($q) => $q->lockForUpdate())->value('file_path');
         }
 
-        return $doc->file_path;
+        return null;
     }
 
     public function upload(User $user, int $id, array $input, UploadedFile $file): EnrollmentDocument

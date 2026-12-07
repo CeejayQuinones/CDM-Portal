@@ -183,6 +183,7 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
         Route::post('/schedules/availability', 'scheduleAvailability')->middleware('throttle:120,1');
         Route::post('/schedules', 'saveSchedule')->middleware('throttle:30,1');
         Route::put('/schedules/{id}', 'saveSchedule')->whereNumber('id')->middleware('throttle:30,1');
+        Route::post('/schedules/{id}/publish', 'publishSchedule')->whereNumber('id')->middleware('throttle:20,1');
         Route::delete('/schedules/{id}', 'deleteSchedule')->whereNumber('id')->middleware('throttle:30,1');
         Route::get('/applications/{id}', 'application')->whereNumber('id');
         Route::post('/applications/{id}/{action}', 'change')->whereNumber('id')->whereIn('action', ['subjects', 'assign', 'finalize'])->middleware('throttle:30,1');
@@ -193,7 +194,23 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
         Route::get('/professor/timetable', 'professorTimetable');
         Route::get('/professor/sections/{section}', 'professor')->whereNumber('section');
         Route::get('/notifications', 'notices');
+        Route::patch('/notifications/read-all', 'readAllNotices')->middleware('throttle:30,1');
         Route::patch('/notifications/{id}/read', 'readNotice');
+    });
+    Route::prefix('enrollment/academic/petitions')->middleware([EnrollmentBoundary::class, 'professor.web'])->controller(\App\Http\Controllers\Api\Enrollment\EnrollmentSubjectPetitionController::class)->group(function (): void {
+        Route::get('/mine', 'studentIndex')->middleware('role.student');
+        Route::post('/mine', 'store')->middleware(['role.student', 'throttle:10,1']);
+        Route::patch('/mine/{petition}/withdraw', 'withdraw')->whereNumber('petition')->middleware(['role.student', 'throttle:10,1']);
+        Route::get('/', 'staffIndex')->middleware('role.registrar-or-admin');
+        Route::get('/summary', 'summary')->middleware('role.registrar-or-admin');
+        Route::get('/export', 'export')->middleware(['role.registrar-or-admin', 'throttle:10,1']);
+        Route::patch('/{petition}/review', 'review')->whereNumber('petition')->middleware(['role.registrar-or-admin', 'throttle:20,1']);
+        Route::patch('/{petition}/reopen', 'reopen')->whereNumber('petition')->middleware(['role.registrar-or-admin', 'throttle:20,1']);
+    });
+    Route::prefix('enrollment/academic/back-subjects')->middleware([EnrollmentBoundary::class, 'professor.web', 'role.registrar-or-admin'])->controller(\App\Http\Controllers\Api\Enrollment\EnrollmentBackSubjectController::class)->group(function (): void {
+        Route::get('/', 'index');
+        Route::get('/group', 'show');
+        Route::post('/petitions/{petition}/amend', 'amend')->whereNumber('petition')->middleware('throttle:20,1');
     });
     Route::get('/admission/me', AdmissionIdentityController::class);
     Route::get('/admission/applications/availability', [AdmissionApplicationController::class, 'availability']);
@@ -232,7 +249,10 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
         Route::patch('/students/bulk', [StudentController::class, 'bulkUpdate'])->middleware('step-up');
         Route::get('/students/{student}', [StudentController::class, 'show']);
         Route::get('/students/{student}/history', [StudentController::class, 'history']);
+        Route::get('/students/{student}/history/export', [StudentController::class, 'historyExport'])->middleware('throttle:20,1');
         Route::get('/students/{student}/documents', [StudentController::class, 'documents']);
+        Route::get('/registrar/document-submissions', [\App\Http\Controllers\Api\DocumentSubmissionLogController::class, 'index']);
+        Route::get('/registrar/document-submissions/export', [\App\Http\Controllers\Api\DocumentSubmissionLogController::class, 'export'])->middleware('throttle:10,1');
         Route::get('/registrar/student-documents/{studentDocument}/view', [RegistrarStudentDocumentController::class, 'view']);
         Route::get('/registrar/student-documents/{studentDocument}/download', [RegistrarStudentDocumentController::class, 'download']);
         Route::patch('/student-documents/{studentDocument}/{action}', [StudentRecordRequirementController::class, 'review'])
@@ -302,6 +322,7 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
         Route::get('/physical-retrieval/{physicalRetrievalTask}', [RegistrarPhysicalRetrievalController::class, 'show']);
         Route::patch('/physical-retrieval/{physicalRetrievalTask}', [RegistrarPhysicalRetrievalController::class, 'update']);
         Route::get('/document-requests/history', [RegistrarDocumentRequestController::class, 'history']);
+        Route::get('/document-requests/history/export', [RegistrarDocumentRequestController::class, 'historyExport'])->middleware('throttle:10,1');
         Route::get('/document-request-activity', [RegistrarDocumentRequestController::class, 'activity']);
         Route::get('/document-requests/{documentRequest}', [RegistrarDocumentRequestController::class, 'show']);
         Route::patch('/document-requests/{documentRequest}', [RegistrarDocumentRequestController::class, 'update']);

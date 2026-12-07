@@ -152,7 +152,9 @@ class CampusNoticeTest extends TestCase
         Sanctum::actingAs($student);
         $this->getJson('/api/portal-notices')->assertOk()
             ->assertJsonPath('data.notices.0.title', 'Verified suspension')
-            ->assertJsonPath('data.notices.1.title', 'Urgent announcement');
+            ->assertJsonPath('data.notices.0.affected_scope', 'All classes')
+            ->assertJsonPath('data.notices.1.title', 'Urgent announcement')
+            ->assertJsonPath('data.notices.1.affected_scope', null);
     }
 
     public function test_required_notice_acknowledgement_is_account_scoped(): void

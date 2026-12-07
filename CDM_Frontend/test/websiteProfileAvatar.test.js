@@ -36,7 +36,7 @@ test('account-scoped avatar state invalidates same-path images and clears on ide
     token: 'student-token',
     currentRole: 'Student',
     currentUser: { id: 7, profile: { first_name: 'Maya', last_name: 'Santos' } },
-  })]])
+  })], ['cdm_portal_last_activity', String(Date.now())]])
   globalThis.localStorage = {
     getItem: key => stored.get(key) ?? null,
     setItem: (key, value) => stored.set(key, value),

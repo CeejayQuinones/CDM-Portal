@@ -79,6 +79,7 @@ web_modules/
 
 # Local recovery snapshots and operating-system artifacts are not release assets.
 /.local-recovery/
+/CDM-Portal-Desktop/
 *:Zone.Identifier
 ~$*
 /backend/q
@@ -156,3 +157,6 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Temporary bundles left behind by an interrupted frontend test run.
+/CDM_Frontend/test/.enrollment-*/

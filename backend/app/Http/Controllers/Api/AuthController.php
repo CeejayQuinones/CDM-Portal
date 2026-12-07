@@ -115,6 +115,7 @@ class AuthController extends Controller
                 'user' => new AuthResource($authenticated['user']),
                 'token' => $authenticated['token'],
                 'token_type' => 'Bearer',
+                'idle_timeout_minutes' => $authenticated['idle_timeout_minutes'],
             ],
         ]);
     }
@@ -140,6 +141,7 @@ class AuthController extends Controller
                 'user' => new AuthResource($authenticated['user']),
                 'token' => $authenticated['token'],
                 'token_type' => 'Bearer',
+                'idle_timeout_minutes' => $authenticated['idle_timeout_minutes'],
             ],
         ]);
     }

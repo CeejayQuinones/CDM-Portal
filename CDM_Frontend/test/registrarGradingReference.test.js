@@ -18,8 +18,9 @@ test('Electron Registrar Grading follows the approved four-workspace architectur
   assert.match(view, /registrar-institute-grid/)
   assert.match(view, /registrar-review-table/)
   assert.match(view, /registrar-scale-table/)
-  assert.match(view, /grading-professor-repository/)
-  assert.match(view, /<AccountProvisioningView\/\>/)
+  // Professor Repository is a shortcut into Account Management, not a second embedded copy.
+  assert.doesNotMatch(view, /grading-professor-repository|AccountProvisioningView/)
+  assert.match(access, /name: 'grading-professors', label: 'Professor Repository', path: '\/registrar\/professors', shortcut: true/)
   assert.match(view, /gradingService\.reviews/)
   assert.match(view, /gradingService\.scales/)
   assert.match(view, /gradingService\.releases/)
@@ -28,13 +29,12 @@ test('Electron Registrar Grading follows the approved four-workspace architectur
     '/grading?view=dashboard',
     '/grading?view=periods',
     '/grading?view=configuration&config=scales',
-    '/grading?view=professors',
     '/grading/student-history',
   ]) assert.match(access, new RegExp(path.replace(/[?&]/g, '\\$&')))
   assert.doesNotMatch(access, /name: 'grading-reviews'/)
   assert.doesNotMatch(access, /name: 'grading-scales'/)
   assert.doesNotMatch(access, /name: 'grading-releases'/)
-  assert.match(view, /staffViews=\['dashboard','reviews','periods','configuration','scales','releases','professors'\]/)
+  assert.match(view, /staffViews=\['dashboard','reviews','periods','configuration','scales','releases'\]/)
   assert.match(view, /class="registrar-configuration-tabs"/)
   assert.match(view, /openConfigurationTab\('scales'\)/)
   assert.match(view, /openConfigurationTab\('releases'\)/)
@@ -73,7 +73,7 @@ test('Electron Registrar Grading follows the approved four-workspace architectur
   assert.match(css, /\.registrar-scale-intro > div/)
   assert.match(css, /\.registrar-scale-table table \{ min-width: 760px; table-layout: fixed; \}/)
   assert.match(css, /\.registrar-period-table table \{ min-width: 900px; table-layout: fixed; \}/)
-  assert.match(css, /\.grading-professor-repository \.account-table-wrap th/)
+  assert.doesNotMatch(css, /grading-professor-repository/)
   assert.match(css, /\.grade-history-directory-table th/)
   assert.match(context, /destination\.path === route\.fullPath/)
   assert.match(context, /destination\.activeQuery/)
@@ -100,4 +100,9 @@ test('Registrar redesign does not alter protected Professor Grade Entry contract
   assert.match(service, /\/grading\/scales/)
   assert.match(service, /\/grading\/releases/)
   assert.match(service, /\/grading\/sheets\/\$\{sheet\}\/workbook\/apply/)
+})
+
+test('old Professor Repository links land on Account Management', async () => {
+  const router = await readFile(new URL('../src/router/index.js', import.meta.url), 'utf8')
+  assert.match(router, /name: 'grading',[\s\S]{0,240}beforeEnter: to => \(to\.query\.view === 'professors' \? \{ name: 'professor-management' \} : true\)/)
 })

@@ -104,6 +104,26 @@ class GradingPhaseTwoTest extends TestCase
         return $release['id'];
     }
 
+    public function test_publishing_a_failed_result_makes_a_regular_student_irregular(): void
+    {
+        // Every score fails under this scale.
+        GradingScale::create(['min_percentage' => 0, 'max_percentage' => 100, 'grade_point' => 5, 'remark' => 'FAILED', 'is_active' => true]);
+        $student = $this->f['student']->fresh();
+        $student->forceFill(['student_status' => 'regular', 'status_source' => null])->save();
+
+        $this->approve();
+        $this->releaseApprovedSheet();
+
+        $student->refresh();
+        $this->assertSame('Failed', $this->enrollmentSubject->fresh()->remarks);
+        $this->assertSame('irregular', $student->student_status);
+        $this->assertSame('back_subjects', $student->status_source);
+        $event = \App\Models\StudentRecordAuditEvent::where('student_id', $student->id)->where('action', 'student_status_auto_changed')->sole();
+        $this->assertSame(['regular', 'irregular', 'grade_sheet_published', [$this->f['subjects'][0]->id]],
+            [$event->metadata['from'], $event->metadata['to'], $event->metadata['trigger'], $event->metadata['back_subject_ids']]);
+        $this->assertTrue($this->f['user']->notifications()->get()->contains(fn ($notice) => $notice->data['event'] === 'academic_standing_changed'));
+    }
+
     public function test_period_options_include_each_programs_institute_for_release_selection(): void
     {
         Sanctum::actingAs($this->f['registrar']);

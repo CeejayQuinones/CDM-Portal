@@ -89,6 +89,12 @@ class PortalDevelopmentSeedTest extends TestCase
         Sanctum::actingAs($registrar);
         $this->getJson('/api/students/'.$legacy.'/history')->assertOk()
             ->assertJsonPath('data.admission', null);
+        $csv = $this->get('/api/students/'.$legacy.'/history/export?format=csv')->assertOk()->getContent();
+        $this->assertStringContainsString('DEV-ENR-02', $csv);
+        $this->assertStringContainsString('Enrolled Subjects', $csv);
+        $this->assertStringContainsString('Record Activity', $csv);
+        $this->assertStringStartsWith('PK', $this->get('/api/students/'.$legacy.'/history/export?format=xlsx')->assertOk()->getContent());
+        $this->assertStringStartsWith('%PDF', $this->get('/api/students/'.$legacy.'/history/export?format=pdf')->assertOk()->getContent());
         DB::enableQueryLog();
         $this->getJson('/api/students')->assertOk()->assertJsonCount(7, 'data');
         $queries = count(DB::getQueryLog());
@@ -101,6 +107,7 @@ class PortalDevelopmentSeedTest extends TestCase
         $this->getJson('/api/students/'.$legacy.'/history')->assertForbidden();
         Sanctum::actingAs(User::where('username', 'dev_enr_professor')->firstOrFail());
         $this->getJson('/api/students/'.$legacy.'/history')->assertForbidden();
+        $this->getJson('/api/students/'.$legacy.'/history/export?format=pdf')->assertForbidden();
         Sanctum::actingAs(User::where('username', 'dev_enr_guest_draft')->firstOrFail());
         $this->getJson('/api/students/'.$legacy.'/history')->assertForbidden();
     }

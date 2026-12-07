@@ -5,6 +5,7 @@ import { performanceMonitor } from './performance/performanceMonitor'
 import { resolveApiAssetUrl } from '../utils/apiAssetUrl'
 import { clientPlatform } from '../config/clientPlatform'
 import { clearJsonContentTypeForFormData } from './clearJsonContentTypeForFormData'
+import { hasSignOutReason, rememberSignOutReason } from './sessionActivity'
 
 const AUTH_STORAGE_KEY = 'cdm_portal_auth'
 const configuredTimeout = Number(import.meta.env.VITE_API_TIMEOUT_MS || 15000)
@@ -54,6 +55,7 @@ onlineApiClient.interceptors.response.use(
       error.response?.data,
     )
     if (error.response?.status === 401 && !error.config?.url?.includes('/login')) {
+      if (localStorage.getItem(AUTH_STORAGE_KEY) && !hasSignOutReason()) rememberSignOutReason('expired')
       localStorage.removeItem(AUTH_STORAGE_KEY)
       window.dispatchEvent(new Event('cdm:auth-invalidated'))
       if (window.location.hash !== '#/login') window.location.hash = '#/login'

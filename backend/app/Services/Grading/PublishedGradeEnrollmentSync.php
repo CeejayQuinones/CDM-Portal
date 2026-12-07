@@ -5,10 +5,15 @@ namespace App\Services\Grading;
 use App\Models\Enrollment;
 use App\Models\EnrollmentSubject;
 use App\Models\GradeSheet;
+use App\Models\User;
+use App\Services\StudentRecords\AcademicStandingService;
 
 class PublishedGradeEnrollmentSync
 {
-    public function synchronize(GradeSheet $sheet): void
+    public function __construct(private readonly AcademicStandingService $standing) {}
+
+    /** Copies published results to enrollment and, with an actor, updates each Student's Regular/Irregular standing. */
+    public function synchronize(GradeSheet $sheet, ?User $actor = null): void
     {
         $assignment = $sheet->sectionSubject()->with('section')->firstOrFail();
         $attempt = $sheet->latestSubmission()->with(['students' => fn ($query) => $query->orderBy('enrollment_subject_id')])->firstOrFail();
@@ -41,6 +46,12 @@ class PublishedGradeEnrollmentSync
                 'final_grade' => $result->final_grade,
                 'remarks' => $remarks,
             ])->save();
+        }
+
+        if ($actor) {
+            foreach ($attempt->students->pluck('student_id')->unique() as $studentId) {
+                $this->standing->refresh((int) $studentId, $actor, 'grade_sheet_published');
+            }
         }
     }
 }

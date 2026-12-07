@@ -55,6 +55,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Website Idle Timeout
+    |--------------------------------------------------------------------------
+    |
+    | Minutes a website (client:web) token may go unused before it stops
+    | working and is deleted. Desktop tokens keep only the expiration above.
+    |
+    */
+
+    'web_idle_timeout' => env('SANCTUM_WEB_IDLE_TIMEOUT', 60),
+
+    /*
+    |--------------------------------------------------------------------------
     | Token Prefix
     |--------------------------------------------------------------------------
     |

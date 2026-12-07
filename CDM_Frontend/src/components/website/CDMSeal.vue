@@ -7,7 +7,7 @@ defineProps({
 </script>
 
 <template>
-  <img :src="portalSealUrl" :alt="decorative ? '' : 'Colegio de Montalban seal'" width="1254" height="1254" decoding="async" />
+  <img :src="portalSealUrl" :alt="decorative ? '' : 'Colegio de Montalban seal'" width="512" height="512" decoding="async" />
 </template>
 
 <style scoped>

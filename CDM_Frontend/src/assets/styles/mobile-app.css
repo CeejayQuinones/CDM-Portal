@@ -1,0 +1,30 @@
+/* Android app only (html.cdm-mobile-client): native-feeling touch behaviour and lighter painting. */
+
+/* No grey box flashing over whatever was tapped; buttons show their own pressed state. */
+html.cdm-mobile-client {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* A long press on a control should not select its label or open the link menu. Text in pages,
+   inputs and anything marked selectable keeps normal selection. */
+html.cdm-mobile-client :is(button, [role='button'], [role='tab'], [role='menuitem'], nav a, .icon-button, summary, label) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+/* A brief pressed state, since there is no hover on a phone. */
+html.cdm-mobile-client :is(button, [role='button'], [role='tab'], nav a):not(:disabled):active {
+  filter: brightness(.94);
+}
+
+/* Background blur is expensive to repaint on phone GPUs while scrolling; every blurred surface
+   in the app already has a solid-enough background without it. */
+html.cdm-mobile-client *,
+html.cdm-mobile-client *::before,
+html.cdm-mobile-client *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}

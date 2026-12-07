@@ -21,7 +21,7 @@ test('Registrar sidebar keeps labels visible, navigates, and leaves Admin icon-o
         const { descriptor } = parse(await readFile(path, 'utf8'), { filename: path })
         return { contents: compileScript(descriptor, { id: path, inlineTemplate: true }).content, loader: 'js' }
       })
-      plugin.onLoad({ filter: /\.png$/ }, () => ({ contents: 'export default "seal.png"', loader: 'js' }))
+      plugin.onLoad({ filter: /\.(png|webp)$/ }, () => ({ contents: 'export default "seal.png"', loader: 'js' }))
     } }],
   })
   const compiled = { exports: {} }
@@ -150,12 +150,16 @@ test('Registrar sidebar keeps labels visible, navigates, and leaves Admin icon-o
     themeApp.mount(themeTree)
     const shortcut = () => byClass(themeTree, 'registrar-theme-shortcut')[0]
     assert.equal(shortcut().props['aria-label'], 'Switch to Dark Mode')
-    assert.equal(shortcut().children.some(child => child.type === 'span'), false)
+    // The ledger sidebar shows a visible label; it must stay inside the accessible name (WCAG 2.5.3).
+    const visibleLabel = () => all(shortcut(), item => item.type === 'span' || item.type === '#text').map(item => item.text).join('').trim()
+    assert.equal(visibleLabel(), 'Dark mode')
+    assert.ok(shortcut().props['aria-label'].toLowerCase().includes(visibleLabel().toLowerCase()))
     shortcut().props.onClick()
     await nextTick()
     assert.equal(globalThis.document.documentElement.dataset.studentTheme, 'dark')
     assert.equal(stored.get('cdm-registrar-appearance:41'), 'dark')
     assert.equal(shortcut().props['aria-label'], 'Switch to Light Mode')
+    assert.equal(visibleLabel(), 'Light mode')
     shortcut().props.onClick()
     await nextTick()
     assert.equal(stored.get('cdm-registrar-appearance:41'), 'light')

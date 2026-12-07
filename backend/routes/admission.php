@@ -38,6 +38,7 @@ Route::middleware(['auth:sanctum', 'client.platform', AdmissionBoundary::class.'
     Route::get('applicants', [Workflow::class, 'applicants']);
     Route::get('results', [Workflow::class, 'results']);
     Route::get('history', [Workflow::class, 'history']);
+    Route::get('history/export', [Workflow::class, 'historyExport'])->middleware('throttle:10,1');
     foreach (['approve', 'publish', 'correct', 'override'] as $action) {
         $route = Route::post('results/'.$action, [Workflow::class, 'review'])->defaults('action', $action);
         if (in_array($action, ['correct', 'override'], true)) {

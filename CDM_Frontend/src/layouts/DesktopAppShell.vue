@@ -9,6 +9,7 @@ import { desktopModuleForRoute, desktopModulesFromMenu } from '../config/desktop
 import { useAuthStore } from '../stores/authStore'
 import { useNavigationStore } from '../stores/navigation'
 import { apiClient } from '../services/apiClient'
+import { usePetitionBadge } from '../composables/usePetitionBadge'
 
 const route = useRoute()
 const router = useRouter()
@@ -24,6 +25,8 @@ const registrarDrawerOpen = ref(false)
 
 const modules = computed(() => desktopModulesFromMenu(navigation.menuItemsForRole(auth.currentRole, auth.currentUser?.admission)))
 const activeModule = computed(() => desktopModuleForRoute(modules.value, route) || modules.value[0] || null)
+const petitionsInMenu = computed(() => modules.value.some(module => module.destinations.some(destination => destination.name === 'enrollment-petitions')))
+const { badges } = usePetitionBadge(petitionsInMenu, computed(() => route.fullPath), { client: apiClient })
 const hasContextPanel = computed(() => (activeModule.value?.destinations.length || 0) > 1)
 const pageTitle = computed(() => route.meta.title || activeModule.value?.label || 'CDM Portal')
 const studentRecordsRoute = computed(() => ['student-management', 'physical-records', 'student-record-reports'].includes(String(route.name)))
@@ -100,10 +103,10 @@ onBeforeUnmount(() => {
   <div class="desktop-workspace-shell" :class="{ 'registrar-workspace': registrarRail }">
     <StepUpAuthModal />
     <div v-if="registrarRail && narrowWindow && registrarDrawerOpen" class="registrar-sidebar-backdrop" @click="closeRegistrarDrawer"></div>
-    <DesktopPrimaryRail ref="primaryRail" :modules="modules" :active-module="activeModule" :module-panel-open="modulePanelOpen" :registrar-presentation="registrarRail" :appearance-role="auth.currentRole" :appearance-account="auth.currentUser?.id || auth.currentUser?.username" :mobile-drawer="registrarRail && narrowWindow" :drawer-open="registrarDrawerOpen" @select="selectModule" @close="closeRegistrarDrawer" @theme-change="saveStudentTheme" />
+    <DesktopPrimaryRail ref="primaryRail" :modules="modules" :badges="badges" :active-module="activeModule" :module-panel-open="modulePanelOpen" :registrar-presentation="registrarRail" :appearance-role="auth.currentRole" :appearance-account="auth.currentUser?.id || auth.currentUser?.username" :mobile-drawer="registrarRail && narrowWindow" :drawer-open="registrarDrawerOpen" @select="selectModule" @close="closeRegistrarDrawer" @theme-change="saveStudentTheme" />
     <Transition name="desktop-context-float">
       <div v-if="!registrarRail && activeModule && hasContextPanel && modulePanelOpen" class="desktop-context-overlay" @mousedown.self="closeModuleNavigation">
-        <DesktopContextPanel ref="contextPanel" :module="activeModule" :route="route" overlay @close="closeModuleNavigation" />
+        <DesktopContextPanel ref="contextPanel" :module="activeModule" :badges="badges" :route="route" overlay @close="closeModuleNavigation" />
       </div>
     </Transition>
     <section class="desktop-workspace-stage">
@@ -126,4 +129,4 @@ onBeforeUnmount(() => {
   </div>
 </template>
 
-<style src="../assets/styles/desktop-ui-3.css"></style>
+<style src="../assets/styles/desktop-ledger.css"></style>

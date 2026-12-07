@@ -97,7 +97,8 @@ export default defineConfig(({ command, mode }) => {
 
     resolve: {
       alias: {
-        '@portal-seal': fileURLToPath(new URL('./src/assets/styles/images/cdm_logo.png', import.meta.url)),
+        // 512px display copy of images/cdm_logo.png (the approved original stays in the repository).
+        '@portal-seal': fileURLToPath(new URL('./src/assets/styles/images/display/cdm_logo.webp', import.meta.url)),
       },
     },
 
@@ -153,7 +154,7 @@ export default defineConfig(({ command, mode }) => {
       },
       workbox: {
         navigateFallback: '/index.html',
-        globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,ico}'],
         // The campus photo is larger than Workbox's precache limit; load it on demand.
         globIgnores: ['**/CDM-bdng-*.png'],
       },

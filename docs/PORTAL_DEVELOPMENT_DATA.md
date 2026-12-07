@@ -30,8 +30,9 @@ Admission reconciliation checks. Existing identities are never marked as owned
 by this command, so cleanup cannot delete them.
 
 Students owned by either `school-demo-v1` or `school-demo-v2` are excluded from
-reuse. This prevents the development Enrollment fixture from treating the old
-10,000-row load-test population as current local Students.
+reuse. This prevents the development Enrollment fixture from treating either
+legacy load-test students or the current 5,000-student validation fixture as
+real local Students.
 
 At most eight synthetic Students are created for a database with no existing
 population; with sufficient existing Students only one synthetic freshman is
@@ -99,9 +100,11 @@ the Section's Course, year level and semester. Sections have no curriculum_id;
 multiple qualifying Curriculums can contribute subjects. The save validation uses
 the same constraints. No subject is invented to populate a dropdown. Empty lists
 show an explicit configuration message, and the command reports missing Course /
-year / term coverage. The repository's SubjectsSeeder contains only three BSIT
-Year 1 subjects; there is no approved development subject generator for missing
-BSBA/BSCS/BSED or higher-year content.
+year / term coverage. The repository's normal SubjectsSeeder contains only three
+BSIT Year 1 subjects. The separate, opt-in validation fixture described in
+`VALIDATION_DATASET.md` adds clearly synthetic subjects for nine prototype
+programs and their valid years; it must not be treated as an approved production
+curriculum or program catalog.
 
 ## Student academic source of truth
 

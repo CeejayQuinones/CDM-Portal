@@ -6,6 +6,7 @@ use App\Models\AcademicYear;
 use App\Models\Course;
 use App\Models\Curriculum;
 use App\Models\EnrollmentSubject;
+use App\Models\Enrollment\EnrollmentSubjectPetition;
 use App\Models\GradeSheet;
 use App\Models\Professor;
 use App\Models\Role;
@@ -25,7 +26,7 @@ class EnrollmentSchedulingService
 {
     public const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-    public function __construct(private EnrollmentAcademicService $academic, private EnrollmentAuditWriter $audit) {}
+    public function __construct(private EnrollmentAcademicService $academic, private EnrollmentAuditWriter $audit, private EnrollmentSchedulePublication $publication) {}
 
     public function section(User $user, array $input, ?int $id = null): Section
     {
@@ -85,10 +86,16 @@ class EnrollmentSchedulingService
 
     public function conflicts(SectionSubject $a, SectionSubject $b): bool
     {
-        return $a->id !== $b->id && $a->day === $b->day && $a->start_time < $b->end_time && $a->end_time > $b->start_time && ($a->section_id === $b->section_id || ($a->professor_id && $a->professor_id === $b->professor_id) || ($a->room && mb_strtolower(trim($a->room)) === mb_strtolower(trim($b->room))));
+        $aProfessor = $a->pending_professor_id ?? $a->professor_id;
+        $bProfessor = $b->pending_professor_id ?? $b->professor_id;
+
+        return $a->id !== $b->id && $a->day === $b->day && $a->start_time < $b->end_time && $a->end_time > $b->start_time
+            && ($a->section_id === $b->section_id
+                || ($aProfessor && $aProfessor === $bProfessor)
+                || ($a->room && mb_strtolower(trim($a->room)) === mb_strtolower(trim($b->room))));
     }
 
-    private function meetingConflictTypes(array $a, array $b, int $sectionId, int $professorId, ?int $otherSectionId, ?int $otherProfessorId): array
+    private function meetingConflictTypes(array $a, array $b, int $sectionId, ?int $professorId, ?int $otherSectionId, ?int $otherProfessorId): array
     {
         if ($a['day'] !== $b['day'] || ! ($a['start_time'] < $b['end_time'] && $a['end_time'] > $b['start_time'])) {
             return [];
@@ -97,7 +104,7 @@ class EnrollmentSchedulingService
         if ($sectionId === $otherSectionId) {
             $types[] = 'section';
         }
-        if ($professorId === $otherProfessorId) {
+        if ($professorId !== null && $professorId === $otherProfessorId) {
             $types[] = 'professor';
         }
         if ($a['room'] !== '' && mb_strtolower($a['room']) === mb_strtolower($b['room'])) {
@@ -167,8 +174,9 @@ class EnrollmentSchedulingService
             foreach ($others as $other) {
                 foreach ($other->meetings as $otherMeeting) {
                     $otherData = $this->meetingData($otherMeeting);
-                    foreach ($this->meetingConflictTypes($meeting, $otherData, $sectionId, $professorId, $other->section_id, $other->professor_id) as $type) {
-                        $profile = $other->professor?->user?->profile;
+                    foreach ($this->meetingConflictTypes($meeting, $otherData, $sectionId, $professorId, $other->section_id, $other->pending_professor_id ?? $other->professor_id) as $type) {
+                        $conflictProfessor = $other->pendingProfessor ?? $other->professor;
+                        $profile = $conflictProfessor?->user?->profile;
                         $results[$index]['conflicts'][] = [
                             'type' => $type,
                             'message' => ucfirst($type).' is already assigned during this time.',
@@ -180,9 +188,9 @@ class EnrollmentSchedulingService
                                 'room' => $otherData['room'],
                                 'section' => $other->section ? ['id' => $other->section->id, 'name' => $other->section->section_name] : null,
                                 'subject' => $other->subject ? ['id' => $other->subject->id, 'code' => $other->subject->subject_code, 'name' => $other->subject->subject_name] : null,
-                                'professor' => $other->professor ? [
-                                    'id' => $other->professor->id,
-                                    'name' => trim(($profile?->first_name ?? '').' '.($profile?->last_name ?? '')) ?: $other->professor->employee_number,
+                                'professor' => $conflictProfessor ? [
+                                    'id' => $conflictProfessor->id,
+                                    'name' => trim(($profile?->first_name ?? '').' '.($profile?->last_name ?? '')) ?: $conflictProfessor->employee_number,
                                 ] : null,
                             ],
                         ];
@@ -203,7 +211,7 @@ class EnrollmentSchedulingService
             abort_unless($ignored->section_id === $section->id && $ignored->subject_id === $input['subject_id'], 422, 'The schedule being edited does not match the selected section and subject.');
         }
         $meetings = $this->proposedMeetings($input);
-        $others = SectionSubject::with(['meetings', 'section', 'subject', 'professor.user.profile'])
+        $others = SectionSubject::with(['meetings', 'section', 'subject', 'professor.user.profile', 'pendingProfessor.user.profile'])
             ->whereHas('section', fn ($query) => $query->where('academic_year_id', $section->academic_year_id)->where('semester_id', $section->semester_id))
             ->when($ignoreId, fn ($query) => $query->where('id', '!=', $ignoreId))
             ->orderBy('id')->get();
@@ -228,7 +236,7 @@ class EnrollmentSchedulingService
                         if ($meeting->id === $other->id) {
                             continue;
                         }
-                        abort_if($this->meetingConflictTypes($this->meetingData($meeting), $this->meetingData($other), $a->section_id, $a->professor_id, $b->section_id, $b->professor_id) !== [], 409, 'Resolve section, Professor or room conflicts before finalization.');
+                        abort_if($this->meetingConflictTypes($this->meetingData($meeting), $this->meetingData($other), $a->section_id, $a->pending_professor_id ?? $a->professor_id, $b->section_id, $b->pending_professor_id ?? $b->professor_id) !== [], 409, 'Resolve section, Professor or room conflicts before finalization.');
                     }
                 }
             }
@@ -265,11 +273,20 @@ class EnrollmentSchedulingService
             }
             abort_unless($year->status === 'active' && $semester->status === 'active', 422, 'Choose a Section in an active academic term.');
             if ($recordId) {
-                abort_unless($input['section_id'] === $section->id && (! $used || $input['subject_id'] === $s->subject_id), 422, 'Referenced schedules cannot change section or subject.');
+                abort_unless($input['section_id'] === $section->id && (! $used && ! $s->published_snapshot || $input['subject_id'] === $s->subject_id), 422, 'Referenced or published schedules cannot change section or subject.');
             }
             $curriculum = $this->curriculum($section->course_id, $section->curriculum_id);
             $subject = Subject::with('curriculum')->whereKey($input['subject_id'])->lockForUpdate()->firstOrFail();
-            abort_unless($subject->status === 'active' && $subject->curriculum_id === $curriculum->id && $subject->semester_id === $section->semester_id && (int) $subject->year_level === (int) $section->year_level && $subject->curriculum?->status === 'active', 422, 'Choose an active subject from this Section curriculum, year level and semester.');
+            // Endorsed retake or opening petitions let a Section teach a subject from another curriculum semester.
+            $endorsedRetake = EnrollmentSubjectPetition::query()->where('subject_id', $subject->id)
+                ->where('status', EnrollmentSubjectPetition::STATUS_ENDORSED)
+                ->whereHas('period', fn ($query) => $query->where('academic_year_id', $section->academic_year_id)->where('semester_id', $section->semester_id))
+                ->whereHas('student', fn ($query) => $query->where('course_id', $section->course_id)->where('curriculum_id', $curriculum->id))
+                ->exists();
+            abort_unless($subject->status === 'active' && $subject->curriculum_id === $curriculum->id
+                && ($subject->semester_id === $section->semester_id || $endorsedRetake)
+                && (int) $subject->year_level === (int) $section->year_level && $subject->curriculum?->status === 'active', 422,
+                'Choose a current-term curriculum subject or a subject with an endorsed petition for this Section.');
             $this->professor($input['professor_id']);
             if (! $recordId) {
                 $existing = SectionSubject::query()
@@ -291,7 +308,7 @@ class EnrollmentSchedulingService
                 ->first();
             abort_if(SectionSubject::where('section_id', $section->id)->where('subject_id', $subject->id)->when($recordId, fn ($q) => $q->where('id', '!=', $recordId))->lockForUpdate()->first(), 409, 'This subject already has a meeting in the section.');
             $meetings = $this->proposedMeetings($input);
-            $others = SectionSubject::with(['meetings', 'section', 'subject', 'professor.user.profile'])
+            $others = SectionSubject::with(['meetings', 'section', 'subject', 'professor.user.profile', 'pendingProfessor.user.profile'])
                 ->whereHas('section', fn ($query) => $query->where('academic_year_id', $year->id)->where('semester_id', $semester->id))
                 ->when($recordId, fn ($query) => $query->where('id', '!=', $recordId))->orderBy('id')->lockForUpdate()->get();
             $conflict = collect($this->conflictDetails($meetings, $others, $section->id, $input['professor_id']))
@@ -304,34 +321,125 @@ class EnrollmentSchedulingService
                 abort(409, "{$conflict['day']}, {$conflict['start_time']}–{$conflict['end_time']} conflicts with an existing schedule for this {$detail['type']} ({$context}).");
             }
             $primary = $meetings->first();
-            $s->fill(collect($input)->only(['section_id', 'subject_id', 'professor_id'])->all() + $primary);
+            $published = (bool) $s->published_snapshot;
+            $fields = $published ? ['section_id', 'subject_id'] : ['section_id', 'subject_id', 'professor_id'];
+            $s->fill(collect($input)->only($fields)->all() + $primary);
+            if ($published) {
+                $s->pending_professor_id = (int) $input['professor_id'] === (int) $s->professor_id
+                    ? null : $input['professor_id'];
+            }
             if ($recordId) {
                 $s->version++;
             }$s->save();
             $s->meetings()->delete();
             $s->meetings()->createMany($meetings->all());
-            if ($recordId && (int) $previousProfessorId !== (int) $s->professor_id) {
+            if ($recordId && (int) $previousProfessorId !== (int) $input['professor_id']) {
                 $sheet = GradeSheet::where('section_subject_id', $s->id)->lockForUpdate()->first();
                 if ($sheet) {
                     abort_unless(in_array($sheet->status, ['draft', 'returned'], true), 409, 'A submitted, approved, or published grade sheet prevents Professor reassignment.');
-                    $sheet->forceFill(['professor_id' => $s->professor_id, 'version' => $sheet->version + 1])->save();
+                    if (! $published) {
+                        $sheet->forceFill(['professor_id' => $s->professor_id, 'version' => $sheet->version + 1])->save();
+                    }
                 }
             }
-            $this->enrolledSubjectsForAssignment($s)
-                ->whereHas('enrollment', fn ($q) => $q->where('status', 'enrolled'))
-                ->update(['professor_id' => $s->professor_id]);
+            if (! $published) {
+                $this->enrolledSubjectsForAssignment($s)
+                    ->whereHas('enrollment', fn ($q) => $q->where('status', 'enrolled'))
+                    ->update(['professor_id' => $s->professor_id]);
+            }
             $metadata = ['version' => $s->version];
-            if ($recordId && (int) $previousProfessorId !== (int) $s->professor_id) {
-                $metadata += ['previous_professor_id' => $previousProfessorId, 'professor_id' => $s->professor_id];
+            if ($recordId && (int) $previousProfessorId !== (int) $input['professor_id']) {
+                $metadata += ['previous_professor_id' => $previousProfessorId, 'professor_id' => $input['professor_id']];
             }
             $this->audit->record($actor, $id ? 'schedule_updated' : 'schedule_created', 'schedule', $s->id, $metadata);
-            $studentIds = $this->enrolledSubjectsForAssignment($s)
-                ->whereHas('enrollment', fn ($q) => $q->where('status', 'enrolled'))
-                ->with('enrollment:id,student_id')->get()->pluck('enrollment.student_id')->unique()->all();
-            $recipients = User::whereHas('student', fn ($q) => $q->whereIn('id', $studentIds))->get();
-            Notification::send($recipients, new EnrollmentNotice('schedule_changed', 'Your section schedule has changed. Review My Schedule.', $section->id));
 
-            return $s->fresh(['meetings', 'section', 'subject', 'professor.user.profile']);
+            return $s->fresh(['meetings', 'section', 'subject', 'professor.user.profile', 'pendingProfessor.user.profile']);
+        }, 3);
+    }
+
+    public function publish(User $user, int $id, int $version): SectionSubject
+    {
+        return DB::transaction(function () use ($user, $id, $version): SectionSubject {
+            $actor = EnrollmentAccess::require($user, true, true);
+            $assignment = SectionSubject::with(['meetings', 'section', 'subject', 'professor.user.profile'])
+                ->lockForUpdate()->findOrFail($id);
+            abort_unless($assignment->version === $version, 409, 'This schedule changed. Reload before publishing.');
+            $snapshot = $this->publication->draftSnapshot($assignment);
+            abort_unless($snapshot, 422, 'Complete the Professor, meeting times, and room before publishing.');
+            abort_unless($assignment->section?->academicYear?->status === 'active' && $assignment->section?->semester?->status === 'active', 422, 'Only active-term schedules can be published.');
+            $this->professor($snapshot['professor_id']);
+
+            $others = SectionSubject::with(['meetings', 'section', 'subject', 'professor.user.profile', 'pendingProfessor.user.profile'])
+                ->whereHas('section', fn ($section) => $section
+                    ->where('academic_year_id', $assignment->section->academic_year_id)
+                    ->where('semester_id', $assignment->section->semester_id))
+                ->where('id', '!=', $assignment->id)->orderBy('id')->lockForUpdate()->get();
+            $draftConflicts = collect($this->conflictDetails(collect($snapshot['meetings']), $others, $assignment->section_id, $snapshot['professor_id']))
+                ->first(fn (array $meeting): bool => ! $meeting['available']);
+            abort_if($draftConflicts, 409, 'Resolve section, Professor, or room conflicts before publishing.');
+            foreach ($others as $other) {
+                foreach ($other->published_snapshot['meetings'] ?? [] as $publishedMeeting) {
+                    foreach ($snapshot['meetings'] as $meeting) {
+                        abort_if($this->meetingConflictTypes(
+                            $meeting,
+                            $publishedMeeting,
+                            $assignment->section_id,
+                            $snapshot['professor_id'],
+                            $other->section_id,
+                            $other->published_snapshot['professor_id'] ?? null,
+                        ) !== [], 409, 'A currently published schedule conflicts with this draft. Resolve it before publishing.');
+                    }
+                }
+            }
+
+            if ($assignment->published_snapshot === $snapshot && $assignment->pending_professor_id === null) {
+                return $assignment;
+            }
+            $previousProfessorId = $assignment->professor_id;
+            if ((int) $previousProfessorId !== (int) $snapshot['professor_id']) {
+                $sheet = GradeSheet::where('section_subject_id', $assignment->id)->lockForUpdate()->first();
+                if ($sheet) {
+                    abort_unless(in_array($sheet->status, ['draft', 'returned'], true), 409, 'A submitted, approved, or published grade sheet prevents Professor reassignment.');
+                    $sheet->forceFill(['professor_id' => $snapshot['professor_id'], 'version' => $sheet->version + 1])->save();
+                }
+                $this->enrolledSubjectsForAssignment($assignment)
+                    ->whereHas('enrollment', fn ($query) => $query->where('status', 'enrolled'))
+                    ->update(['professor_id' => $snapshot['professor_id']]);
+            }
+            $assignment->forceFill([
+                'professor_id' => $snapshot['professor_id'],
+                'pending_professor_id' => null,
+                'published_snapshot' => $snapshot,
+                'published_at' => now(),
+                'published_by' => $actor->id,
+                'version' => $assignment->version + 1,
+            ])->save();
+            $metadata = ['version' => $assignment->version];
+            if ((int) $previousProfessorId !== (int) $snapshot['professor_id']) {
+                $metadata += ['previous_professor_id' => $previousProfessorId, 'professor_id' => $snapshot['professor_id']];
+            }
+            $this->audit->record($actor, 'schedule_published', 'schedule', $assignment->id, $metadata);
+            $studentIds = $this->enrolledSubjectsForAssignment($assignment)
+                ->whereHas('enrollment', fn ($query) => $query->where('status', 'enrolled'))
+                ->with('enrollment:id,student_id')->get()->pluck('enrollment.student_id')->unique()->all();
+            $recipients = User::whereHas('student', fn ($query) => $query->whereIn('id', $studentIds))->get();
+            $professorUser = Professor::with('user')->find($snapshot['professor_id'])?->user;
+            if ($professorUser) {
+                $recipients->push($professorUser);
+            }
+            if ($recipients->isNotEmpty()) {
+                $subject = $assignment->subject?->subject_code ?? 'your subject';
+                $section = $assignment->section?->section_name ?? 'your section';
+                Notification::send($recipients->unique('id'), new EnrollmentNotice('schedule_published', "The schedule for {$subject} in {$section} was published or updated. Review your schedule.", $assignment->section_id));
+                if ((int) $previousProfessorId !== (int) $snapshot['professor_id']) {
+                    $formerProfessorUser = Professor::with('user')->find($previousProfessorId)?->user;
+                    if ($formerProfessorUser) {
+                        Notification::send($formerProfessorUser, new EnrollmentNotice('teaching_assignment_reassigned', "Your teaching assignment for {$subject} in {$section} was transferred to another Professor. Review your classes.", $assignment->section_id));
+                    }
+                }
+            }
+
+            return $assignment->fresh(['meetings', 'section', 'subject', 'professor.user.profile']);
         }, 3);
     }
 

@@ -160,7 +160,7 @@ test('Website Grade Entry owns clipboard shortcuts, history boundaries, and sele
   assert.match(view, /function resetScoreInteraction/)
   assert.match(view, /function clearScoreHistory/)
   assert.match(view, /Undo history was reset at the saved-data boundary/)
-  assert.match(view, /<span>Edit in Excel<\/span>/)
+  assert.match(view, /<strong>Edit in Excel<\/strong>/)
   assert.match(view, /Step 5 of 5/)
   assert.match(view, /<template v-else><section class="grading-window"/)
   assert.match(styles, /\.grade-score-cell\.is-selected/)

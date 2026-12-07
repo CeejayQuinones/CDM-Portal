@@ -13,6 +13,7 @@ const links = [
   { label: 'Programs', name: 'enrollment-courses', routes: ['enrollment-courses', 'enrollment-curriculum'] },
   { label: 'Guide', name: 'enrollment-steps', routes: ['enrollment-steps'] },
   { label: 'Subjects', name: 'enrollment-subjects', routes: ['enrollment-subjects'] },
+  { label: 'Petitions', name: 'enrollment-my-petitions', routes: ['enrollment-my-petitions'] },
   { label: 'Schedule', name: 'enrollment-schedule', routes: ['enrollment-schedule'] },
   { label: 'COR', name: 'enrollment-cor', routes: ['enrollment-cor'] },
   { label: 'Grades', name: 'grading', routes: ['grading'] },

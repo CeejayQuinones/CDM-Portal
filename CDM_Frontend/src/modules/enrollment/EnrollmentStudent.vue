@@ -1,7 +1,6 @@
 <script setup>
 import { computed, onMounted, onBeforeUnmount, reactive, ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
-import EnrollmentNotices from './EnrollmentNotices.vue'
 import AcademicPageHeader from '../../components/AcademicPageHeader.vue'
 import EnrollmentDialog from './EnrollmentDialog.vue'
 import { apiClient } from '../../services/apiClient'
@@ -113,7 +112,7 @@ onBeforeRouteLeave(()=>confirmDraftLeave())
 onMounted(()=>{globalThis.window?.addEventListener?.('beforeunload',handleBeforeUnload);load()});onBeforeUnmount(()=>{epoch++;revokePreviews();Object.values(uploadStates.value).forEach(state=>state.localUrl&&globalThis.URL?.revokeObjectURL?.(state.localUrl));globalThis.window?.removeEventListener?.('beforeunload',handleBeforeUnload)})
 </script>
 <template>
-<EnrollmentNotices/>
+
 <WebsiteModuleHeader v-if="isWebsitePresentation" class="enrollment-reference-header" eyebrow="Qualification phase" title="Student Enrollment" description="Review your verified academic identity, choose the correct enrollment classification, and submit the configured requirements for the active term." />
 <AcademicPageHeader v-else eyebrow="Enrollment" title="Your enrollment application" description="Confirm your academic information, choose your classification, and submit for review." />
 <p v-if="error" class="en-card" role="alert">{{ error }} <button :disabled="busy" @click="application ? open(application) : load()">Reload</button></p>

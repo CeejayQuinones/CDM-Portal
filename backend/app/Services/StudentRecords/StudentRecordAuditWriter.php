@@ -11,6 +11,7 @@ class StudentRecordAuditWriter
     private const ACTIONS = [
         'student_profile_updated',
         'student_status_changed',
+        'student_status_auto_changed',
         'student_year_level_promoted',
         'student_academic_information_corrected',
         'student_account_activation_prepared',
@@ -23,6 +24,7 @@ class StudentRecordAuditWriter
         'document_file_replaced',
         'document_file_deleted',
         'enrollment_document_linked',
+        'enrollment_document_verified',
         'student_document_submitted',
         'student_document_resubmitted',
         'student_document_verified',

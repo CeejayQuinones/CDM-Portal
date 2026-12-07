@@ -22,6 +22,7 @@ class Student extends Model
         'admission_date',
         'year_level',
         'student_status',
+        'status_source',
     ];
 
     protected function casts(): array

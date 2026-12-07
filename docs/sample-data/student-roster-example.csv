@@ -1,0 +1,3 @@
+student_number,first_name,middle_name,last_name,suffix,enrollment_email,course_code,curriculum_code,year_level,student_status,admission_date,gender,birth_date,contact_number,address,record_reference
+26-99001,Ana,M,Santos,,kingkenight@gmail.com,BSIT,BSIT-2026,1,regular,2026-08-01,Female,2007-04-12,,Sample address,DEMO-ROSTER-001
+26-99002,Ben,,Cruz,,kenight008@gmail.com,BSIT,BSIT-2026,1,regular,2026-08-01,Male,2007-09-18,,Sample address,DEMO-ROSTER-002

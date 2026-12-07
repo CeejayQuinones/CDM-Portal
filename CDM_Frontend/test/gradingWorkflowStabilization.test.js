@@ -19,10 +19,9 @@ test('workspace-refreshing assessment and criteria actions cannot discard score 
   const view = await read('src/modules/grading/GradingView.vue')
 
   assert.match(view, /function openAssessment\(item=null\)\{if\(isWebsitePresentation&&dirtyScoreCount\.value\)\{error\.value='Save or discard pending score changes before adding an assessment\.'/)
-  assert.match(view, /function openBulkAssessments\(\)\{if\(isWebsitePresentation&&dirtyScoreCount\.value\)\{error\.value='Save or discard pending score changes before adding assessments in bulk\.'/)
+  assert.doesNotMatch(view, /openBulkAssessments|saveBulkAssessments/)
   assert.match(view, /async function saveWeights\(\)\{if\(isWebsitePresentation&&dirtyScoreCount\.value\)\{error\.value='Save or discard pending score changes before saving grading criteria\.'/)
   assert.match(view, /:disabled="!editable\|\|recoveryPending\|\|dirtyScoreCount" @click="openAssessment\(\)"/)
-  assert.match(view, /:disabled="!editable\|\|recoveryPending\|\|dirtyScoreCount" @click="openBulkAssessments"/)
   assert.match(view, /:disabled="saving\|\|!editable\|\|dirtyScoreCount" @click="saveWeights"/)
 })
 

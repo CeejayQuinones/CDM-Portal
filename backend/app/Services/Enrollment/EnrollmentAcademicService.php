@@ -27,7 +27,7 @@ class EnrollmentAcademicService
         private EnrollmentAuditWriter $audit,
         private AdmissionHandoffService $handoff,
         private StudentNumberAllocator $numbers,
-        private EnrollmentDocumentHandoffService $documentHandoff,
+        private EnrollmentDocumentBoundary $documentBoundary,
         private EnrollmentYearLevelReview $yearLevels,
         private StudentRecordAuditWriter $studentAudit,
         private EnrollmentTeachingPlacementService $placements,
@@ -49,6 +49,7 @@ class EnrollmentAcademicService
             ->join('section_subjects as assignment', 'assignment.id', '=', 'es.section_subject_id')
             ->join('enrollments as enrollment', 'enrollment.id', '=', 'es.enrollment_id')
             ->where('assignment.section_id', $section->id)
+            ->where('es.subject_status', '!=', 'dropped')
             ->where('enrollment.section_id', '!=', $section->id)
             ->whereIn('enrollment.status', ['pending', 'enrolled'])
             ->when($lock, fn ($query) => $query->lockForUpdate())
@@ -82,7 +83,7 @@ class EnrollmentAcademicService
             $a = EnrollmentApplication::lockForUpdate()->findOrFail($id);
             if ($action === 'finalize' && $staff && $a->status === 'enrolled' && $a->enrollment_id) {
                 $completedStudent = Student::lockForUpdate()->findOrFail($a->student_id);
-                $this->documentHandoff->link($actor, $a, $completedStudent);
+                $this->documentBoundary->verifyForStudentRecords($a, $completedStudent);
 
                 return $a;
             }
@@ -197,7 +198,7 @@ class EnrollmentAcademicService
                         ->whereNull('superseded_at')
                         ->update(['superseded_at' => now()]);
                 }
-                $this->documentHandoff->link($actor, $a, $student);
+                $this->documentBoundary->verifyForStudentRecords($a, $student);
                 $e = Enrollment::create(['student_id' => $student->id, 'section_id' => $section->id, 'academic_year_id' => $a->academic_year_id, 'semester_id' => $a->semester_id, 'enrollment_date' => now()->toDateString(), 'status' => 'enrolled']);
                 $rows = $load->map(function ($subject) use ($e, $section, $assignments, $crossYearAssignments, $placements): array {
                     $assignment = (int) $subject->year_level === (int) $section->year_level

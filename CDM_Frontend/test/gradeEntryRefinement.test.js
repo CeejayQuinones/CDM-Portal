@@ -39,21 +39,24 @@ test('student identity, score, total, and result columns use balanced spreadshee
   assert.doesNotMatch(css, /--grade-sticky-left/)
 })
 
-test('website toolbar preserves one primary assessment action and structured secondary actions', async () => {
+test('website toolbar keeps assessment and Excel actions visible while grouping secondary tools', async () => {
   const [view, css] = await Promise.all([
     read('src/modules/grading/GradingView.vue'),
     read('src/modules/grading/grading.css'),
   ])
 
-  assert.match(view, /class="grading-button primary"[^>]*>\+ Add Assessment/)
-  for (const label of ['Edit Columns', 'Bulk Entry']) {
-    assert.match(view, new RegExp(`class="grading-button secondary"[^>]*>${label}`))
-  }
-  assert.match(view, /class="grading-button secondary"[^>]*aria-controls="grading-criteria-panel"[^>]*>\{\{criteriaOpen\?'Hide criteria':'Show criteria'\}\}/)
-  assert.match(css, /\.website-professor-grading \.grade-sheet-toolbar \{[\s\S]*grid-template-columns: minmax\(0, 1fr\) minmax\(560px, auto\);/)
-  assert.match(css, /\.website-professor-grading \.grade-sheet-toolbar \.grading-toolbar-actions \{[\s\S]*grid-template-columns: repeat\(5, max-content\);/)
+  assert.match(view, /class="grading-button primary grade-add-action"[^>]*>[\s\S]*?<strong>Add Assessment<\/strong>/)
+  assert.match(view, /class="grading-button secondary workbook-launch grade-excel-action"/)
+  assert.match(view, /class="grading-toolbar-actions grade-command-strip"/)
+  assert.match(view, /class="grade-entry-tools-menu"/)
+  assert.match(view, /aria-label="More grade sheet tools"/)
+  assert.match(view, /class="grade-entry-tools-dropdown"[\s\S]*<strong>Edit Columns<\/strong>/)
+  assert.match(view, /aria-controls="grading-criteria-panel" :aria-expanded="criteriaOpen" @click="toggleCriteria\(\);closeGradeToolsMenu\(\)"/)
+  assert.doesNotMatch(view, /Bulk Entry|bulk-assessments/)
+  assert.match(css, /\.website-professor-grading \.grade-sheet-toolbar \.grade-command-strip \{[\s\S]*min-height: 60px;/)
+  assert.match(css, /\.website-professor-grading \.grade-entry-tools-dropdown \{/)
   assert.match(css, /@media \(max-width: 1180px\)[\s\S]*\.website-professor-grading \.grade-sheet-toolbar[\s\S]*grid-template-columns: minmax\(0, 1fr\);/)
-  assert.match(css, /@media \(max-width: 620px\)[\s\S]*\.website-professor-grading \.grade-sheet-toolbar \.grading-toolbar-actions[\s\S]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/)
+  assert.match(css, /@media \(max-width: 620px\)[\s\S]*\.website-professor-grading \.grade-command-caption \{ display: none; \}/)
   assert.match(css, /@media \(max-width: 820px\)[\s\S]*\.website-professor-grading \.grade-sheet-toolbar[\s\S]*grid-template-columns: 1fr;/)
 })
 

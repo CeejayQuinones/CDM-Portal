@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\LargeDatasetCleanupSeeder;
+use Database\Seeders\ValidationProgramCatalog;
 use Database\Seeders\UsersSeeder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -90,6 +92,21 @@ class ProductionDeploymentSafetyTest extends TestCase
         } finally {
             $this->app->detectEnvironment(fn (): string => 'testing');
         }
+    }
+
+    public function test_prototype_program_catalog_refuses_to_run_in_production(): void
+    {
+        $this->app->detectEnvironment(fn (): string => 'production');
+        try {
+            app(ValidationProgramCatalog::class)->seed(CarbonImmutable::now());
+            $this->fail('Prototype program seeding should have been refused.');
+        } catch (LogicException $exception) {
+            $this->assertStringContainsString('cannot be seeded in production', $exception->getMessage());
+        } finally {
+            $this->app->detectEnvironment(fn (): string => 'testing');
+        }
+
+        $this->assertDatabaseCount('courses', 0);
     }
 
     public function test_known_proxy_supplies_https_without_overriding_the_request_host(): void

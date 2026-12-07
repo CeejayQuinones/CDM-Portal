@@ -12,6 +12,7 @@ use App\Models\Student;
 use App\Models\StudentDocument;
 use App\Models\User;
 use App\Services\Enrollment\EnrollmentAuditWriter;
+use App\Services\Enrollment\EnrollmentWorkflowService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -92,6 +93,103 @@ class EnrollmentWorkflowTest extends TestCase
         foreach ($counts as $t => $count) {
             $this->assertDatabaseCount($t, $count);
         }
+    }
+
+    public function test_registrar_must_attest_uploaded_documents_before_approval_and_student_records_are_verified_once(): void
+    {
+        Storage::fake('local');
+        $type = DocumentType::create([
+            'document_name' => 'Enrollment clearance', 'status' => 'active',
+            'workflow_category' => 'supporting_record', 'student_uploadable' => true,
+            'processing_fee' => 0, 'processing_days' => 1, 'requires_appointment' => false,
+        ]);
+        $this->period->update(['document_requirements' => [
+            'regular' => ['required' => [$type->id], 'optional' => []],
+            'irregular' => [], 'transferee' => [], 'returnee' => [],
+        ]]);
+        $application = $this->create();
+        $this->post('/api/enrollment/applications/'.$application['id'].'/documents', [
+            'version' => $application['version'], 'document_type_id' => $type->id,
+            'file' => UploadedFile::fake()->create('clearance.pdf', 5, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $application = EnrollmentApplication::findOrFail($application['id'])->toArray();
+        $this->getJson('/api/enrollment/applications/'.$application['id'])
+            ->assertJsonPath('data.requirements.0.requires_verification', true);
+        $application = $this->action($application, 'submit')->assertOk()->json('data');
+        Sanctum::actingAs($this->fixture['registrar']);
+        $application = $this->action($application, 'review')->assertOk()->json('data');
+        $this->action($application, 'approve')->assertUnprocessable();
+        $this->action($application, 'approve', ['documents_reviewed' => false])->assertUnprocessable();
+        $this->assertDatabaseCount('student_documents', 0);
+        $this->assertSame('under_review', EnrollmentApplication::findOrFail($application['id'])->status);
+
+        $this->action($application, 'approve', ['documents_reviewed' => true])
+            ->assertOk()->assertJsonPath('data.status', 'approved');
+        $source = EnrollmentApplication::findOrFail($application['id'])->documents()->firstOrFail();
+        $document = StudentDocument::findOrFail($source->student_document_id);
+        $this->assertSame('verified', $document->verification_status);
+        $this->assertSame($this->fixture['registrar']->id, $document->verified_by_user_id);
+        $this->assertSame($source->file_path, $document->file_path);
+        $this->assertDatabaseHas('student_document_submissions', [
+            'student_document_id' => $document->id, 'version' => 1, 'verification_status' => 'verified',
+        ]);
+        $this->assertDatabaseCount('student_documents', 1);
+        $this->action($application, 'approve', ['documents_reviewed' => true])->assertConflict();
+        $this->assertDatabaseCount('student_documents', 1);
+        $this->assertCount(1, Storage::disk('local')->allFiles());
+    }
+
+    public function test_approval_preserves_an_older_student_document_version_and_the_original_enrollment_file(): void
+    {
+        Storage::fake('local');
+        $type = DocumentType::create([
+            'document_name' => 'Reactivation clearance', 'status' => 'active',
+            'workflow_category' => 'supporting_record', 'student_uploadable' => true,
+            'processing_fee' => 0, 'processing_days' => 1, 'requires_appointment' => false,
+        ]);
+        $this->period->update(['document_requirements' => [
+            'regular' => ['required' => [$type->id], 'optional' => []],
+            'irregular' => [], 'transferee' => [], 'returnee' => [],
+        ]]);
+        $oldPath = 'student-documents/'.$this->student->id.'/old-clearance.pdf';
+        Storage::disk('local')->put($oldPath, 'older rejected file');
+        $existing = StudentDocument::create([
+            'student_id' => $this->student->id, 'document_type_id' => $type->id,
+            'file_path' => $oldPath, 'availability_status' => 'available',
+            'verification_status' => 'rejected', 'verification_version' => 1,
+            'submitted_date' => today()->subDay(), 'remarks' => 'Needs a current copy.',
+        ]);
+
+        $application = $this->create();
+        $this->post('/api/enrollment/applications/'.$application['id'].'/documents', [
+            'version' => $application['version'], 'document_type_id' => $type->id,
+            'file' => UploadedFile::fake()->create('current-clearance.pdf', 5, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $application = $this->action(EnrollmentApplication::findOrFail($application['id'])->toArray(), 'submit')
+            ->assertOk()->json('data');
+        Sanctum::actingAs($this->fixture['registrar']);
+        $application = $this->action($application, 'review')->assertOk()->json('data');
+        $this->action($application, 'approve', ['documents_reviewed' => true])->assertOk();
+
+        $source = EnrollmentApplication::findOrFail($application['id'])->documents()->firstOrFail();
+        $this->assertSame($existing->id, $source->student_document_id);
+        $this->assertSame(2, $existing->fresh()->verification_version);
+        $this->assertSame('verified', $existing->fresh()->verification_status);
+        $this->assertDatabaseHas('student_document_submissions', [
+            'student_document_id' => $existing->id, 'version' => 1,
+            'file_path' => $oldPath, 'verification_status' => 'rejected',
+        ]);
+        $this->assertDatabaseHas('student_document_submissions', [
+            'student_document_id' => $existing->id, 'version' => 2,
+            'file_path' => $source->file_path, 'verification_status' => 'verified',
+        ]);
+        Storage::disk('local')->assertExists($oldPath);
+        Storage::disk('local')->assertExists($source->file_path);
+
+        $existing->update(['file_path' => 'student-documents/'.$this->student->id.'/replacement.pdf', 'verification_status' => 'pending']);
+        $this->assertSame($source->file_path, app(EnrollmentWorkflowService::class)->documentPath(
+            EnrollmentApplication::findOrFail($application['id']), $source->fresh(),
+        ));
     }
 
     public function test_roles_account_status_and_ownership_are_enforced(): void

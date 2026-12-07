@@ -248,15 +248,15 @@ class PhysicalRecordsTest extends TestCase
         $this->assertSame(20, $plan['slot_capacity']);
         $this->assertSame(100, $plan['slots_per_cabinet']);
         $this->assertSame(800, $occupancies->count());
-        $this->assertSame(10_000, $occupancies->sum());
-        $this->assertSame(12.5, $occupancies->average());
-        $this->assertSame(5, $occupancies->min());
-        $this->assertSame(19, $occupancies->max());
-        $this->assertSame([5 => 160, 13 => 480, 18 => 80, 19 => 80], $occupancies->countBy()->sortKeys()->all());
+        $this->assertSame(5_000, $occupancies->sum());
+        $this->assertSame(6.25, $occupancies->average());
+        $this->assertSame(2, $occupancies->min());
+        $this->assertSame(9, $occupancies->max());
+        $this->assertSame([2 => 160, 7 => 480, 8 => 120, 9 => 40], $occupancies->countBy()->sortKeys()->all());
         $this->assertSame($plan, LargeDatasetSeeder::physicalRecordStressPlan());
         $this->assertGreaterThanOrEqual(4, $occupancies->unique()->count());
         $this->assertTrue($occupancies->chunk($plan['slots_per_cabinet'])->every(
-            fn (Collection $cabinetOccupancies): bool => $cabinetOccupancies->sum() === 1_250,
+            fn (Collection $cabinetOccupancies): bool => $cabinetOccupancies->sum() === 625,
         ));
         $this->assertTrue($occupancies->every(
             fn (int $occupancy): bool => $occupancy <= $plan['slot_capacity'],

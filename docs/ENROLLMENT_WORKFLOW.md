@@ -151,6 +151,18 @@ as a verified 2×2 document. Submission automatically links reusable evidence;
 Students do not upload it again. Missing requirements may be uploaded into private
 `storage/app/private/enrollment/{application_id}` and referenced from
 `enrollment_documents`; the existing StudentDocument collection is not modified.
+When enrollment-only uploads exist, application approval requires one explicit
+Registrar checkbox confirming the submitted files were reviewed. The server
+enforces this confirmation, records the reviewer and time, and verifies the same
+private files into Student Records in that transaction for returning Students.
+For a first-time admitted Guest, that attestation is held on the application and
+the files become verified Student Records documents only when academic
+finalization creates the Student identity. Each promoted file receives a
+StudentDocument submission/version and audit event. An existing verified file
+is not overwritten; an older pending/rejected submission retains its history.
+Applications approved before this attestation was introduced are not silently
+promoted on a later finalization retry. Applications without new uploads need no
+document-review checkbox.
 
 Documents are required at submission and rechecked before approval. A reused
 StudentDocument remains a live reference; if its verification or file changes,

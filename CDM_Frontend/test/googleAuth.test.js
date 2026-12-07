@@ -21,7 +21,9 @@ test('Google callback uses a one-time exchange and the existing auth store', () 
   assert.match(login, /event\.data\?\.type !== 'cdm-google-auth'/)
   assert.match(login, /authStore\.exchangeGoogleCode/)
   assert.match(store, /post\('\/auth\/google\/exchange'/)
-  assert.match(store, /token\.value = data\.data\.token/)
+  // Google, password and one-time-code sign-ins all start the session the same way.
+  assert.match(store, /post\('\/auth\/google\/exchange'[\s\S]{0,240}startSession\(data\.data\)/)
+  assert.match(store, /token\.value = payload\.token/)
   assert.match(store, /AUTH_STORAGE_KEY = 'cdm_portal_auth'/)
 })
 

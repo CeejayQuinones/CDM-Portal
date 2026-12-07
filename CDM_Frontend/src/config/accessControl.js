@@ -55,8 +55,10 @@ export const ROUTE_ROLES = Object.freeze({
   'enrollment-sections': [ROLES.REGISTRAR_STAFF, ROLES.ADMIN],
   'enrollment-subject-management': [ROLES.REGISTRAR_STAFF, ROLES.ADMIN],
   'enrollment-scheduling': [ROLES.REGISTRAR_STAFF, ROLES.ADMIN],
+  'enrollment-petitions': [ROLES.REGISTRAR_STAFF, ROLES.ADMIN],
   'enrollment-records': [ROLES.REGISTRAR_STAFF, ROLES.ADMIN],
   'enrollment-subjects': [ROLES.STUDENT],
+  'enrollment-my-petitions': [ROLES.STUDENT],
   'enrollment-schedule': [ROLES.STUDENT],
   'enrollment-cor': [ROLES.STUDENT],
   'enrollment-teaching': [ROLES.PROFESSOR],
@@ -70,6 +72,7 @@ export const ROUTE_ROLES = Object.freeze({
   'student-management': [ROLES.REGISTRAR_STAFF, ROLES.ADMIN],
   'student-roster-import': [ROLES.REGISTRAR_STAFF],
   'student-record-reports': [ROLES.REGISTRAR_STAFF, ROLES.ADMIN],
+  'document-submissions': [ROLES.REGISTRAR_STAFF, ROLES.ADMIN],
   'physical-records': [ROLES.REGISTRAR_STAFF],
 })
 
@@ -239,7 +242,7 @@ export const NAVIGATION_ITEMS = Object.freeze([
     path: '/enrollment',
     icon: 'EN',
     roles: ROUTE_ROLES.enrollment,
-    activeRoutes: ['enrollment-status', 'enrollment-applications', 'enrollment-periods', 'enrollment-sections', 'enrollment-subject-management', 'enrollment-scheduling', 'enrollment-records', 'enrollment-subjects', 'enrollment-schedule', 'enrollment-cor', 'enrollment-teaching', 'enrollment-courses', 'enrollment-curriculum', 'enrollment-steps'],
+    activeRoutes: ['enrollment-status', 'enrollment-applications', 'enrollment-periods', 'enrollment-sections', 'enrollment-subject-management', 'enrollment-petitions', 'enrollment-scheduling', 'enrollment-records', 'enrollment-subjects', 'enrollment-my-petitions', 'enrollment-schedule', 'enrollment-cor', 'enrollment-teaching', 'enrollment-courses', 'enrollment-curriculum', 'enrollment-steps'],
     children: [
       { name: 'enrollment-status', label: 'Status', path: '/enrollment/status', roles: ROUTE_ROLES['enrollment-status'] },
       { name: 'enrollment-courses', label: 'Courses Offered', path: '/enrollment/courses', roles: ROUTE_ROLES['enrollment-courses'], platforms: ['web'] },
@@ -248,9 +251,11 @@ export const NAVIGATION_ITEMS = Object.freeze([
       { name: 'enrollment-periods', label: 'Enrollment Periods', path: '/enrollment/periods', roles: ROUTE_ROLES['enrollment-periods'] },
       { name: 'enrollment-sections', label: 'Sections', path: '/enrollment/sections', roles: ROUTE_ROLES['enrollment-sections'] },
       { name: 'enrollment-subject-management', label: 'Subjects', path: '/enrollment/subject-management', roles: ROUTE_ROLES['enrollment-subject-management'] },
+      { name: 'enrollment-petitions', label: 'Petitions', path: '/enrollment/petitions', description: 'Review subject opening and retake requests', roles: ROUTE_ROLES['enrollment-petitions'] },
       { name: 'enrollment-scheduling', label: 'Scheduling', path: '/enrollment/scheduling', roles: ROUTE_ROLES['enrollment-scheduling'] },
       { name: 'enrollment-records', label: 'Enrollment Records', path: '/enrollment/records', roles: ROUTE_ROLES['enrollment-records'] },
       { name: 'enrollment-subjects', label: 'Subjects', path: '/enrollment/subjects', roles: ROUTE_ROLES['enrollment-subjects'] },
+      { name: 'enrollment-my-petitions', label: 'Petitions', path: '/enrollment/my-petitions', description: 'Back subjects, retakes and subject requests', roles: ROUTE_ROLES['enrollment-my-petitions'] },
       { name: 'enrollment-schedule', label: 'My Schedule', path: '/enrollment/schedule', roles: ROUTE_ROLES['enrollment-schedule'] },
       { name: 'enrollment-cor', label: 'Registration Documents', path: '/enrollment/registration-documents', roles: ROUTE_ROLES['enrollment-cor'] },
       { name: 'enrollment-teaching', label: 'My Teaching Assignments', path: '/enrollment/teaching', roles: ROUTE_ROLES['enrollment-teaching'] },
@@ -266,11 +271,12 @@ export const NAVIGATION_ITEMS = Object.freeze([
     children: [
       { name: 'grading-student', label: 'My Grades', path: '/grading', roles: [ROLES.STUDENT] },
       { name: 'grading-professor', label: 'My Classes', path: '/grading', roles: [ROLES.PROFESSOR] },
-      { name: 'grading-submission', label: 'Grade Submission', path: '/grading/submission', roles: ROUTE_ROLES['grading-submission'] },
+      { name: 'grading-submission', label: 'Grade Submission', path: '/grading/submission', roles: ROUTE_ROLES['grading-submission'], platforms: ['web'] },
       { name: 'grading-dashboard', label: 'Grade Management', path: '/grading?view=dashboard', roles: [ROLES.REGISTRAR_STAFF, ROLES.ADMIN], desktopOnly: true },
       { name: 'grading-periods', label: 'Grade Periods', path: '/grading?view=periods', roles: [ROLES.REGISTRAR_STAFF, ROLES.ADMIN], desktopOnly: true },
       { name: 'grading-configuration', label: 'Grading Configuration', path: '/grading?view=configuration&config=scales', activeQuery: { view: 'configuration' }, roles: [ROLES.REGISTRAR_STAFF, ROLES.ADMIN], desktopOnly: true },
-      { name: 'grading-professors', label: 'Professor Repository', path: '/grading?view=professors', roles: [ROLES.REGISTRAR_STAFF], desktopOnly: true },
+      // Shortcut only: Professor Repository opens Account Management's Professor Management page.
+      { name: 'grading-professors', label: 'Professor Repository', path: '/registrar/professors', shortcut: true, roles: [ROLES.REGISTRAR_STAFF], desktopOnly: true },
       { name: 'grading-student-history', label: 'Student Grade History', path: '/grading/student-history', roles: ROUTE_ROLES['grading-student-history'] },
     ],
   },
@@ -286,6 +292,12 @@ export const NAVIGATION_ITEMS = Object.freeze([
         path: '/student-management',
         activeRoutes: ['student-management', 'student-details', 'student-documents'],
         roles: ROUTE_ROLES['student-management'],
+      },
+      {
+        name: 'document-submissions',
+        label: 'Document Submissions',
+        path: '/student-management/submissions',
+        roles: ROUTE_ROLES['document-submissions'],
       },
       {
         name: 'student-roster-import',
@@ -320,7 +332,7 @@ export const NAVIGATION_ITEMS = Object.freeze([
     path: '/professor/settings',
     icon: 'SE',
     roles: ROUTE_ROLES['professor-settings'],
-    platforms: ['web'],
+    platforms: ['web', 'mobile'],
   },
   {
     name: 'registrar-settings',

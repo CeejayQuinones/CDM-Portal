@@ -97,23 +97,9 @@ class StudentRecordProductivityService
             ->whereDoesntHave('documents', fn (Builder $documents) => $documents->where('document_type_id', $type->id))
             ->count()
             + StudentDocument::query()->where('document_type_id', $type->id)
-                ->where(fn (Builder $state) => $state
-                    ->where('availability_status', 'missing')
-                    ->orWhereIn('verification_status', ['pending', 'rejected'])
-                    ->orWhere('physical_copy_status', 'required'))
+                ->where(fn (Builder $state) => $this->requirements->unresolvedDocument($state))
                 ->count());
-        $studentsQuery = Student::query()
-            ->where(function (Builder $query) use ($typeIds): void {
-                foreach ($typeIds as $typeId) {
-                    $query->orWhereDoesntHave('documents', fn (Builder $documents) => $documents->where('document_type_id', $typeId));
-                }
-                $query->orWhereHas('documents', fn (Builder $documents) => $documents
-                    ->whereIn('document_type_id', $typeIds)
-                    ->where(fn (Builder $state) => $state
-                        ->where('availability_status', 'missing')
-                        ->orWhereIn('verification_status', ['pending', 'rejected'])
-                        ->orWhere('physical_copy_status', 'required')));
-            });
+        $studentsQuery = $this->requirements->unresolvedStudentsQuery($types);
         $studentsTotal = (clone $studentsQuery)->count();
         $students = $studentsQuery
             ->with([

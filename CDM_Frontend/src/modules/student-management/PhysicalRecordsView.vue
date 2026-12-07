@@ -1311,4 +1311,13 @@ button:disabled {
   }
 }
 @media (prefers-reduced-motion: reduce) { .drawer-workspace { animation: none; transition-duration: 1ms; } }
+
+/* Registrar desktop ledger: drawers read as plain filing slots on the sheet, in both themes. */
+html.cdm-desktop-client .slot-drawer { background: var(--ledger-sheet, #fffdf8); border: 1px solid var(--ledger-rule-strong, #c9c0ac); border-radius: var(--ledger-radius-sm, 4px); box-shadow: inset 0 -3px 0 var(--ledger-rule, #e3ddcf); color: var(--ledger-ink, #1c2620); }
+html.cdm-desktop-client .slot-drawer.occupied { background: var(--ledger-green-soft, #e5eee3); }
+html.cdm-desktop-client .slot-drawer.inactive { background: var(--ledger-sheet-2, #f8f5ed); }
+html.cdm-desktop-client .slot-drawer.selected { border-color: var(--ledger-gold, #b2873a); box-shadow: inset 0 3px 0 var(--ledger-gold, #b2873a); transform: none; }
+html.cdm-desktop-client .slot-drawer strong { color: var(--ledger-green, #0e5e3d); font-family: var(--ledger-serif, Georgia, serif); font-weight: 600; }
+html.cdm-desktop-client .slot-drawer small { color: var(--ledger-muted, #646960); }
+html.cdm-desktop-client .drawer-handle { background: var(--ledger-rule-strong, #c9c0ac); }
 </style>

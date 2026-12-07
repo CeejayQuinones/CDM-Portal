@@ -613,6 +613,49 @@ class DocumentRequestAppointmentTest extends TestCase
         $this->assertDatabaseHas('appointments', ['document_request_id' => $request->id, 'status' => 'completed']);
     }
 
+    public function test_registrar_can_verify_a_future_booking_only_after_confirming_early_release_and_document_readiness(): void
+    {
+        Mail::fake();
+        $request = $this->requestFor($this->createStudent('26-10444'));
+        $staff = $this->createRegistrar();
+        Sanctum::actingAs($staff->user);
+        $this->postJson("/api/registrar/document-requests/{$request->id}/appointment", ['appointment_date' => '2026-09-08'])->assertOk();
+        $this->patchJson("/api/registrar/document-requests/{$request->id}", ['action' => 'approve'])->assertOk();
+        $code = null;
+        Mail::assertSent(DocumentRequestApprovedMail::class, function ($mail) use (&$code): bool {
+            $code = $mail->claimCode;
+
+            return true;
+        });
+
+        $verifyUrl = '/api/registrar/document-requests/verify-code';
+        $this->postJson($verifyUrl, ['verification_code' => $code])
+            ->assertOk()
+            ->assertJsonPath('data.requires_early_release_confirmation', true)
+            ->assertJsonPath('data.active_appointment.appointment_date', '2026-09-08T00:00:00.000000Z');
+        $this->assertNull($request->fresh()->code_verified_at);
+        $this->patchJson("/api/registrar/document-requests/{$request->id}", ['action' => 'complete'])->assertUnprocessable();
+
+        $this->postJson($verifyUrl, ['verification_code' => $code, 'early_release_confirmed' => true])
+            ->assertOk()->assertJsonPath('data.requires_early_release_confirmation', true);
+        $this->assertNull($request->fresh()->code_verified_at);
+
+        $this->postJson($verifyUrl, [
+            'verification_code' => $code,
+            'early_release_confirmed' => true,
+            'document_ready_confirmed' => true,
+        ])->assertOk()->assertJsonPath('data.status', 'approved');
+        $this->assertNotNull($request->fresh()->code_verified_at);
+        $this->assertDatabaseHas('document_request_status_changes', [
+            'document_request_id' => $request->id,
+            'registrar_staff_id' => $staff->id,
+            'action' => 'code_verified_early',
+        ]);
+        $this->postJson($verifyUrl, ['verification_code' => $code])->assertUnprocessable();
+        $this->patchJson("/api/registrar/document-requests/{$request->id}", ['action' => 'complete'])
+            ->assertOk()->assertJsonPath('data.status', 'completed');
+    }
+
     public function test_rejection_releases_capacity_and_no_show_command_is_idempotent(): void
     {
         $request = $this->requestFor($this->createStudent('26-10005'));
@@ -774,8 +817,17 @@ class DocumentRequestAppointmentTest extends TestCase
             ->assertJsonFragment(['id' => $completed->id, 'status' => 'completed', 'request_date' => '2026-09-07T00:00:00.000000Z'])
             ->assertJsonFragment(['id' => $rejected->id, 'status' => 'rejected'])
             ->assertJsonFragment(['id' => $cancelled->id, 'status' => 'cancelled']);
+        $csv = $this->get('/api/registrar/document-requests/history/export?format=csv&section=requests&request_status=rejected')->assertOk();
+        $this->assertStringContainsString('Document Request History', $csv->getContent());
+        $this->assertStringContainsString((string) $rejected->id, $csv->getContent());
+        $this->assertStringNotContainsString(sprintf('REQ-%06d', $completed->id), $csv->getContent());
+        $this->assertStringContainsString(sprintf('REQ-%06d', $rejected->id), $csv->getContent());
+        $this->assertStringStartsWith('%PDF', $this->get('/api/registrar/document-requests/history/export?format=pdf')->assertOk()->getContent());
+        $this->assertStringStartsWith('PK', $this->get('/api/registrar/document-requests/history/export?format=xlsx')->assertOk()->getContent());
+        $this->getJson('/api/registrar/document-requests/history/export?format=docx')->assertUnprocessable();
 
         Sanctum::actingAs($student->user);
+        $this->getJson('/api/registrar/document-requests/history/export?format=csv')->assertForbidden();
         $this->getJson('/api/document-requests')->assertOk()->assertJsonMissing(['id' => $otherRequest->id]);
         $this->getJson("/api/document-requests/{$otherRequest->id}")->assertForbidden();
     }
@@ -804,7 +856,8 @@ class DocumentRequestAppointmentTest extends TestCase
 
         $request->update(['status' => 'approved']);
         $appointment->update(['appointment_date' => '2026-09-08']);
-        $this->postJson('/api/registrar/document-requests/verify-code', ['verification_code' => $code])->assertUnprocessable();
+        $this->postJson('/api/registrar/document-requests/verify-code', ['verification_code' => $code])
+            ->assertOk()->assertJsonPath('data.requires_early_release_confirmation', true);
         $appointment->update(['appointment_date' => '2026-09-04']);
         $this->postJson('/api/registrar/document-requests/verify-code', ['verification_code' => $code])->assertUnprocessable();
         $appointment->update(['appointment_date' => '2026-09-07', 'status' => 'cancelled']);

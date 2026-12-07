@@ -12,10 +12,17 @@ class EnrollmentTeachingPlacementService
     /** A student's selected classes may belong to different sections, but may not meet at the same time. */
     public function assertNoTimetableConflict(Collection $assignments): void
     {
-        $meetings = $assignments->filter()->flatMap(fn (SectionSubject $assignment) => $assignment->meetings->map(
-            fn ($meeting) => ['assignment_id' => $assignment->id, 'day' => $meeting->day,
-                'start' => (string) $meeting->start_time, 'end' => (string) $meeting->end_time],
-        ))->values();
+        $meetings = $assignments->filter()->flatMap(function (SectionSubject $assignment): Collection {
+            // Finalization must use the timetable students actually see, not an unpublished edit.
+            $effective = $assignment->published_snapshot['meetings'] ?? $assignment->meetings;
+
+            return collect($effective)->map(fn ($meeting): array => [
+                'assignment_id' => $assignment->id,
+                'day' => data_get($meeting, 'day'),
+                'start' => (string) data_get($meeting, 'start_time'),
+                'end' => (string) data_get($meeting, 'end_time'),
+            ]);
+        })->values();
 
         foreach ($meetings as $index => $meeting) {
             foreach ($meetings->slice($index + 1) as $other) {

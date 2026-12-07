@@ -81,7 +81,7 @@ test('Guest Admission keeps the existing guarded workflow and examination protec
   assert.match(exam, /awaiting_publication/)
 })
 
-test('Professor workspaces retain assigned-class, bulk grading, and submission flows', async () => {
+test('Professor workspaces retain assigned-class, spreadsheet, Excel, and submission flows', async () => {
   const [enrollment, grading] = await Promise.all([
     read('src/modules/enrollment/EnrollmentProfessor.vue'),
     read('src/modules/grading/GradingView.vue'),
@@ -91,8 +91,9 @@ test('Professor workspaces retain assigned-class, bulk grading, and submission f
   assert.match(enrollment, /CdmTable/)
   assert.match(enrollment, /\/enrollment\/academic\/professor/)
   assert.match(grading, /WebsiteModuleHeader/)
-  assert.match(grading, /Bulk Assessment Entry/)
-  assert.match(grading, /saveBulkAssessments/)
+  assert.match(grading, /grade-sheet-scroll/)
+  assert.match(grading, /<strong>Edit in Excel<\/strong>/)
+  assert.doesNotMatch(grading, /Bulk Entry|saveBulkAssessments/)
   assert.match(grading, /submitSheet/)
   assert.match(grading, /Submission readiness/)
 })

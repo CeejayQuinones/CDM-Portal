@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import logoUrl from '../assets/styles/images/cdm_logo.png'
+import logoUrl from '../assets/styles/images/display/cdm_logo.webp'
 import { useAuthStore } from '../stores/authStore'
 import { useStudentProfileStore } from '../stores/studentProfile'
 import { useNavigationStore } from '../stores/navigation'

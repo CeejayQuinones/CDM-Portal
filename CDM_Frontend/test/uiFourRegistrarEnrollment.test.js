@@ -29,7 +29,7 @@ test('Registrar controls use scoped desktop light/dark/system tokens and guarded
   const [staff, styles, desktop] = await Promise.all([
     read('modules/enrollment/EnrollmentStaff.vue'),
     read('modules/enrollment/registrarEnrollmentUi4.css'),
-    read('assets/styles/desktop-ui-3.css'),
+    read('assets/styles/desktop-ledger.css'),
   ])
   assert.match(staff, /requestPeriodSave/)
   assert.match(staff, /periodConfirmation/)

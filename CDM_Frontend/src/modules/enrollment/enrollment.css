@@ -34,6 +34,8 @@
 .enrollment-workspace .en-badge[data-status=rejected],.enrollment-workspace [role=alert] { color:var(--danger,#9b2525); }
 .enrollment-workspace .en-badge[data-status=under_review],.enrollment-workspace .en-badge[data-status=upcoming] { background:var(--student-note,#fff2c1); color:var(--color-naples-yellow,#66500b); }
 .enrollment-workspace .en-badge[data-status=inactive] { background:var(--surface-2,#eef1ef); color:var(--text-secondary,#526159); }
+.enrollment-workspace .en-badge[data-status=draft],.enrollment-workspace .en-badge[data-status=changes_pending] { background:var(--student-note,#fff2c1); color:var(--color-naples-yellow,#66500b); }
+.enrollment-workspace .en-schedule-release-note { margin:0; color:var(--text-secondary,#526159); font-size:12px; line-height:1.4; }
 .enrollment-workspace .curriculum-groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr)); gap:16px; }
 .enrollment-workspace .curriculum-groups article { border:1px solid var(--color-border,#dce5df); border-radius:12px; padding:16px; background:var(--surface-2,var(--color-surface,#fff)); }
 .enrollment-workspace .curriculum-groups ul { margin:10px 0 0; padding-left:20px; }
@@ -830,3 +832,7 @@ html.website-ui-2-client .enrollment-workspace .enrollment-reference-document > 
 @media (prefers-reduced-motion:reduce) {
   .enrollment-workspace .enrollment-document-replace { transition:none; }
 }
+
+/* Back subject (retake) marker shared by schedules, rosters and the Registrar workbench. */
+.en-back-tag { display:inline-flex; align-items:center; width:max-content; max-width:100%; margin:4px 0; padding:2px 9px; border:1px solid color-mix(in srgb, var(--warning,#765300) 45%, transparent); border-radius:999px; background:color-mix(in srgb, var(--warning,#765300) 12%, transparent); color:var(--warning,#765300); font-size:11px; font-weight:700; line-height:1.5; white-space:nowrap; }
+@media print { .en-back-tag { border-color:#777; background:none; color:#000; } }

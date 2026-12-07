@@ -40,7 +40,8 @@ return [
 
     'allowed_headers' => ['*'],
 
-    'exposed_headers' => [],
+    // Lets the web and desktop apps read a download's file name and whether an export was shortened.
+    'exposed_headers' => ['Content-Disposition', 'X-Export-Truncated'],
 
     'max_age' => 600,
 

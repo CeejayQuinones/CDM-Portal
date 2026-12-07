@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import WebsiteLoginLoading from '../website/WebsiteLoginLoading.vue'
-import buildingUrl from '../../assets/styles/images/CDM-bdng.png'
+import buildingUrl from '../../assets/styles/images/display/CDM-bdng.webp'
 import {
   academicInstitutes,
   homepageRoles,

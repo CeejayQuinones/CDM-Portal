@@ -261,6 +261,26 @@ class RegistrarDocumentOrganizationTest extends TestCase
             ->assertJsonPath('data.total', 51);
     }
 
+    public function test_upcoming_appointments_list_the_soonest_release_first(): void
+    {
+        $this->travelTo(Carbon::parse('2026-08-25 12:00:00'));
+        $student = $this->createStudent('26-02006');
+        $type = $this->createDocumentType('Certification');
+        $documentRequest = $this->createRequest($student, $type, 'approved', '2026-08-25 08:00:00', '2026-08-25 08:00:00', ['approved_at' => '2026-08-25 08:00:00']);
+        // Updated most recently, but released last: update time must not decide the order.
+        $later = $this->createAppointment($documentRequest, 'confirmed', '2026-09-03', '09:00', '2026-08-25 11:00:00');
+        $soonest = $this->createAppointment($documentRequest, 'confirmed', '2026-08-27', '09:00', '2026-08-25 09:00:00');
+        $middle = $this->createAppointment($documentRequest, 'confirmed', '2026-08-30', '09:00', '2026-08-25 10:00:00');
+
+        Sanctum::actingAs($this->createRegistrar()->user);
+
+        $this->getJson('/api/registrar/appointments?group=upcoming&page=1')
+            ->assertOk()
+            ->assertJsonPath('data.data.0.id', $soonest->id)
+            ->assertJsonPath('data.data.1.id', $middle->id)
+            ->assertJsonPath('data.data.2.id', $later->id);
+    }
+
     public function test_recent_activity_is_derived_from_workflow_timestamps_and_is_registrar_only(): void
     {
         $this->travelTo(Carbon::parse('2026-08-25 12:00:00'));

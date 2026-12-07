@@ -7,6 +7,7 @@ use App\Models\AcademicYear;
 use App\Models\Course;
 use App\Models\Curriculum;
 use App\Models\Enrollment;
+use App\Models\Enrollment\EnrollmentSubjectPetition;
 use App\Models\Professor;
 use App\Models\Role;
 use App\Models\Section;
@@ -19,6 +20,8 @@ use App\Services\Enrollment\EnrollmentAcademicService;
 use App\Services\Enrollment\EnrollmentAccess;
 use App\Services\Enrollment\EnrollmentOvrfService;
 use App\Services\Enrollment\EnrollmentSchedulingService;
+use App\Services\Enrollment\BackSubjectRegistry;
+use App\Services\Enrollment\EnrollmentSchedulePublication;
 use App\Services\Enrollment\EnrollmentSubjectManagementService;
 use App\Services\Enrollment\EnrollmentSubjectPolicy;
 use App\Services\Enrollment\EnrollmentTeachingPlacementService;
@@ -27,7 +30,7 @@ use Illuminate\Validation\Rule;
 
 class EnrollmentAcademicController extends Controller
 {
-    public function __construct(private EnrollmentAcademicService $academic, private EnrollmentSubjectPolicy $loads, private EnrollmentSchedulingService $scheduling, private EnrollmentSubjectManagementService $subjectManagement, private AccountProvisioningService $accounts, private EnrollmentOvrfService $ovrf, private EnrollmentTeachingPlacementService $placements) {}
+    public function __construct(private EnrollmentAcademicService $academic, private EnrollmentSubjectPolicy $loads, private EnrollmentSchedulingService $scheduling, private EnrollmentSubjectManagementService $subjectManagement, private AccountProvisioningService $accounts, private EnrollmentOvrfService $ovrf, private EnrollmentTeachingPlacementService $placements, private EnrollmentSchedulePublication $publication, private BackSubjectRegistry $backSubjects) {}
 
     private function ok($data, int $status = 200)
     {
@@ -110,9 +113,9 @@ class EnrollmentAcademicController extends Controller
     public function sections(Request $r)
     {
         $this->staff($r);
-        $in = $r->validate(['search' => 'nullable|string|max:100', 'course_id' => 'nullable|integer', 'academic_year_id' => 'nullable|integer', 'semester_id' => 'nullable|integer', 'status' => ['nullable', Rule::in(['open', 'closed'])]]);
+        $in = $r->validate(['search' => 'nullable|string|max:100', 'course_id' => 'nullable|integer', 'curriculum_id' => 'nullable|integer', 'academic_year_id' => 'nullable|integer', 'semester_id' => 'nullable|integer', 'year_level' => 'nullable|integer|min:1|max:20', 'status' => ['nullable', Rule::in(['open', 'closed'])]]);
         $q = Section::with(['course', 'curriculum', 'academicYear', 'semester']);
-        foreach (['course_id', 'academic_year_id', 'semester_id', 'status'] as $key) {
+        foreach (['course_id', 'curriculum_id', 'academic_year_id', 'semester_id', 'year_level', 'status'] as $key) {
             if (! empty($in[$key])) {
                 $q->where($key, $in[$key]);
             }
@@ -248,7 +251,7 @@ class EnrollmentAcademicController extends Controller
         $this->staff($r);
         $in = $r->validate(['section_id' => 'required|integer|exists:sections,id', 'search' => 'nullable|string|max:100', 'day' => ['nullable', Rule::in(EnrollmentSchedulingService::DAYS)]]);
         $section = Section::with(['course', 'curriculum', 'academicYear', 'semester'])->findOrFail($in['section_id']);
-        $q = SectionSubject::with(['subject', 'professor.user.profile', 'meetings'])->where('section_id', $section->id);
+        $q = SectionSubject::with(['subject', 'professor.user.profile', 'pendingProfessor.user.profile', 'meetings'])->where('section_id', $section->id);
         if (! empty($in['day'])) {
             $q->whereHas('meetings', fn ($meeting) => $meeting->where('day', $in['day']));
         }if (! empty($in['search'])) {
@@ -261,7 +264,21 @@ class EnrollmentAcademicController extends Controller
         $curriculum = $curricula->count() === 1 ? $curricula->first() : null;
         $configurationIssue = $curriculum ? null : 'This Section has no unambiguous active curriculum. Edit the Section and choose its curriculum.';
 
-        return $this->ok(['section' => $section, 'curriculum' => $curriculum, 'configuration_issue' => $configurationIssue, 'schedules' => $q->orderBy('id')->paginate(100), 'subjects' => $curriculum ? Subject::with('professors:id')->where('curriculum_id', $curriculum->id)->where('semester_id', $section->semester_id)->where('year_level', $section->year_level)->where('status', 'active')->orderBy('subject_code')->limit(500)->get() : [], 'days' => EnrollmentSchedulingService::DAYS]);
+        $schedules = $q->orderBy('id')->paginate(100);
+        $schedules->setCollection($this->backSubjects->annotate($schedules->getCollection()
+            ->map(fn (SectionSubject $assignment): array => $this->publication->staffView($assignment))));
+
+        // Endorsed petitions for this program and term, so the subject list can say which are back subjects or requested openings.
+        $demand = EnrollmentSubjectPetition::query()->where('status', EnrollmentSubjectPetition::STATUS_ENDORSED)
+            ->whereHas('period', fn ($query) => $query->where('academic_year_id', $section->academic_year_id)->where('semester_id', $section->semester_id))
+            ->whereHas('student', fn ($query) => $query->where('course_id', $section->course_id)->where('curriculum_id', $section->curriculum_id))
+            ->selectRaw('subject_id, petition_type, COUNT(*) as petitions')->groupBy('subject_id', 'petition_type')->get();
+        $demandFor = fn (int $subjectId, string $type): int => (int) ($demand->first(fn ($row) => (int) $row->subject_id === $subjectId && $row->petition_type === $type)?->petitions ?? 0);
+        $subjects = $curriculum ? Subject::with('professors:id')->where('curriculum_id', $curriculum->id)->where(fn ($query) => $query->where('semester_id', $section->semester_id)->orWhereIn('id', $demand->pluck('subject_id')->unique()->values()))->where('year_level', $section->year_level)->where('status', 'active')->orderBy('subject_code')->limit(500)->get()
+            ->each(fn (Subject $subject) => $subject->setAttribute('retake_petitions', $demandFor($subject->id, EnrollmentSubjectPetition::TYPE_RETAKE))
+                ->setAttribute('opening_petitions', $demandFor($subject->id, EnrollmentSubjectPetition::TYPE_OPENING))) : [];
+
+        return $this->ok(['section' => $section, 'curriculum' => $curriculum, 'configuration_issue' => $configurationIssue, 'schedules' => $schedules, 'subjects' => $subjects, 'days' => EnrollmentSchedulingService::DAYS]);
     }
 
     public function scheduleOverview(Request $r)
@@ -279,6 +296,7 @@ class EnrollmentAcademicController extends Controller
             'section.semester:id,semester_name',
             'subject:id,subject_code,subject_name',
             'professor.user.profile',
+            'pendingProfessor.user.profile',
             'meetings',
         ])->whereHas('section', function ($section) use ($in): void {
             foreach (['academic_year_id', 'course_id', 'year_level'] as $key) {
@@ -288,7 +306,11 @@ class EnrollmentAcademicController extends Controller
             }
         });
 
-        return $this->ok($query->orderByDesc('section_id')->orderBy('subject_id')->paginate(50));
+        $schedules = $query->orderByDesc('section_id')->orderBy('subject_id')->paginate(50);
+        $schedules->setCollection($this->backSubjects->annotate($schedules->getCollection()
+            ->map(fn (SectionSubject $assignment): array => $this->publication->staffView($assignment))));
+
+        return $this->ok($schedules);
     }
 
     public function saveSchedule(Request $r, ?int $id = null)
@@ -325,7 +347,16 @@ class EnrollmentAcademicController extends Controller
             $in['end_time'] .= ':00';
         }
 
-        return $this->ok($this->scheduling->schedule($r->user(), $in, $id), $id ? 200 : 201);
+        return $this->ok($this->publication->staffView($this->scheduling->schedule($r->user(), $in, $id)), $id ? 200 : 201);
+    }
+
+    public function publishSchedule(Request $request, int $id)
+    {
+        $this->staff($request);
+        $input = $request->validate(['version' => 'required|integer|min:1', 'confirmed' => 'required|accepted']);
+
+        $schedule = $this->scheduling->publish($request->user(), $id, (int) $input['version']);
+        return $this->ok($this->publication->staffView($schedule));
     }
 
     public function scheduleAvailability(Request $r)
@@ -390,11 +421,12 @@ class EnrollmentAcademicController extends Controller
                 ->keyBy('subject_id')
             : collect();
         $selectedPlacements = $teachingOptions->keyBy('id');
-        $load['candidates'] = collect($load['candidates'])->map(function (array $subject) use ($a, $assignments, $selectedPlacements, $load): array {
+        $staffView = $this->isStaff($r);
+        $load['candidates'] = collect($load['candidates'])->map(function (array $subject) use ($a, $assignments, $selectedPlacements, $load, $staffView): array {
             $assignment = (int) $subject['year_level'] === (int) $a->year_level
                 ? $assignments->get($subject['id'])
                 : $selectedPlacements->get($load['selected_teaching_assignment_ids'][$subject['id']] ?? null);
-            $scheduled = $this->hasCompleteSchedule($assignment);
+            $scheduled = $staffView ? $this->hasCompleteSchedule($assignment) : (bool) $assignment?->published_snapshot;
 
             return $subject + ['schedule_status' => $scheduled ? 'scheduled' : 'pending'];
         })->all();
@@ -468,17 +500,21 @@ class EnrollmentAcademicController extends Controller
     {
         $staff = $this->isStaff($r);
         $actor = EnrollmentAccess::require($r->user(), $staff);
-        $e = Enrollment::when(! $staff, fn ($q) => $q->whereHas('student', fn ($s) => $s->where('user_id', $actor->id)))->with(['student.userProfile', 'student.course', 'section', 'academicYear', 'semester', 'enrollmentSubjects.subject', 'enrollmentSubjects.teachingAssignment.section', 'enrollmentSubjects.teachingAssignment.meetings', 'enrollmentSubjects.teachingAssignment.professor.user.profile', 'application.course'])->findOrFail($id);
+        $e = Enrollment::when(! $staff, fn ($q) => $q->whereHas('student', fn ($s) => $s->where('user_id', $actor->id)))->with(['student.userProfile', 'student.course', 'section', 'academicYear', 'semester',
+            'enrollmentSubjects' => fn ($query) => $query->whereIn('subject_status', ['enrolled', 'completed']),
+            'enrollmentSubjects.subject', 'enrollmentSubjects.teachingAssignment.section', 'enrollmentSubjects.teachingAssignment.meetings', 'enrollmentSubjects.teachingAssignment.professor.user.profile', 'application.course'])->findOrFail($id);
         abort_unless(in_array($e->status, ['enrolled', 'completed']), 409, 'COR is available only for finalized academic enrollment.');
         $schedules = SectionSubject::with(['professor.user.profile', 'meetings'])->where('section_id', $e->section_id)->whereIn('subject_id', $e->enrollmentSubjects->pluck('subject_id'))->get()->keyBy('subject_id');
         $profile = $e->student->userProfile;
+        $retakeRows = $this->backSubjects->retakeSubjectRows($e->enrollmentSubjects->pluck('id'));
 
         return $this->ok(['id' => $e->id, 'student_number' => $e->student->student_number, 'name' => trim($profile->first_name.' '.$profile->last_name), 'course' => $e->application?->course?->course_name ?? $e->student->course?->course_name, 'year_level' => $e->application?->year_level ?? $e->section->year_level, 'academic_year' => $e->academicYear->school_year, 'semester' => $e->semester->semester_name, 'section' => $e->section->section_name, 'classification' => $e->application?->classification, 'status' => $e->status, 'enrollment_date' => $e->enrollment_date,
-            'subjects' => $e->enrollmentSubjects->map(function ($es) use ($e, $schedules): array {
+            'subjects' => $e->enrollmentSubjects->map(function ($es) use ($e, $schedules, $staff, $retakeRows): array {
                 $schedule = $es->teachingAssignment ?: $schedules->get($es->subject_id);
-                $scheduled = $this->hasCompleteSchedule($schedule);
+                $visibleSchedule = $staff ? $schedule : $this->publication->present($schedule);
+                $scheduled = $staff ? $this->hasCompleteSchedule($schedule) : (bool) $visibleSchedule;
 
-                return ['id' => $es->subject_id, 'subject_code' => $es->subject->subject_code, 'subject_name' => $es->subject->subject_name, 'units' => (float) $es->subject->units, 'lecture_hours' => $es->subject->lecture_hours, 'laboratory_hours' => $es->subject->laboratory_hours, 'teaching_section' => $schedule?->section?->section_name ?? $e->section->section_name, 'schedule_status' => $scheduled ? 'scheduled' : 'pending', 'schedule' => $schedule];
+                return ['id' => $es->subject_id, 'subject_code' => $es->subject->subject_code, 'subject_name' => $es->subject->subject_name, 'units' => (float) $es->subject->units, 'lecture_hours' => $es->subject->lecture_hours, 'laboratory_hours' => $es->subject->laboratory_hours, 'teaching_section' => $schedule?->section?->section_name ?? $e->section->section_name, 'schedule_status' => $scheduled ? 'scheduled' : 'pending', 'schedule' => $visibleSchedule, 'back_subject' => isset($retakeRows[$es->id])];
             })->values(), 'total_units' => $e->enrollmentSubjects->sum(fn ($es) => (float) $es->subject->units)]);
     }
 
@@ -517,12 +553,14 @@ class EnrollmentAcademicController extends Controller
         abort_unless($actor->status === 'active' && $actor->role?->role_name === Role::PROFESSOR, 403, 'Active Professor access required.');
         $professor = Professor::where('user_id', $actor->id)->where('status', 'active')->firstOrFail();
 
-        return $this->ok(SectionSubject::query()
+        $assignments = SectionSubject::query()
             ->where('professor_id', $professor->id)
             ->with(['section.course', 'section.academicYear', 'section.semester', 'subject', 'meetings'])
             ->orderBy('section_id')
             ->orderBy('id')
-            ->get());
+            ->get()->map(fn (SectionSubject $assignment) => $this->publication->professorView($assignment, $professor->id));
+
+        return $this->ok($this->backSubjects->annotate($assignments));
     }
 
     public function professor(Request $r, ?int $section = null)
@@ -533,38 +571,103 @@ class EnrollmentAcademicController extends Controller
         $q = Section::whereHas('schedules', fn ($s) => $s->where('professor_id', $p->id));
         if ($section) {
             $s = $q->findOrFail($section);
+            $filters = $r->validate([
+                'classification' => ['nullable', Rule::in(['regular', 'irregular', 'transferee', 'returnee', 'other'])],
+                'search' => 'nullable|string|max:100',
+            ]);
 
             $subjectIds = $s->schedules()->where('professor_id', $p->id)->pluck('subject_id');
             $assignmentIds = $s->schedules()->where('professor_id', $p->id)->pluck('id');
 
-            return $this->ok(Enrollment::with('student.userProfile')
+            $roster = Enrollment::with(['student.userProfile', 'application'])
                 ->where('status', 'enrolled')
                 ->whereHas('enrollmentSubjects', fn ($subjects) => $subjects
                     ->where(fn ($placement) => $placement->whereIn('section_subject_id', $assignmentIds)
                         ->orWhere(fn ($home) => $home->whereNull('section_subject_id')
                             ->whereIn('subject_id', $subjectIds)
                             ->whereHas('enrollment', fn ($enrollment) => $enrollment->where('section_id', $s->id))))
-                    ->whereIn('subject_status', ['enrolled', 'completed']))
-                ->latest('id')
-                ->paginate(25));
+                    ->whereIn('subject_status', ['enrolled', 'completed']));
+
+            if (! empty($filters['search'])) {
+                $search = trim($filters['search']);
+                $roster->whereHas('student', fn ($student) => $student
+                    ->where('student_number', 'like', '%'.$search.'%')
+                    ->orWhereHas('userProfile', fn ($profile) => $profile
+                        ->where('first_name', 'like', '%'.$search.'%')
+                        ->orWhere('last_name', 'like', '%'.$search.'%')));
+            }
+
+            if (! empty($filters['classification'])) {
+                $types = ['regular', 'irregular', 'transferee', 'returnee'];
+                if ($filters['classification'] === 'other') {
+                    $roster->where(fn ($query) => $query
+                        ->whereHas('application', fn ($application) => $application->whereNotIn('classification', $types))
+                        ->orWhere(fn ($missing) => $missing->whereDoesntHave('application')
+                            ->whereHas('student', fn ($student) => $student
+                                ->whereNull('student_status')->orWhereNotIn('student_status', $types))));
+                } else {
+                    $classification = $filters['classification'];
+                    $roster->where(fn ($query) => $query
+                        ->whereHas('application', fn ($application) => $application->where('classification', $classification))
+                        ->orWhere(fn ($missing) => $missing->whereDoesntHave('application')
+                            ->whereHas('student', fn ($student) => $student->where('student_status', $classification))));
+                }
+            }
+
+            $page = $roster->latest('id')->paginate(25);
+            // Mark students who take one of this Professor's subjects here as a back subject (retake).
+            $retaking = $this->backSubjects->retakeEnrollments($page->getCollection()->pluck('id'), $assignmentIds);
+            $page->getCollection()->each(fn (Enrollment $enrollment) => $enrollment->setAttribute('is_retake', isset($retaking[$enrollment->id])));
+
+            return $this->ok($page);
         }
 
-        return $this->ok($q->with(['course', 'academicYear', 'semester', 'schedules' => fn ($s) => $s->where('professor_id', $p->id)->with(['subject', 'meetings'])])->orderByDesc('id')->paginate(25));
+        $sections = $q->with(['course', 'academicYear', 'semester', 'schedules' => fn ($s) => $s->where('professor_id', $p->id)->with(['subject', 'meetings'])])->orderByDesc('id')->paginate(25);
+        $retakes = $this->backSubjects->retakeCounts($sections->getCollection()->flatMap(fn (Section $section) => $section->schedules->pluck('id')));
+        $sections->getCollection()->each(fn (Section $section) => $section->setRelation('schedules', $section->schedules
+            ->map(fn (SectionSubject $assignment) => $this->publication->professorView($assignment, $p->id) + ['retake_count' => $retakes[$assignment->id] ?? 0])));
+
+        return $this->ok($sections);
     }
 
+    /** The account's enrollment notifications, newest first, read and unread, with the unread total for the bell badge. */
     public function notices(Request $r)
     {
-        $actor = EnrollmentAccess::require($r->user());
+        $actor = $this->noticeActor($r);
+        $in = $r->validate(['filter' => ['nullable', Rule::in(['all', 'unread'])]]);
+        $query = ($in['filter'] ?? 'all') === 'unread' ? $actor->unreadNotifications() : $actor->notifications();
 
-        return $this->ok($actor->unreadNotifications()->where('type', EnrollmentNotice::class)->latest()->paginate(20));
+        return response()->json([
+            'success' => true,
+            'data' => $query->where('type', EnrollmentNotice::class)->latest()->paginate(20),
+            'unread_count' => $actor->unreadNotifications()->where('type', EnrollmentNotice::class)->count(),
+        ]);
+    }
+
+    public function readAllNotices(Request $r)
+    {
+        $actor = $this->noticeActor($r);
+        $actor->unreadNotifications()->where('type', EnrollmentNotice::class)->update(['read_at' => now()]);
+
+        return $this->ok(null);
     }
 
     public function readNotice(Request $r, string $id)
     {
-        $actor = EnrollmentAccess::require($r->user());
+        $actor = $this->noticeActor($r);
         $n = $actor->notifications()->where('type', EnrollmentNotice::class)->findOrFail($id);
         $n->markAsRead();
 
         return $this->ok(null);
+    }
+
+    private function noticeActor(Request $r)
+    {
+        $actor = $r->user()->fresh('role');
+        if ($actor->status === 'active' && $actor->role?->role_name === Role::PROFESSOR) {
+            return $actor;
+        }
+
+        return EnrollmentAccess::require($r->user());
     }
 }

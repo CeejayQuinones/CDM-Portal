@@ -61,6 +61,8 @@ class StudentResource extends JsonResource
             'student_number' => $this->student_number,
             'year_level' => $this->year_level,
             'student_status' => $this->student_status,
+            // 'back_subjects' when the portal set Irregular automatically; null when set by admission, enrollment or staff.
+            'status_source' => $this->status_source,
             'admission_date' => $this->admission_date?->toDateString(),
             'full_name' => $this->whenLoaded('userProfile', fn () => collect([
                 $this->userProfile->first_name,

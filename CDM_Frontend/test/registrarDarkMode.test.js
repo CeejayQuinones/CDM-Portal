@@ -111,7 +111,7 @@ test('Admission, Enrollment, and Student Records no longer force blocking light 
     read('../src/modules/student-management/StudentRecordsView.vue'),
   ])
   assert.match(admission, /background: var\(--bg-input\)/)
-  assert.match(admission, /tbody tr:hover \{ background: var\(--bg-hover\)/)
+  assert.match(admission, /tbody tr:hover \{\s*background: var\(--bg-hover\)/)
   assert.match(enrollment, /background:var\(--bg-input/)
   assert.match(enrollment, /tbody tr:hover \{ background:var\(--bg-hover\)/)
   assert.match(enrollment, /\.en-card \{ background:var\(--surface-1/)

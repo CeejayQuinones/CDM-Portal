@@ -7,6 +7,7 @@ use App\Models\Student;
 use App\Models\StudentDocument;
 use App\Models\StudentDocumentSubmission;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,39 @@ class StudentRecordRequirementService
         return DocumentType::query()->where('status', 'active')->where('student_uploadable', true)
             ->orderBy('document_name')
             ->get();
+    }
+
+    /** The same unresolved-student population is used by Student Records and the Registrar dashboard. */
+    public function unresolvedStudentsQuery(Collection $types): Builder
+    {
+        if ($types->isEmpty()) {
+            return Student::query()->whereRaw('1 = 0');
+        }
+
+        $typeIds = $types->pluck('id');
+
+        return Student::query()->where(function (Builder $query) use ($typeIds): void {
+            foreach ($typeIds as $typeId) {
+                $query->orWhereDoesntHave('documents', fn (Builder $documents) => $documents->where('document_type_id', $typeId));
+            }
+            $query->orWhereHas('documents', fn (Builder $documents) => $documents
+                ->whereIn('document_type_id', $typeIds)
+                ->where(fn (Builder $state) => $this->unresolvedDocument($state)));
+        });
+    }
+
+    public function unresolvedDocument(Builder $query): void
+    {
+        $query->whereNull('file_path')
+            ->orWhere('availability_status', 'missing')
+            ->orWhereNull('verification_status')
+            ->orWhere('verification_status', '!=', 'verified')
+            ->orWhere('physical_copy_status', 'required');
+    }
+
+    public function unresolvedStudentCount(): int
+    {
+        return $this->unresolvedStudentsQuery($this->types())->count();
     }
 
     /** @return Collection<int, array<string, mixed>> */

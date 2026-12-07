@@ -15,7 +15,7 @@ test('website homepage compiles and uses the supplied building photograph with a
   assert.deepEqual(errors, [])
   assert.doesNotThrow(() => compileScript(descriptor, { id: 'website-public-home', inlineTemplate: true }))
   assert.deepEqual(compileStyle({ source: styles, filename: 'website-public-home.css', id: 'website-public-home' }).errors, [])
-  assert.match(homepage, /import buildingUrl from '\.\.\/\.\.\/assets\/styles\/images\/CDM-bdng\.png'/)
+  assert.match(homepage, /import buildingUrl from '\.\.\/\.\.\/assets\/styles\/images\/display\/CDM-bdng\.webp'/)
   assert.match(homepage, /'--campus-image': `url\(\$\{buildingUrl\}\)`/)
   assert.match(styles, /linear-gradient\(90deg, rgba\(4, 32, 23, \.94\), rgba\(6, 78, 59, \.72\), rgba\(4, 32, 23, \.25\)\), var\(--campus-image\)/)
   assert.match(styles, /background-size: cover/)

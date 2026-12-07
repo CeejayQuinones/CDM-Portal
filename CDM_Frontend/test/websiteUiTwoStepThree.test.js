@@ -36,13 +36,14 @@ test('Professor Settings is a legitimate self-scoped website route', async () =>
     read('src/components/website/WebsiteTopbar.vue'),
   ])
 
-  assert.match(routes, /path: 'professor\/settings'[\s\S]*name: 'professor-settings'[\s\S]*platforms: \['web'\]/)
+  assert.match(routes, /path: 'professor\/settings'[\s\S]*name: 'professor-settings'[\s\S]*platforms: \['web', 'mobile'\]/)
   assert.match(routes, /path: 'settings'[\s\S]*roles: \[ROLES\.STUDENT\]/)
-  assert.match(access, /name: 'professor-settings'[\s\S]*roles: ROUTE_ROLES\['professor-settings'\][\s\S]*platforms: \['web'\]/)
+  assert.match(access, /name: 'professor-settings'[\s\S]*roles: ROUTE_ROLES\['professor-settings'\][\s\S]*platforms: \['web', 'mobile'\]/)
   assert.match(access, /'professor-settings': \[ROLES\.PROFESSOR\]/)
   assert.doesNotMatch(access, /'professor-settings': \[[^\]]*(?:GUEST|ADMIN|REGISTRAR_STAFF)/)
   assert.match(navigation, /!item\.platforms \|\| item\.platforms\.includes\(clientPlatform\)/)
-  assert.match(topbar, /role === 'Professor'[\s\S]*professor-settings/)
+  assert.match(topbar, /Professor: 'professor-settings'/)
+  assert.match(topbar, /class="icon-button settings-link"/)
   assert.match(view, /getProfessorDashboard\(\)/)
   assert.match(view, /authStore\.fetchCurrentUser\(\)/)
   assert.match(view, /no self-service faculty profile endpoint is available/)

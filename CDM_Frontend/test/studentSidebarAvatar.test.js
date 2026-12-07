@@ -66,7 +66,7 @@ test('main sidebar follows Settings identity changes, retries, and restored Stud
         const { descriptor } = parse(await readFile(path, 'utf8'), { filename: path })
         return { contents: compileScript(descriptor, { id: path, inlineTemplate: true }).content, loader: 'js' }
       })
-      builder.onLoad({ filter: /\.png$/ }, () => ({ contents: 'export default "seal.png"', loader: 'js' }))
+      builder.onLoad({ filter: /\.(png|webp)$/ }, () => ({ contents: 'export default "seal.png"', loader: 'js' }))
       builder.onLoad({ filter: /\/services\/apiClient\.js$/ }, () => ({ contents: `
         import { resolveApiAssetUrl } from '../utils/apiAssetUrl.js'
         export const apiClient = globalThis.__studentSidebarApi
@@ -117,6 +117,7 @@ test('main sidebar follows Settings identity changes, retries, and restored Stud
       token: 'test-token', currentRole: role,
       currentUser: { id: 7, profile: { first_name: 'Maya', last_name: 'Santos' } },
     }))
+    localStorage.setItem('cdm_portal_last_activity', String(Date.now()))
     const showSettings = ref(false)
     const tree = node('root')
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: {} }] })

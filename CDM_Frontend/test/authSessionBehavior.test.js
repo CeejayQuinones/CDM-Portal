@@ -8,7 +8,7 @@ test('HTTP 401 invalidates the live session and redirects, while other failures 
   const savedAxios = globalThis.__cdmTestAxios
   const values = new Map([['cdm_portal_auth', JSON.stringify({
     token: 'old-token', currentUser: { id: 1, role: { role_name: 'Student' } }, currentRole: 'Student',
-  })]])
+  })], ['cdm_portal_last_activity', String(Date.now())]])
   globalThis.localStorage = {
     getItem: (key) => values.get(key) ?? null,
     setItem: (key, value) => values.set(key, value),

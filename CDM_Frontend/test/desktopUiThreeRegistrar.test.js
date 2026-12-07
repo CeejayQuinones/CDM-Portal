@@ -46,13 +46,18 @@ test('Grading highlights only the current query destination while other accordio
     ['dashboard', 'grading-dashboard'],
     ['periods', 'grading-periods'],
     ['configuration', 'grading-configuration'],
-    ['professors', 'grading-professors'],
   ]) {
     const route = { name: 'grading', path: '/grading', fullPath: `/grading?view=${view}`, query: { view, config: view === 'configuration' ? 'releases' : undefined } }
     assert.deepEqual(module.destinations.filter(destination => destinationContainsDesktopRoute(destination, route)).map(destination => destination.name), [expected])
   }
   const history = { name: 'grading-student-history', path: '/grading/student-history', fullPath: '/grading/student-history', query: {} }
   assert.deepEqual(module.destinations.filter(destination => destinationContainsDesktopRoute(destination, history)).map(destination => destination.name), ['grading-student-history'])
+  // Professor Repository links to Account Management's page and never claims it for Grading.
+  const repository = module.destinations.find(destination => destination.name === 'grading-professors')
+  assert.equal(repository.path, '/registrar/professors')
+  assert.equal(repository.shortcut, true)
+  const professors = { name: 'professor-management', path: '/registrar/professors', fullPath: '/registrar/professors', query: {} }
+  assert.equal(desktopModuleContainsRoute(module, professors), false)
   const enrollment = desktopModulesFromMenu(registrarMenu)[1]
   assert.equal(desktopModuleContainsRoute(enrollment, { name: 'enrollment-records', path: '/enrollment/records', fullPath: '/enrollment/records', query: {} }), true)
 })
@@ -89,7 +94,7 @@ test('Electron retains Admin contextual navigation while Registrar uses its auth
   assert.match(rail, /aria-label="Primary workspace navigation"/)
   assert.match(rail, /desktop-rail-tooltip/)
   assert.match(rail, /aria-label="Registrar workspace navigation"/)
-  assert.match(rail, /REGISTRAR WORKSPACE/)
+  assert.match(rail, /class="registrar-sidebar-section">Workspace</)
   assert.match(rail, /module\.destinations\.length === 1/)
   assert.match(rail, /:aria-expanded="expandedModule === module\.name"/)
   assert.match(rail, /drawerOpen/)
@@ -112,12 +117,12 @@ test('Registrar sidebar uses authorized destinations, direct links, and a perman
   assert.equal(modules[2].destinations.length, 2)
   const [rail, style] = await Promise.all([
     read('src/components/desktop/DesktopPrimaryRail.vue'),
-    read('src/assets/styles/desktop-ui-3.css'),
+    read('src/assets/styles/desktop-ledger.css'),
   ])
   assert.match(rail, /v-if="module\.destinations\.length === 1"/)
   assert.match(rail, /destinationContainsDesktopRoute\(destination, route\)/)
   assert.match(rail, /:aria-current="destinationActive\(destination\) \? 'page'/)
-  assert.match(style, /\.desktop-workspace-shell\.registrar-workspace \{[^}]*grid-template-columns: 272px/)
+  assert.match(style, /\.desktop-workspace-shell\.registrar-workspace \{[^}]*grid-template-columns: 252px/)
   assert.match(style, /\.desktop-workspace-shell \{[^}]*grid-template-columns: var\(--desk-rail-width\)/)
   assert.match(style, /@media \(max-width: 1100px\)/)
 })
@@ -127,12 +132,15 @@ test('Registrar dashboard is an operational queue and no longer renders Quick Ac
   const template = dashboard.slice(dashboard.indexOf('<template>'), dashboard.indexOf('</template>'))
 
   assert.match(template, /operations-metric-strip/)
-  assert.match(template, /Priority work queue/)
-  assert.match(template, /Today's appointments/)
+  assert.match(template, /Needs attention/)
+  assert.match(template, /Today’s appointments/)
   assert.match(template, /Recent activity/)
   assert.match(dashboard, /pending_document_requests/)
   assert.match(dashboard, /students_with_missing_documents/)
+  assert.match(dashboard, /students_with_unresolved_requirements/)
   assert.match(dashboard, /students_without_record_location/)
+  assert.match(template, /@click="loadDashboard"/)
+  assert.match(template, /Refresh dashboard/)
   assert.doesNotMatch(template, /Quick Actions/)
   assert.doesNotMatch(template, /quick-action/)
 })
@@ -141,7 +149,7 @@ test('Student and Enrollment Records retain their real workflows in denser deskt
   const [students, enrollment, style] = await Promise.all([
     read('src/modules/student-management/StudentRecordsView.vue'),
     read('src/modules/enrollment/EnrollmentAcademicStaff.vue'),
-    read('src/assets/styles/desktop-ui-3.css'),
+    read('src/assets/styles/desktop-ledger.css'),
   ])
 
   assert.match(students, /class="student-records-workspace"/)
@@ -156,25 +164,26 @@ test('Student and Enrollment Records retain their real workflows in denser deskt
   assert.match(style, /enrollment-workspace > \.en-table/)
 })
 
-test('UI 3 tokens, resize behavior, themes, print, and platform isolation are explicit', async () => {
+test('ledger shell keeps resize behavior, themes, print, and platform isolation explicit', async () => {
   const [style, shell, website] = await Promise.all([
-    read('src/assets/styles/desktop-ui-3.css'),
+    read('src/assets/styles/desktop-ledger.css'),
     read('src/layouts/DesktopAppShell.vue'),
     read('src/layouts/WebsiteAppShell.vue'),
   ])
 
-  for (const token of ['canvas', 'surface', 'line', 'ink', 'green-950', 'gold', 'rail-width', 'panel-width']) {
-    assert.match(style, new RegExp(`--desk-${token}:`))
+  for (const token of ['paper', 'sheet', 'rule', 'ink', 'green', 'gold', 'binding', 'serif']) {
+    assert.match(style, new RegExp(`--ledger-${token}:`))
   }
-  assert.match(style, /html\.cdm-desktop-client\[data-student-theme='dark'\]/)
-  assert.match(style, /html\.cdm-desktop-client\[data-student-theme='system'\]/)
+  for (const token of ['rail-width', 'panel-width']) assert.match(style, new RegExp(`--desk-${token}:`))
+  assert.match(style, /html\.cdm-desktop-client:root\[data-student-theme='dark'\]/)
+  assert.match(style, /html\.cdm-desktop-client:root\[data-student-theme='system'\]/)
   assert.match(style, /@media \(max-width: 1040px\)/)
   assert.match(style, /@media \(prefers-reduced-motion: reduce\)/)
   assert.match(style, /@media print/)
   assert.match(style, /desktop-context-float-enter-active/)
   assert.match(style, /transform: translateX\(-100%\)/)
-  assert.match(style, /transition: opacity 220ms ease-out/)
+  assert.match(style, /transition: opacity 200ms ease-out/)
   assert.doesNotMatch(style, /desktop-workspace-shell\.has-context-panel/)
-  assert.match(shell, /desktop-ui-3\.css/)
-  assert.doesNotMatch(website, /desktop-ui-3/)
+  assert.match(shell, /desktop-ledger\.css/)
+  assert.doesNotMatch(website, /desktop-ledger/)
 })

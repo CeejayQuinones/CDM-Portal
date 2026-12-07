@@ -1,13 +1,13 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { gradingError, gradingService } from './gradingService'
+import HistoryExportMenu from '../../components/HistoryExportMenu.vue'
 import './grading.css'
 
 const students = ref([])
 const courses = ref([])
 const loading = ref(true)
 const detailLoading = ref(false)
-const exporting = ref(false)
 const error = ref('')
 const selectedStudent = ref(null)
 const grades = ref(null)
@@ -84,28 +84,11 @@ function closeStudent() {
   gradeSemester.value = ''
 }
 
-async function exportGrades() {
-  if (!selectedStudent.value) return
-  exporting.value = true
-  error.value = ''
-  try {
-    const response = await gradingService.staffStudentExport(selectedStudent.value.id, {
-      academic_year_id: gradeYear.value || undefined,
-      semester_id: gradeSemester.value || undefined,
-    })
-    const url = URL.createObjectURL(response.data)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = response.headers['content-disposition']?.match(/filename="?([^";]+)"?/)?.[1]
-      || 'student-grade-history.csv'
-    anchor.click()
-    URL.revokeObjectURL(url)
-  } catch (requestError) {
-    error.value = gradingError(requestError)
-  } finally {
-    exporting.value = false
-  }
-}
+// The grade summary for the selected term, as PDF, Excel or CSV.
+const gradeExportParams = () => ({
+  academic_year_id: gradeYear.value || undefined,
+  semester_id: gradeSemester.value || undefined,
+})
 
 onMounted(() => Promise.all([loadStudents(), loadOptions()]))
 </script>
@@ -190,9 +173,11 @@ onMounted(() => Promise.all([loadStudents(), loadOptions()]))
           <h2>{{ selectedStudent.full_name }}</h2>
           <p>{{ selectedStudent.student_number }} · {{ selectedStudent.current_enrollment?.course?.code || selectedStudent.course?.code || 'Program not assigned' }}</p>
         </div>
-        <button class="grading-button secondary" type="button" :disabled="exporting || !grades?.grades?.length" @click="exportGrades">
-          {{ exporting ? 'Preparing…' : 'Export CSV' }}
-        </button>
+        <HistoryExportMenu
+          :endpoint="`/grading/staff/students/${selectedStudent.id}/export`"
+          :params="gradeExportParams"
+          :disabled="!grades?.grades?.length && !grades?.historical_grades?.length"
+        />
       </section>
 
       <form v-if="grades?.terms?.length" class="grading-review-filters student-term-filter" @submit.prevent="openStudent(selectedStudent, true)">

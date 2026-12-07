@@ -212,11 +212,32 @@ test('Enrollment workflow preserves role boundaries, identity and controlled UI 
         const {root,app}=mount();try{await settle();await click(root,'View current application');assert.match(textOf(root),/Contact the Registrar/);assert.equal(button(root,'Save draft'),undefined);assert.equal(button(root,'Cancel Application'),undefined);if(status==='approved')assert.match(textOf(root),/pending finalization/)}finally{app.unmount()}
       }
     })
+    await t.test('registrar approval requires one document-review checkbox when application uploads exist',async()=>{
+      auth.currentRole=ROLES.REGISTRAR_STAFF;await router.push('/enrollment/applications');apiState.calls=[]
+      record={id:1,period_id:1,period,status:'under_review',classification:'regular',version:3,student_id:7,course:{course_name:'Computing'}}
+      const requirement={id:9,name:'Form 137',required:true,attached:true,document_id:12,requires_verification:true}
+      apiState.handler=(method,url,payload)=>url==='/enrollment/applications/1'&&method==='get'
+        ? response({application:{...record},requirements:[requirement],year_level_review:null}) : handler(method,url,payload)
+      const {root,app}=mount()
+      try{
+        await settle();await click(root,'Review');await click(root,'Continue')
+        assert.match(textOf(root),/I reviewed the attached enrollment documents/)
+        assert.ok(button(root,'Confirm').props.disabled)
+        assert.equal(apiState.calls.filter(call=>call.url.endsWith('/approve')).length,0)
+        const checkbox=all(root,'input').find(node=>node.props.type==='checkbox')
+        assert.ok(checkbox)
+        assert.ok('required' in checkbox.props)
+        checkbox.props['onUpdate:modelValue'](true);await settle()
+        await click(root,'Confirm')
+        assert.equal(apiState.calls.find(call=>call.url.endsWith('/approve')).payload.documents_reviewed,true)
+        assert.equal(record.status,'approved')
+      }finally{app.unmount();apiState.handler=handler;record=null}
+    })
     await t.test('Admin and Registrar share staff applications, filters and period forms',async()=>{
       apiState.handler=handler;record=null
       for(const role of [ROLES.ADMIN,ROLES.REGISTRAR_STAFF]){
         auth.currentRole=role;await router.push('/enrollment/applications')
-        const nav=navigation.menuItemsForRole(role).find(n=>n.name==='enrollment');assert.deepEqual(nav.children.map(n=>n.label),['Applications','Enrollment Periods','Sections','Subjects','Scheduling','Enrollment Records'])
+        const nav=navigation.menuItemsForRole(role).find(n=>n.name==='enrollment');assert.deepEqual(nav.children.map(n=>n.label),['Applications','Enrollment Periods','Sections','Subjects','Petitions','Scheduling','Enrollment Records'])
         const {root,app}=mount();try{await settle();assert.match(textOf(root),/Applicant name or number/);assert.equal(all(root,'nav').filter(n=>/Applications.*Enrollment Periods/.test(textOf(n))).length,0);const searchForm=find(root,'form');await searchForm.props.onSubmit({preventDefault(){}});await settle();assert.equal(apiState.calls.at(-1).url,'/enrollment/applications');await click(root,'Pending');assert.equal(apiState.calls.at(-1).payload.params.status,'submitted');await click(root,'Filters');assert.match(textOf(root),/All courses/);await click(root,'Clear');assert.equal(apiState.calls.at(-1).payload.params.status,'');await router.push('/enrollment/periods');await settle();assert.match(textOf(root),/Academic calendar/);assert.match(textOf(root),/Manage window/);await click(root,'Create period');assert.match(textOf(root),/Documents by classification/);assert.match(textOf(root),/Enable period/);assert.match(textOf(root),/Required/);assert.match(textOf(root),/Optional/)}finally{app.unmount()}
       }
     })

@@ -15,6 +15,7 @@ use Illuminate\Support\Str;
 use LogicException;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
+use Throwable;
 
 class LargeDatasetSeeder extends Seeder
 {
@@ -30,31 +31,40 @@ class LargeDatasetSeeder extends Seeder
 
     public const PHYSICAL_RECORD_CABINET_CODES = ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
 
-    public const STUDENT_COUNT = 10_000;
+    public const STUDENT_COUNT = 5_000;
 
-    public const STUDENT_DOCUMENT_COUNT = 30_000;
+    public const STUDENT_DOCUMENT_COUNT = 15_000;
 
-    public const DOCUMENT_REQUEST_COUNT = 50_000;
+    private const RESUBMISSION_REMARKS = [
+        'The scan is blurry. Please upload a clearer copy.',
+        'The page is cut off. Please upload the whole document.',
+        'The name on the document does not match the student record.',
+        'Please upload the copy with the school seal visible.',
+    ];
 
-    public const APPOINTMENT_COUNT = 20_000;
+    private int $generatedSubmissionCount = 0;
 
-    public const PENDING_REQUEST_COUNT = 20_000;
+    public const DOCUMENT_REQUEST_COUNT = 25_000;
+
+    public const APPOINTMENT_COUNT = 10_000;
+
+    public const PENDING_REQUEST_COUNT = 10_000;
 
     public const APPROVED_REQUEST_COUNT = 400;
 
-    public const COMPLETED_REQUEST_COUNT = 10_000;
+    public const COMPLETED_REQUEST_COUNT = 5_000;
 
-    public const REJECTED_REQUEST_COUNT = 10_000;
+    public const REJECTED_REQUEST_COUNT = 5_000;
 
-    public const CANCELLED_REQUEST_COUNT = 9_600;
+    public const CANCELLED_REQUEST_COUNT = 4_600;
 
     public const PENDING_APPOINTMENT_COUNT = 600;
 
     public const CONFIRMED_APPOINTMENT_COUNT = 400;
 
-    public const COMPLETED_APPOINTMENT_COUNT = 10_000;
+    public const COMPLETED_APPOINTMENT_COUNT = 5_000;
 
-    public const CANCELLED_APPOINTMENT_COUNT = 9_000;
+    public const CANCELLED_APPOINTMENT_COUNT = 4_000;
 
     private const BATCH_SIZE = 500;
 
@@ -109,6 +119,12 @@ class LargeDatasetSeeder extends Seeder
         if (app()->environment('production')) {
             throw new LogicException('LargeDatasetSeeder is disabled in the production environment.');
         }
+        self::assertSafeSeedTarget(
+            DB::connection()->getDatabaseName(),
+            DB::connection()->getConfig('host'),
+            app()->environment('local'),
+            getenv('VALIDATION_ALLOW_LOCAL_CDM_PORTAL_HOST') ?: null,
+        );
 
         if (
             ! Schema::hasColumn('student_documents', 'availability_status')
@@ -118,19 +134,18 @@ class LargeDatasetSeeder extends Seeder
             || ! Schema::hasColumns('cabinet_slots', ['cabinet_id', 'slot_code', 'capacity'])
             || ! Schema::hasColumns('student_record_locations', ['student_id', 'cabinet_slot_id', 'assigned_at'])
             || ! Schema::hasTable('generated_data_records')
+            || ! Schema::hasTable('enrollment_applications')
+            || ! Schema::hasTable('enrollment_subjects')
+            || ! Schema::hasColumns('enrollment_subject_petitions', ['petition_type', 'failure_source_type', 'failure_source_id'])
+            || ! Schema::hasTable('historical_grade_records')
+            || ! Schema::hasTable('section_subject_meetings')
+            || ! Schema::hasTable('grade_period_schedules')
         ) {
             throw new LogicException('Run php artisan migrate before LargeDatasetSeeder.');
         }
 
         $roleId = DB::table('roles')->where('role_name', Role::STUDENT)->value('id');
         $registrarIds = DB::table('registrar_staff')->pluck('id')->map(fn ($id) => (int) $id)->values();
-        $coursePairs = DB::table('courses')
-            ->join('curriculums', 'curriculums.course_id', '=', 'courses.id')
-            ->where('courses.status', 'active')
-            ->where('curriculums.status', 'active')
-            ->orderBy('courses.id')
-            ->orderBy('curriculums.id')
-            ->get(['courses.id as course_id', 'curriculums.id as curriculum_id']);
         $studentDocumentTypes = DB::table('document_types')
             ->whereIn('document_name', self::DOCUMENT_NAMES)
             ->get(['id', 'document_name', 'processing_fee', 'requires_appointment'])
@@ -147,8 +162,18 @@ class LargeDatasetSeeder extends Seeder
         if ($registrarIds->isEmpty()) {
             throw new LogicException('At least one existing Registrar Staff record is required.');
         }
-        if ($coursePairs->isEmpty()) {
-            throw new LogicException('At least one active course with an active curriculum is required.');
+        if (! DB::table('registrar_staff')->join('users', 'users.id', '=', 'registrar_staff.user_id')
+            ->where('users.status', 'active')->exists()) {
+            throw new LogicException('An active Registrar Staff account is required for academic fixture review.');
+        }
+        if (! DB::table('courses')->join('curriculums', 'curriculums.course_id', '=', 'courses.id')
+            ->where('courses.course_code', 'BSIT')->where('courses.status', 'active')
+            ->where('curriculums.status', 'active')->exists()) {
+            throw new LogicException('An active BSIT course with an active curriculum is required.');
+        }
+        if (! DB::table('academic_years')->where('status', 'active')->exists()
+            || ! DB::table('semesters')->where('semester_name', 'First Semester')->where('status', 'active')->exists()) {
+            throw new LogicException('An active academic year and active First Semester are required.');
         }
 
         if ($activeDocumentTypes->isEmpty()) {
@@ -159,38 +184,46 @@ class LargeDatasetSeeder extends Seeder
         if ($missingDocumentTypes->isNotEmpty()) {
             throw new LogicException('Missing existing document types: '.$missingDocumentTypes->join(', ').'. Run DocumentTypesSeeder first.');
         }
+        $untrackedPrototypeCodes = DB::table('courses as course')
+            ->leftJoin('generated_data_records as owned', function ($join): void {
+                $join->on('owned.record_id', '=', 'course.id')
+                    ->on('owned.record_created_at', '=', 'course.created_at')
+                    ->where('owned.dataset_key', self::DATASET_KEY)
+                    ->where('owned.record_type', 'courses');
+            })
+            ->whereIn('course.course_code', array_diff(ValidationProgramCatalog::codes(), ['BSIT']))
+            ->whereNull('owned.record_id')
+            ->pluck('course.course_code');
+        if ($untrackedPrototypeCodes->isNotEmpty()) {
+            throw new LogicException('Existing courses use prototype codes and will not be overwritten: '
+                .$untrackedPrototypeCodes->join(', ').'.');
+        }
+        $untrackedCabinetCodes = DB::table('cabinets as cabinet')
+            ->leftJoin('generated_data_records as owned', function ($join): void {
+                $join->on('owned.record_id', '=', 'cabinet.id')
+                    ->on('owned.record_created_at', '=', 'cabinet.created_at')
+                    ->whereIn('owned.dataset_key', [self::DATASET_KEY, self::LEGACY_DATASET_KEY])
+                    ->whereIn('owned.record_type', [self::GENERATED_CABINET_RECORD_TYPE, 'cabinets']);
+            })
+            ->whereIn('cabinet.cabinet_code', self::PHYSICAL_RECORD_CABINET_CODES)
+            ->whereNull('owned.record_id')
+            ->orderBy('cabinet.cabinet_code')
+            ->pluck('cabinet.cabinet_code');
+        if ($untrackedCabinetCodes->isNotEmpty()) {
+            throw new LogicException('Existing untracked cabinet codes will not be overwritten: '
+                .$untrackedCabinetCodes->join(', ').'.');
+        }
+        // Reject an invalid optional login password before any old fixture is removed.
+        self::validationPassword();
 
         $startedAt = microtime(true);
-        $this->command?->warn('Rebuilding only records identified by the internal generated-data registry.');
-        $this->call(LargeDatasetCleanupSeeder::class);
-
-        $conflictingCabinetCodes = DB::table('cabinets')
-            ->whereIn('cabinet_code', self::PHYSICAL_RECORD_CABINET_CODES)
-            ->orderBy('cabinet_code')
-            ->pluck('cabinet_code');
-
-        if ($conflictingCabinetCodes->isNotEmpty()) {
-            throw new LogicException(
-                'Cannot generate physical-record cabinets because these normal cabinet codes already exist: '
-                .$conflictingCabinetCodes->join(', ').'.',
-            );
+        $this->command?->warn('Rebuilding only records identified by the internal generated-data registry. All changes roll back if the rebuild fails.');
+        try {
+            DB::transaction(fn () => $this->rebuildFixture((int) $roleId, $registrarIds, $studentDocumentTypes, $activeDocumentTypes));
+        } catch (Throwable $exception) {
+            $this->command?->warn('Validation rebuild rolled back. No cleanup or new fixture rows were committed.');
+            throw $exception;
         }
-
-        $faker = FakerFactory::create('en_PH');
-        $faker->seed(260824);
-        $now = CarbonImmutable::now()->startOfSecond();
-
-        [$userIds, $studentIds] = DB::transaction(fn () => $this->seedStudentAccounts($faker, (int) $roleId, $coursePairs, $now));
-        DB::transaction(fn () => $this->seedPhysicalRecordLocations($studentIds, $now));
-        DB::transaction(fn () => $this->seedStudentDocuments($studentIds, $studentDocumentTypes, $now));
-        DB::transaction(fn () => $this->seedDocumentRequests(
-            $studentIds,
-            $activeDocumentTypes,
-            $registrarIds,
-            $now,
-        ));
-        DB::transaction(fn () => $this->seedAppointments($studentIds, $registrarIds, $now));
-        $this->assertExpectedCounts($userIds, $studentIds);
 
         $this->command?->info(sprintf(
             'Large dataset ready in %.1f seconds: %s users/profiles/students, %s documents, %s requests, %s appointments.',
@@ -200,6 +233,72 @@ class LargeDatasetSeeder extends Seeder
             number_format(self::DOCUMENT_REQUEST_COUNT),
             number_format(self::APPOINTMENT_COUNT),
         ));
+    }
+
+    public static function assertSafeSeedTarget(
+        ?string $databaseName,
+        ?string $databaseHost,
+        bool $isLocalEnvironment,
+        ?string $confirmedLocalHost,
+    ): void {
+        $normalized = strtolower(trim((string) $databaseName));
+        if ($normalized === '') {
+            throw new LogicException('LargeDatasetSeeder requires a named database.');
+        }
+        if ($normalized === 'cdm_portal' && (
+            ! $isLocalEnvironment
+            || trim((string) $databaseHost) === ''
+            || trim((string) $confirmedLocalHost) !== trim((string) $databaseHost)
+        )) {
+            throw new LogicException('LargeDatasetSeeder refuses cdm_portal unless APP_ENV=local and VALIDATION_ALLOW_LOCAL_CDM_PORTAL_HOST matches the configured DB_HOST. Never opt in on the deployed database.');
+        }
+    }
+
+    private function rebuildFixture(int $roleId, Collection $registrarIds, Collection $studentDocumentTypes, Collection $activeDocumentTypes): void
+    {
+        $this->call(LargeDatasetCleanupSeeder::class);
+
+        $remainingOwned = DB::table('generated_data_records')
+            ->whereIn('dataset_key', [self::DATASET_KEY, self::LEGACY_DATASET_KEY])->count();
+        if ($remainingOwned > 0) {
+            throw new LogicException("Cannot rebuild validation data: {$remainingOwned} protected or stale fixture records remain after cleanup. Existing fixture data was preserved by rollback; use a fresh isolated database or review the external references.");
+        }
+
+        $conflictingCabinetCodes = DB::table('cabinets')
+            ->whereIn('cabinet_code', self::PHYSICAL_RECORD_CABINET_CODES)
+            ->orderBy('cabinet_code')
+            ->pluck('cabinet_code');
+
+        if ($conflictingCabinetCodes->isNotEmpty()) {
+            throw new LogicException(
+                'Cannot generate physical-record cabinets because these cabinet codes remain after cleanup: '
+                .$conflictingCabinetCodes->join(', ').'.',
+            );
+        }
+
+        $faker = FakerFactory::create('en_PH');
+        $faker->seed(260824);
+        $now = CarbonImmutable::now()->startOfSecond();
+        $coursePairs = app(ValidationProgramCatalog::class)->seed($now);
+        $programContexts = $coursePairs->flatMap(fn ($course) => collect(range(1, $course->years))
+            ->map(fn (int $level) => (object) [
+                'course_id' => $course->course_id, 'curriculum_id' => $course->curriculum_id,
+                'year_level' => $level,
+            ]))->values();
+
+        [$userIds, $studentIds] = $this->seedStudentAccounts($faker, $roleId, $programContexts, $now);
+        $academicSummary = app(LargeAcademicSeeder::class)->seed($studentIds, $now);
+        $this->command?->info($academicSummary);
+        $this->seedPhysicalRecordLocations($studentIds, $now);
+        $this->seedStudentDocuments($studentIds, $studentDocumentTypes, $now);
+        $this->seedDocumentRequests(
+            $studentIds,
+            $activeDocumentTypes,
+            $registrarIds,
+            $now,
+        );
+        $this->seedAppointments($studentIds, $registrarIds, $now);
+        $this->assertExpectedCounts($userIds, $studentIds);
     }
 
     /**
@@ -221,10 +320,10 @@ class LargeDatasetSeeder extends Seeder
     public static function physicalRecordStressPlan(): array
     {
         $perCabinetOccupancies = [
-            ...array_fill(0, 20, 5),
-            ...array_fill(0, 60, 13),
-            ...array_fill(0, 10, 18),
-            ...array_fill(0, 10, 19),
+            ...array_fill(0, 20, 2),
+            ...array_fill(0, 60, 7),
+            ...array_fill(0, 15, 8),
+            ...array_fill(0, 5, 9),
         ];
         $randomizer = new Randomizer(new Mt19937(self::STRESS_OCCUPANCY_SHUFFLE_SEED));
         $slotOccupancies = [];
@@ -253,13 +352,13 @@ class LargeDatasetSeeder extends Seeder
     }
 
     /**
-     * @param  Collection<int, object{course_id: int, curriculum_id: int}>  $coursePairs
+     * @param  Collection<int, object{course_id: int, curriculum_id: int, year_level: int}>  $programContexts
      * @return array{0: Collection<int, int>, 1: Collection<int, int>}
      */
-    private function seedStudentAccounts(Generator $faker, int $roleId, Collection $coursePairs, CarbonImmutable $now): array
+    private function seedStudentAccounts(Generator $faker, int $roleId, Collection $programContexts, CarbonImmutable $now): array
     {
-        $password = Hash::make('CdmStudent123!');
-        $identities = $this->studentIdentities($faker);
+        $password = self::validationPassword();
+        $identities = $this->studentIdentities($faker, $programContexts);
         $users = [];
 
         foreach ($identities as $identity) {
@@ -322,12 +421,11 @@ class LargeDatasetSeeder extends Seeder
         foreach ($userIds as $offset => $userId) {
             $identity = $identities[$offset];
             $sequence = $identity['sequence'];
-            $coursePair = $coursePairs[$offset % $coursePairs->count()];
             $students[] = [
                 'user_id' => $userId,
                 'user_profile_id' => $profileIdsByUser[$userId],
-                'course_id' => $coursePair->course_id,
-                'curriculum_id' => $coursePair->curriculum_id,
+                'course_id' => $identity['course_id'],
+                'curriculum_id' => $identity['curriculum_id'],
                 'student_number' => $identity['student_number'],
                 'admission_date' => '20'.$identity['batch'].'-08-01',
                 'year_level' => $identity['year_level'],
@@ -350,7 +448,7 @@ class LargeDatasetSeeder extends Seeder
         }
         $studentIds = $studentIds->map(fn ($id): int => (int) $id)->values();
 
-        $this->command?->info('Generated 10,000 users, profiles, and students.');
+        $this->command?->info('Generated '.number_format(self::STUDENT_COUNT).' users, profiles, and students.');
 
         return [$userIds, $studentIds];
     }
@@ -515,7 +613,14 @@ class LargeDatasetSeeder extends Seeder
     private function seedStudentDocuments(Collection $studentIds, Collection $documentTypes, CarbonImmutable $now): void
     {
         $types = collect(self::DOCUMENT_NAMES)->map(fn (string $name) => $documentTypes[$name])->values();
+        $studentUsers = collect();
+        foreach ($studentIds->chunk(self::BATCH_SIZE) as $chunk) {
+            $studentUsers = $studentUsers->union(DB::table('students')->whereIn('id', $chunk->all())->pluck('user_id', 'id'));
+        }
+        $reviewer = DB::table('registrar_staff')->join('users', 'users.id', '=', 'registrar_staff.user_id')
+            ->where('users.status', 'active')->orderBy('users.id')->value('users.id');
         $rows = [];
+        $uploads = [];
 
         foreach ($studentIds as $offset => $studentId) {
             $documentCount = 3;
@@ -523,18 +628,41 @@ class LargeDatasetSeeder extends Seeder
             for ($documentOffset = 0; $documentOffset < $documentCount; $documentOffset++) {
                 $documentType = $types[($offset + $documentOffset) % $types->count()];
                 $available = $offset < 250 || (($offset + $documentOffset) % 4 !== 0);
-                $rows[] = [
+                $row = [
                     'student_id' => $studentId,
                     'document_type_id' => $documentType->id,
                     'document_storage_location_id' => null,
                     'file_path' => null,
                     'verification_status' => $available ? 'verified' : 'pending',
+                    'verification_version' => 1,
                     'availability_status' => $available ? 'available' : 'missing',
                     'remarks' => $available ? 'Verified student record.' : 'Awaiting supporting document.',
                     'submitted_date' => $available ? $now->subDays(($offset * 7 + $documentOffset) % 1_000)->toDateString() : null,
+                    'verified_at' => null,
+                    'verified_by_user_id' => null,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
+                $versions = $this->uploadedVersions($offset * $documentCount + $documentOffset, $documentType, (int) $studentId, $studentUsers[$studentId] ?? null, $reviewer, $now);
+                if ($versions !== []) {
+                    $latest = end($versions);
+                    $row = [...$row,
+                        'file_path' => $latest['file_path'],
+                        'verification_version' => $latest['version'],
+                        'verification_status' => $latest['verification_status'],
+                        'availability_status' => $latest['verification_status'] === 'verified' ? 'available' : $row['availability_status'],
+                        'remarks' => match ($latest['verification_status']) {
+                            'verified' => 'Verified student record.',
+                            'rejected' => 'A clearer copy was requested.',
+                            default => 'Uploaded copy waiting for review.',
+                        },
+                        'submitted_date' => CarbonImmutable::parse($latest['submitted_at'])->toDateString(),
+                        'verified_at' => $latest['verification_status'] === 'verified' ? $latest['reviewed_at'] : null,
+                        'verified_by_user_id' => $latest['verification_status'] === 'verified' ? $latest['reviewed_by_user_id'] : null,
+                    ];
+                    $uploads[$studentId.':'.$documentType->id] = $versions;
+                }
+                $rows[] = $row;
 
                 if (count($rows) >= self::BATCH_SIZE) {
                     DB::table('student_documents')->insert($rows);
@@ -547,7 +675,85 @@ class LargeDatasetSeeder extends Seeder
         }
 
         $this->registerChildren('student_documents', 'student_id', $studentIds);
-        $this->command?->info('Generated 30,000 student document records.');
+        $this->command?->info('Generated '.number_format(self::STUDENT_DOCUMENT_COUNT).' student document records.');
+        $this->seedDocumentSubmissions($studentIds, $uploads, $now);
+    }
+
+    /**
+     * Uploaded versions for Student Records' Document Submissions: about a third of the documents
+     * (never Birth Certificates, which that list leaves out) were uploaded by the student, the
+     * Registrar, or imported, over the last 60 days. Most are verified, some wait for review,
+     * some were sent back, and some were sent back and uploaded again as version 2.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function uploadedVersions(int $key, object $documentType, int $studentId, ?int $studentUserId, ?int $reviewer, CarbonImmutable $now): array
+    {
+        if ($documentType->document_name === 'Birth Certificate' || $key % 2 !== 0 || ! $reviewer) {
+            return [];
+        }
+        $n = intdiv($key, 2);
+        $source = match (true) {
+            $n % 10 < 7 => $studentUserId,
+            $n % 10 < 9 => $reviewer,
+            default => null,
+        };
+        $scenario = $source === null ? 19 : $n % 20;
+        $path = fn (int $version): string => sprintf('student-documents/%d/%d-%s/%s.%s', $studentId, $documentType->id,
+            Str::slug($documentType->document_name), Str::uuid(), $n % 4 === 0 ? 'jpg' : 'pdf');
+        $at = fn (int $daysAgo): CarbonImmutable => $now->subDays($daysAgo)->subHours($n % 9)->subMinutes(($n * 13) % 60)->startOfMinute();
+        $remark = self::RESUBMISSION_REMARKS[$n % count(self::RESUBMISSION_REMARKS)];
+        $version = fn (int $number, CarbonImmutable $submitted, string $status, ?CarbonImmutable $reviewed, ?string $note = null): array => [
+            'version' => $number, 'file_path' => $path($number), 'submitted_by_user_id' => $source,
+            'submitted_at' => $submitted, 'verification_status' => $status,
+            'reviewed_by_user_id' => $reviewed ? $reviewer : null, 'reviewed_at' => $reviewed, 'review_remark' => $note,
+        ];
+
+        if ($scenario <= 2) {
+            $first = $at(6 + ($n * 7) % 50);
+            $second = $first->addDays(3);
+
+            return [
+                $version(1, $first, 'rejected', $first->addDay(), $remark),
+                $scenario === 0 ? $version(2, $second, 'pending', null) : $version(2, $second, 'verified', $second->addDay()),
+            ];
+        }
+        if ($scenario <= 7) {
+            return [$version(1, $at($n % 14), 'pending', null)];
+        }
+        if ($scenario === 8) {
+            $submitted = $at(3 + $n % 30);
+
+            return [$version(1, $submitted, 'rejected', $submitted->addDay(), $remark)];
+        }
+        $submitted = $at(4 + ($n * 7) % 56);
+
+        return [$version(1, $submitted, 'verified', $source === null ? $submitted : $submitted->addDays(1 + $n % 3))];
+    }
+
+    /** @param array<string, list<array<string, mixed>>> $uploads keyed by "student_id:document_type_id" */
+    private function seedDocumentSubmissions(Collection $studentIds, array $uploads, CarbonImmutable $now): void
+    {
+        $rows = [];
+        $documentIds = collect();
+        foreach ($studentIds->chunk(self::BATCH_SIZE) as $chunk) {
+            foreach (DB::table('student_documents')->whereIn('student_id', $chunk->all())->get(['id', 'student_id', 'document_type_id']) as $document) {
+                foreach ($uploads[$document->student_id.':'.$document->document_type_id] ?? [] as $upload) {
+                    $rows[] = [...$upload, 'student_document_id' => $document->id, 'created_at' => $now, 'updated_at' => $now];
+                    $documentIds->push($document->id);
+                }
+                if (count($rows) >= self::BATCH_SIZE) {
+                    $this->insertBatches('student_document_submissions', $rows);
+                    $rows = [];
+                }
+            }
+        }
+        if ($rows !== []) {
+            $this->insertBatches('student_document_submissions', $rows);
+        }
+        $this->registerChildren('student_document_submissions', 'student_document_id', $documentIds->unique()->values());
+        $this->generatedSubmissionCount = count(array_merge(...array_values($uploads ?: [[]])));
+        $this->command?->info('Generated '.number_format($this->generatedSubmissionCount).' uploaded document versions for Document Submissions.');
     }
 
     /**
@@ -625,7 +831,7 @@ class LargeDatasetSeeder extends Seeder
         }
 
         $this->registerChildren('document_requests', 'student_id', $studentIds);
-        $this->command?->info('Generated 50,000 document requests with current workflow statuses.');
+        $this->command?->info('Generated '.number_format(self::DOCUMENT_REQUEST_COUNT).' document requests with current workflow statuses.');
     }
 
     /**
@@ -690,7 +896,7 @@ class LargeDatasetSeeder extends Seeder
         $this->seedStatusChanges($requestIds, $registrarIds, $now);
         $this->registerChildren('appointments', 'student_id', $studentIds);
         $this->registerChildren('document_request_status_changes', 'document_request_id', $requestIds);
-        $this->command?->info('Generated 20,000 date-only appointments. Active queue date: '.$activeDates[0]->toDateString().'.');
+        $this->command?->info('Generated '.number_format(self::APPOINTMENT_COUNT).' date-only appointments. Active queue date: '.$activeDates[0]->toDateString().'.');
     }
 
     /** @param array<int, array<string, mixed>> $rows */
@@ -715,6 +921,7 @@ class LargeDatasetSeeder extends Seeder
             'requests' => $this->countForStudents('document_requests', $studentIds),
             'appointments' => $this->countForStudents('appointments', $studentIds),
             'record_locations' => $this->countForStudents('student_record_locations', $studentIds),
+            'submissions' => $this->countSubmissionsForStudents($studentIds),
         ];
         $expected = [
             'users' => self::STUDENT_COUNT,
@@ -724,11 +931,25 @@ class LargeDatasetSeeder extends Seeder
             'requests' => self::DOCUMENT_REQUEST_COUNT,
             'appointments' => self::APPOINTMENT_COUNT,
             'record_locations' => self::STUDENT_COUNT,
+            'submissions' => $this->generatedSubmissionCount,
         ];
 
         if ($counts !== $expected) {
             throw new LogicException('Large dataset count verification failed: '.json_encode($counts, JSON_THROW_ON_ERROR));
         }
+    }
+
+    /** @param Collection<int, int> $studentIds */
+    private function countSubmissionsForStudents(Collection $studentIds): int
+    {
+        $count = 0;
+        foreach ($studentIds->chunk(self::BATCH_SIZE) as $chunk) {
+            $count += DB::table('student_document_submissions')
+                ->join('student_documents', 'student_documents.id', '=', 'student_document_submissions.student_document_id')
+                ->whereIn('student_documents.student_id', $chunk->all())->count();
+        }
+
+        return $count;
     }
 
     /** @param Collection<int, int> $studentIds */
@@ -793,6 +1014,47 @@ class LargeDatasetSeeder extends Seeder
             $sequence % 100 < 99 => 'transferred',
             default => 'dropped',
         };
+    }
+
+    /** Every generated Student and Professor account signs in with this password (local/test data only). */
+    public const DEFAULT_ACCOUNT_PASSWORD = 'pass1234';
+
+    /**
+     * The hashed password for every generated account: VALIDATION_DATA_PASSWORD when set, otherwise
+     * DEFAULT_ACCOUNT_PASSWORD. The seeder refuses production, so these known passwords stay in test data.
+     */
+    public static function validationPassword(): string
+    {
+        $plain = env('VALIDATION_DATA_PASSWORD');
+        if ($plain === null || $plain === '') {
+            $plain = self::DEFAULT_ACCOUNT_PASSWORD;
+        }
+        if (! is_string($plain) || strlen($plain) < 8) {
+            throw new LogicException('VALIDATION_DATA_PASSWORD must contain at least 8 characters.');
+        }
+
+        return Hash::make($plain);
+    }
+
+    /**
+     * With VALIDATION_DATA_EMAIL set (e.g. tester@gmail.com), every generated account gets its own
+     * plus-address of that inbox (tester+s26-00001@gmail.com), so all their mail reaches one tester
+     * while each address stays unique. Unset, generated accounts keep undeliverable example.test addresses.
+     */
+    public static function validationEmail(string $tag): ?string
+    {
+        $inbox = env('VALIDATION_DATA_EMAIL');
+        if ($inbox === null || $inbox === '') {
+            return null;
+        }
+        $inbox = strtolower(trim((string) $inbox));
+        if (! filter_var($inbox, FILTER_VALIDATE_EMAIL) || str_contains($inbox, '+')) {
+            throw new LogicException('VALIDATION_DATA_EMAIL must be a plain email address without a "+" tag.');
+        }
+        [$local, $domain] = explode('@', $inbox, 2);
+        $tag = trim((string) preg_replace('/[^a-z0-9-]+/', '-', strtolower($tag)), '-');
+
+        return "{$local}+{$tag}@{$domain}";
     }
 
     private function requestStatus(int $sequence): string
@@ -891,7 +1153,7 @@ class LargeDatasetSeeder extends Seeder
      *     profile_photo: string
      * }>
      */
-    private function studentIdentities(Generator $faker): array
+    private function studentIdentities(Generator $faker, Collection $programContexts): array
     {
         $batchSequences = ['22' => 0, '23' => 0, '24' => 0, '25' => 0, '26' => 0];
         $batchForYearLevel = [1 => '26', 2 => '25', 3 => '24', 4 => '23'];
@@ -910,7 +1172,8 @@ class LargeDatasetSeeder extends Seeder
         $identities = [];
 
         for ($sequence = 1; $sequence <= self::STUDENT_COUNT; $sequence++) {
-            $yearLevel = 1 + (($sequence - 1) % 4);
+            $context = $programContexts[($sequence - 1) % $programContexts->count()];
+            $yearLevel = $context->year_level;
             $batch = $sequence % 20 === 0 ? '22' : $batchForYearLevel[$yearLevel];
             $gender = $sequence % 2 === 0 ? 'Female' : 'Male';
             $firstNames = $gender === 'Male' ? self::MALE_FIRST_NAMES : self::FEMALE_FIRST_NAMES;
@@ -938,11 +1201,15 @@ class LargeDatasetSeeder extends Seeder
                 $usernameSequence++;
             } while (isset($usedUsernames[$username]));
 
+            $email = self::validationEmail('s'.$studentNumber);
+            if ($email !== null && isset($usedEmails[$email])) {
+                throw new LogicException("Generated email {$email} already belongs to another account; no existing record will be overwritten.");
+            }
             $emailSequence = 1;
-            do {
-                $email = $identityBase.($emailSequence === 1 ? '' : $emailSequence).'@cdm.edu.ph';
+            while ($email === null || isset($usedEmails[$email])) {
+                $email = $identityBase.($emailSequence === 1 ? '' : $emailSequence).'@example.test';
                 $emailSequence++;
-            } while (isset($usedEmails[$email]));
+            }
 
             $usedStudentNumbers[$studentNumber] = true;
             $usedUsernames[$username] = true;
@@ -952,6 +1219,8 @@ class LargeDatasetSeeder extends Seeder
                 'sequence' => $sequence,
                 'batch' => $batch,
                 'year_level' => $yearLevel,
+                'course_id' => $context->course_id,
+                'curriculum_id' => $context->curriculum_id,
                 'student_number' => $studentNumber,
                 'username' => $username,
                 'email' => $email,

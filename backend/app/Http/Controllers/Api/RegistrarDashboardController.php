@@ -7,11 +7,10 @@ use App\Models\Appointment;
 use App\Models\DocumentRequest;
 use App\Models\Student;
 use App\Models\StudentRecordLocation;
-use Illuminate\Database\Eloquent\Builder;
+use App\Services\StudentRecords\StudentRecordRequirementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 class RegistrarDashboardController extends Controller
 {
@@ -19,21 +18,21 @@ class RegistrarDashboardController extends Controller
 
     private const RECENT_LIMIT = 8;
 
-    public function __invoke(): JsonResponse
+    public function __invoke(StudentRecordRequirementService $requirements): JsonResponse
     {
         $today = Carbon::now(self::BUSINESS_TIMEZONE)->toDateString();
+        $unresolvedStudents = $requirements->unresolvedStudentCount();
 
         $summary = [
-            'total_students' => $this->operational(Student::query())->count(),
-            'pending_document_requests' => $this->operational(DocumentRequest::query(), 'student_id')->where('status', 'pending')->count(),
-            'todays_appointments' => $this->operational(Appointment::query(), 'student_id')->whereDate('appointment_date', $today)->count(),
-            'students_without_record_location' => $this->operational(Student::query())->whereDoesntHave('physicalRecordLocation')->count(),
-            'students_with_missing_documents' => $this->operational(Student::query())
-                ->whereHas('documents', fn ($query) => $query->where('availability_status', 'missing'))
-                ->count(),
+            'total_students' => Student::query()->count(),
+            'pending_document_requests' => DocumentRequest::query()->where('status', 'pending')->count(),
+            'todays_appointments' => Appointment::query()->whereDate('appointment_date', $today)->count(),
+            'students_without_record_location' => Student::query()->whereDoesntHave('physicalRecordLocation')->count(),
+            'students_with_unresolved_requirements' => $unresolvedStudents,
+            'students_with_missing_documents' => $unresolvedStudents, // Compatibility with existing clients.
         ];
 
-        $appointments = $this->operational(Appointment::query(), 'student_id')
+        $appointments = Appointment::query()
             ->select([
                 'id', 'student_id', 'document_request_id', 'appointment_date', 'appointment_time',
                 'purpose', 'status', 'created_at', 'updated_at',
@@ -65,7 +64,7 @@ class RegistrarDashboardController extends Controller
 
     private function recentActivity(): Collection
     {
-        $requests = $this->operational(DocumentRequest::query(), 'student_id')
+        $requests = DocumentRequest::query()
             ->select([
                 'id', 'student_id', 'document_type_id', 'status', 'created_at', 'updated_at',
                 'approved_at', 'completed_at', 'rejected_at', 'cancelled_at',
@@ -80,7 +79,7 @@ class RegistrarDashboardController extends Controller
             ->get()
             ->map(fn (DocumentRequest $request): array => $this->requestActivity($request));
 
-        $appointments = $this->operational(Appointment::query(), 'student_id')
+        $appointments = Appointment::query()
             ->select(['id', 'student_id', 'document_request_id', 'status', 'created_at', 'updated_at'])
             ->with([
                 ...$this->studentRelations(),
@@ -93,7 +92,7 @@ class RegistrarDashboardController extends Controller
             ->get()
             ->map(fn (Appointment $appointment): array => $this->appointmentActivity($appointment));
 
-        $locations = $this->operational(StudentRecordLocation::query(), 'student_id')
+        $locations = StudentRecordLocation::query()
             ->select(['id', 'student_id', 'cabinet_slot_id', 'created_at', 'updated_at'])
             ->with([
                 ...$this->studentRelations(),
@@ -220,13 +219,4 @@ class RegistrarDashboardController extends Controller
         ];
     }
 
-    private function operational(Builder $query, string $studentColumn = 'id'): Builder
-    {
-        return $query->whereNotIn($query->qualifyColumn($studentColumn), DB::table('generated_data_records as generated_students')
-            ->join('students as fixture_students', 'fixture_students.id', '=', 'generated_students.record_id')
-            ->select('fixture_students.id')
-            ->whereColumn('fixture_students.created_at', 'generated_students.record_created_at')
-            ->whereIn('generated_students.dataset_key', ['school-demo-v2', 'school-demo-v1'])
-            ->where('generated_students.record_type', 'students'));
-    }
 }

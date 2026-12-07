@@ -178,6 +178,9 @@ class EnrollmentWorkflowController extends Controller
         if (in_array($action, ['submit', 'approve', 'reject', 'cancel'])) {
             $rules['confirmed'] = 'required|accepted';
         }
+        if ($action === 'approve') {
+            $rules['documents_reviewed'] = 'sometimes|accepted';
+        }
         $input = $r->validate($rules);
         $input['version'] = (int) $input['version'];
 

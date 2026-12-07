@@ -13,6 +13,7 @@ import { useAuthStore } from '../stores/authStore'
 import { useNavigationStore } from '../stores/navigation'
 import { useStudentProfileStore } from '../stores/studentProfile'
 import { apiClient } from '../services/apiClient'
+import { menuPaths, prefetchScreens } from '../services/routePrefetch'
 
 const route = useRoute()
 const router = useRouter()
@@ -81,6 +82,17 @@ watch(() => route.path, () => {
 watch(accountKey, restore)
 watch(mobileOpen, open => document.documentElement.classList.toggle('website-navigation-open', open))
 
+// A thin bar at the top shows that a tap was received while the next screen opens.
+const routeLoading = ref(false)
+let routeLoadingTimer
+let navigating = false
+const stopRouteLoading = () => { navigating = false; window.clearTimeout(routeLoadingTimer); routeLoading.value = false }
+const removeRouteStart = router.beforeEach((to, from) => {
+  if (to.path !== from.path) { navigating = true; window.clearTimeout(routeLoadingTimer); routeLoadingTimer = window.setTimeout(() => { routeLoading.value = true }, 120) }
+})
+const removeRouteEnd = router.afterEach(stopRouteLoading)
+const removeRouteError = router.onError(stopRouteLoading)
+
 onMounted(() => {
   document.documentElement.classList.add('website-ui-2-client', 'website-academic-client')
   desktopMedia = window.matchMedia(WEBSITE_DESKTOP_QUERY)
@@ -88,8 +100,16 @@ onMounted(() => {
   desktopMedia.addEventListener?.('change', handleViewport)
   window.addEventListener('keydown', handleEscape)
   restore()
+  // Once the first screen is ready, load the other menu screens' code in idle time.
+  router.isReady().then(() => window.setTimeout(() => {
+    prefetchScreens(router, menuPaths(modules.value.flatMap(module => module.destinations?.length ? module.destinations : [module])), { isBusy: () => navigating })
+  }, 2500))
 })
 onBeforeUnmount(() => {
+  stopRouteLoading()
+  removeRouteStart()
+  removeRouteEnd()
+  removeRouteError()
   document.documentElement.classList.remove('website-ui-2-client', 'website-academic-client', 'website-navigation-open')
   desktopMedia?.removeEventListener?.('change', handleViewport)
   window.removeEventListener('keydown', handleEscape)
@@ -99,6 +119,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="website-ui-2-shell website-academic-shell" :class="{ 'navigation-collapsed': navigationCollapsed }">
+    <div v-if="routeLoading" class="route-progress" role="progressbar" aria-label="Opening page"><span></span></div>
     <StepUpAuthModal />
     <WebsiteNavigationRail :modules="modules" :active-route-name="route.name" :collapsed="navigationCollapsed" @toggle-collapse="toggleNavigation" />
     <WebsiteMobileNavigation ref="mobileNavigation" :modules="modules" :open="mobileOpen" :active-route-name="route.name" @close="closeMobile" />
@@ -142,6 +163,9 @@ onBeforeUnmount(() => {
 .website-route-stage { display: grid; grid-template-columns: minmax(0,1fr); align-items: start; width: 100%; min-width: 0; min-height: calc(100dvh - 72px); overflow-x: clip; }
 .website-route-view { grid-area: 1 / 1; width: 100%; max-width: 100%; min-width: 0; min-height: calc(100dvh - 72px); padding: clamp(22px,3vw,42px); }
 .website-route-enter-active,.website-route-leave-active { transition: opacity 150ms ease; }
+.route-progress { position: fixed; inset: 0 0 auto; z-index: 120; height: 3px; overflow: hidden; pointer-events: none; background: color-mix(in srgb, var(--website-emerald, #059669) 18%, transparent); }
+.route-progress span { display: block; width: 40%; height: 100%; border-radius: 3px; background: var(--website-emerald, #059669); animation: route-progress 900ms cubic-bezier(.4,0,.2,1) infinite; will-change: transform; }
+@keyframes route-progress { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 .website-route-leave-active { pointer-events: none; }
 .website-route-enter-from,.website-route-leave-to { opacity: 0; }
 @media (max-width: 900px) {
@@ -150,7 +174,7 @@ onBeforeUnmount(() => {
   .website-route-view { min-height: calc(100dvh - 64px); padding: 20px max(16px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left)); }
 }
 @media (max-width: 480px) { .website-route-view { padding-top: 16px; } }
-@media (prefers-reduced-motion: reduce) { .website-shell-content,.website-route-enter-active,.website-route-leave-active { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .website-shell-content,.website-route-enter-active,.website-route-leave-active { transition: none; } .route-progress span { animation: none; width: 100%; opacity: .6; } }
 :global(html.website-navigation-open),:global(html.website-navigation-open body) { overflow: hidden; overscroll-behavior: none; }
 </style>
 

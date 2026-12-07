@@ -1,0 +1,3 @@
+student_number,first_name,middle_name,last_name,enrollment_email,course_code,curriculum_code,year_level,student_status,admission_date,gender,record_reference
+26-99101,Cara,,Reyes,cara.reyes@example.test,BSIT,BSIT-2026,1,regular,2026-08-01,Female,DEMO-ACCESS-001
+26-99102,David,,Lim,david.lim@example.test,BSIT,BSIT-2026,1,regular,2026-08-01,Male,DEMO-ACCESS-002

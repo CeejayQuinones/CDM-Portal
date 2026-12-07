@@ -118,16 +118,29 @@ class DocumentRequestWorkflowService
         return ['request' => $approved, 'email_delivered' => $delivered];
     }
 
-    public function verify(string $code, RegistrarStaff $staff): DocumentRequest
+    public function verify(string $code, RegistrarStaff $staff, bool $earlyReleaseConfirmed = false, bool $documentReadyConfirmed = false): DocumentRequest
     {
-        return DB::transaction(function () use ($code, $staff): DocumentRequest {
+        return DB::transaction(function () use ($code, $staff, $earlyReleaseConfirmed, $documentReadyConfirmed): DocumentRequest {
             $request = DocumentRequest::query()->where('verification_code_lookup', $this->lookup($code))->lockForUpdate()->first();
             abort_unless($request && $request->status === 'approved' && Hash::check($code, $request->verification_code_hash), 422, 'The verification code is invalid.');
             abort_if($request->code_verified_at, 422, 'This verification code has already been used.');
             $appointment = Appointment::query()->where('document_request_id', $request->id)->where('status', 'confirmed')->lockForUpdate()->first();
-            abort_unless($appointment && $appointment->appointment_date->isSameDay(CarbonImmutable::now(self::BUSINESS_TIMEZONE)), 422, 'This code is not valid for an appointment today.');
+            abort_unless($appointment, 422, 'This code has no confirmed appointment.');
+            $today = CarbonImmutable::now(self::BUSINESS_TIMEZONE)->toDateString();
+            $appointmentDate = $appointment->appointment_date->toDateString();
+            abort_if($appointmentDate < $today, 422, 'This appointment date has passed. Reschedule the request before release.');
+            $earlyRelease = $appointmentDate > $today;
+            if ($earlyRelease && ! ($earlyReleaseConfirmed && $documentReadyConfirmed)) {
+                // A valid future code can be inspected, but is not consumed until
+                // the registrar explicitly confirms both the date exception and readiness.
+                return $request->fresh(['student.user.profile', 'documentType', 'activeAppointment'])
+                    ->setAttribute('requires_early_release_confirmation', true);
+            }
             $request->update(['code_verified_at' => now(), 'registrar_staff_id' => $staff->id]);
-            $this->audit($request, $staff, 'approved', 'approved', 'code_verified');
+            $this->audit(
+                $request, $staff, 'approved', 'approved', $earlyRelease ? 'code_verified_early' : 'code_verified',
+                $earlyRelease ? 'Registrar confirmed document ready and early release before the scheduled appointment on '.$appointmentDate.'.' : null,
+            );
 
             return $request->fresh(['student.user.profile', 'documentType', 'activeAppointment']);
         });

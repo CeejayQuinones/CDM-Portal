@@ -487,10 +487,25 @@ class ProfessorSubjectAssignmentTest extends TestCase
             'room' => 'Room 101',
             'meetings' => [['day' => 'Monday', 'start_time' => '09:00', 'end_time' => '10:00']],
         ])->assertCreated();
+        $registrar = auth()->user();
+
+        // Professors only see a schedule once the Registrar publishes it.
+        Sanctum::actingAs($professor->user);
+        $this->withHeader('X-CDM-Client', 'web')->getJson('/api/enrollment/academic/professor/timetable')
+            ->assertOk()->assertJsonPath('data.0.id', $offering->id)
+            ->assertJsonPath('data.0.schedule_status', 'pending')
+            ->assertJsonCount(0, 'data.0.meetings');
+
+        Sanctum::actingAs($registrar);
+        $this->withHeader('X-CDM-Client', 'desktop')->postJson("/api/enrollment/academic/schedules/{$offering->id}/publish", [
+            'version' => $offering->fresh()->version,
+            'confirmed' => true,
+        ])->assertOk()->assertJsonPath('data.publication_state', 'published');
 
         Sanctum::actingAs($professor->user);
         $this->withHeader('X-CDM-Client', 'web')->getJson('/api/enrollment/academic/professor/timetable')
             ->assertOk()->assertJsonPath('data.0.id', $offering->id)
+            ->assertJsonPath('data.0.schedule_status', 'scheduled')
             ->assertJsonPath('data.0.meetings.0.room', 'ROOM 101');
     }
 

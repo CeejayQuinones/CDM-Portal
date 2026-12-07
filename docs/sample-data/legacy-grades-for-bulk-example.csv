@@ -1,0 +1,3 @@
+student_number,academic_year,semester,subject_code,final_grade,remarks,credited_units,official_result,source_reference
+26-99101,2026-2027,First Semester,IT101,1.75,Passed,3,Passed,DEMO-ACCESS-GRADE-001
+26-99102,2026-2027,First Semester,IT102,2.00,Passed,3,Passed,DEMO-ACCESS-GRADE-002

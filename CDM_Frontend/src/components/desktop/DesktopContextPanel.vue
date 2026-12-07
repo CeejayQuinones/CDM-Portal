@@ -1,11 +1,13 @@
 <script setup>
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { badgeText } from '../../composables/usePetitionBadge'
 
 defineProps({
   module: { type: Object, required: true },
   route: { type: Object, required: true },
   overlay: { type: Boolean, default: false },
+  badges: { type: Object, default: () => ({}) },
 })
 defineEmits(['close'])
 
@@ -39,7 +41,9 @@ const active = (destination, route) =>
         :aria-current="active(destination, route) ? 'page' : undefined"
         @click="$emit('close')"
       >
-        <span>{{ destination.label }}</span><span aria-hidden="true">›</span>
+        <span>{{ destination.label }}</span>
+        <span v-if="badges[destination.name]" class="desktop-nav-badge">{{ badgeText(badges[destination.name]) }}<span class="desktop-nav-badge-label"> pending</span></span>
+        <span aria-hidden="true">›</span>
       </RouterLink>
     </nav>
   </aside>

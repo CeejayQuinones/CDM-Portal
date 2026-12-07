@@ -4,6 +4,7 @@ const destinationFromItem = item => ({
   path: item.path,
   activeRoutes: item.activeRoutes || [item.name],
   activeQuery: item.activeQuery,
+  shortcut: item.shortcut === true,
 })
 
 export function desktopModulesFromMenu(items = []) {
@@ -19,6 +20,8 @@ export function desktopModulesFromMenu(items = []) {
 }
 
 export const destinationContainsDesktopRoute = (destination, route) => {
+  // A shortcut links into another module's page and never claims that page as its own.
+  if (destination.shortcut) return false
   if (destination.name === route.name || destination.activeRoutes?.includes(route.name)) return true
   const [path, query = ''] = destination.path.split('?')
   if (path !== route.path) return false

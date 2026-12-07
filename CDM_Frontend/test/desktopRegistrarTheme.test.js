@@ -37,16 +37,16 @@ test('Registrar appearance switches immediately and restores for the same accoun
 
 test('Registrar desktop theme is scoped, and Settings uses the existing account operations', async () => {
   const [style, shell, settings, main] = await Promise.all([
-    read('src/assets/styles/desktop-ui-3.css'),
+    read('src/assets/styles/desktop-ledger.css'),
     read('src/layouts/DesktopAppShell.vue'),
     read('src/views/SettingsView.vue'),
     read('src/main.js'),
   ])
   assert.match(shell, /auth\.currentRole === 'Registrar Staff'/)
   assert.match(shell, /'registrar-workspace': registrarRail/)
-  assert.match(style, /html\.cdm-desktop-client\[data-student-theme='dark'\] \.registrar-workspace/)
-  assert.match(style, /html\.cdm-desktop-client\[data-student-theme='system'\] \.registrar-workspace/)
-  assert.match(style, /\.desktop-registrar-sidebar \{ background: var\(--desk-sidebar\)/)
+  assert.match(style, /html\.cdm-desktop-client:root\[data-student-theme='dark'\]/)
+  assert.match(style, /@media \(prefers-color-scheme: dark\) \{\s*html\.cdm-desktop-client:root\[data-student-theme='system'\]/)
+  assert.match(style, /\.desktop-registrar-sidebar \{[^}]*background: var\(--ledger-binding\)/)
   assert.match(settings, /authStore\.currentRole === ROLES\.REGISTRAR_STAFF/)
   assert.match(settings, /registrar-settings-workspace/)
   assert.match(settings, /const selectAppearance = \(\) =>/)
@@ -62,7 +62,7 @@ test('Registrar drawer is reachable at the Electron minimum width without changi
   const [electron, shell, style, settings] = await Promise.all([
     read('electron/main.cjs'),
     read('src/layouts/DesktopAppShell.vue'),
-    read('src/assets/styles/desktop-ui-3.css'),
+    read('src/assets/styles/desktop-ledger.css'),
     read('src/views/SettingsView.vue'),
   ])
   const minimumWidth = Number(electron.match(/minWidth:\s*(\d+)/)?.[1])
@@ -71,7 +71,7 @@ test('Registrar drawer is reachable at the Electron minimum width without changi
   assert.equal(minimumWidth, 960)
   assert.equal(drawerWidth, shellWidth)
   assert.ok(drawerWidth >= minimumWidth)
-  assert.match(style, /\.desktop-workspace-shell\.registrar-workspace \{ grid-template-columns: 272px minmax\(0, 1fr\)/)
+  assert.match(style, /\.desktop-workspace-shell\.registrar-workspace \{ grid-template-columns: 252px minmax\(0, 1fr\)/)
   assert.match(style, /\.registrar-workspace \.desktop-workspace-stage \{ grid-column: 1; \}/)
   assert.match(style, /\.desktop-workspace-content \{[^}]*min-width: 0;[^}]*overflow: auto;/)
   assert.match(settings, /\.registrar-settings-workspace \.layout \{ grid-template-columns: 220px minmax\(0, 1fr\)/)
@@ -80,16 +80,17 @@ test('Registrar drawer is reachable at the Electron minimum width without changi
 
 test('teleported Registrar dialogs inherit the account theme without changing other roles', async () => {
   const [style, records, physical, documents, requests] = await Promise.all([
-    read('src/assets/styles/desktop-ui-3.css'),
+    read('src/assets/styles/desktop-ledger.css'),
     read('src/modules/student-management/StudentRecordsView.vue'),
     read('src/modules/student-management/PhysicalRecordsView.vue'),
     read('src/modules/student-management/StudentDocumentsView.vue'),
     read('src/modules/document-request/DocumentRequestDialog.vue'),
   ])
-  const registrarRoot = "html.cdm-desktop-client:has(.desktop-workspace-shell.registrar-workspace)"
-  assert.ok(style.includes(registrarRoot))
-  assert.ok(style.includes(`html.cdm-desktop-client[data-student-theme='dark']:has(.desktop-workspace-shell.registrar-workspace)`))
-  assert.ok(style.includes(`html.cdm-desktop-client[data-student-theme='system']:has(.desktop-workspace-shell.registrar-workspace)`))
+  // Ledger tokens sit on the desktop document root, so dialogs teleported to <body> inherit them.
+  // Website and mobile clients never carry html.cdm-desktop-client, so they are unaffected.
+  assert.match(style, /html\.cdm-desktop-client:root \{[^}]*--ledger-paper:/)
+  assert.match(style, /html\.cdm-desktop-client:root\[data-student-theme='dark'\] \{[^}]*--ledger-paper:/)
+  assert.doesNotMatch(style, /^(?!html\.cdm-desktop-client|\s|\}|@|\/\*|\.desktop-|\.registrar-)[^\n]*\{/m)
   assert.match(style, /html\.cdm-desktop-client :is\(\.modal, \[role='dialog'\], \.en-dialog, \.request-detail-dialog\)/)
   for (const component of [records, physical, documents, requests]) assert.match(component, /<Teleport to="body">/)
   assert.match(documents, /class="image-viewer-backdrop"/)

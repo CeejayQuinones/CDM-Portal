@@ -35,6 +35,16 @@ test('today workspace verifies server-side before complete or cancel', () => {
   assert.match(appointments, /finalize\('cancel'\)/)
 })
 
+test('future appointment verification requires a visible registrar confirmation and document-ready check', () => {
+  assert.match(appointments, /result\.requires_early_release_confirmation/)
+  assert.match(appointments, /formatDateWithDay\(earlyReleaseCandidate\.active_appointment\?\.appointment_date\)/)
+  assert.match(appointments, /I confirm the requested document is ready for release today/)
+  assert.match(appointments, /:disabled="verifying \|\| !documentReadyConfirmed"/)
+  assert.match(appointments, /early_release_confirmed: true, document_ready_confirmed: true/)
+  assert.match(offline, /requires_early_release_confirmation:true/)
+  assert.match(offline, /body\.early_release_confirmed===true&&body\.document_ready_confirmed===true/)
+})
+
 test('availability is month scoped with persisted per-date overrides', () => {
   assert.match(service, /registrar\/appointment-availability\/calendar/)
   assert.match(service, /appointment-availability\/capacity/)

@@ -33,5 +33,6 @@
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="TURNSTILE_ENABLED" value="false" force="true"/>
+        <env name="VALIDATION_DATA_EMAIL" value="" force="true"/>
     </php>
 </phpunit>

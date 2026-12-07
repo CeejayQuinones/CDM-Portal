@@ -7,7 +7,11 @@ import { useAppointmentAvailabilityState } from './appointmentAvailabilityState'
 import { documentRequestService as api } from './documentRequestService'
 
 const appointments = ref([]), loading = ref(false), error = ref(''), message = ref('')
+// Approved requests released on a later date: shown so they are not mistaken for missing appointments.
+const upcoming = ref([]), upcomingTotal = ref(0)
+const byReleaseDate = (a, b) => String(a.appointment_date).localeCompare(String(b.appointment_date)) || String(a.appointment_time || '').localeCompare(String(b.appointment_time || ''))
 const code = ref(''), verifying = ref(false), verifiedRequest = ref(null), finalizing = ref(false), cancellationReason = ref('')
+const earlyReleaseCandidate = ref(null), documentReadyConfirmed = ref(false), earlyReleaseError = ref('')
 const resendingId = ref(null)
 const { isOpen: availabilityOpen, open: openAvailability, close: closeAvailability } = useAppointmentAvailabilityState()
 const month = ref(new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', timeZone: 'Asia/Manila' }).format(new Date()))
@@ -20,6 +24,7 @@ const closureDate = ref(''), closureReason = ref(''), savingBlock = ref(false)
 const today = () => new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Manila' }).format(new Date())
 const requestError = (err) => Object.values(err.response?.data?.errors || {}).flat()[0] || err.response?.data?.message || 'The request could not be completed.'
 const formatDate = (value) => value ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'long', timeZone: 'Asia/Manila' }).format(new Date(`${String(value).slice(0, 10)}T00:00:00+08:00`)) : 'Not assigned'
+const formatDateWithDay = (value) => value ? new Intl.DateTimeFormat('en-PH', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Manila' }).format(new Date(`${String(value).slice(0, 10)}T00:00:00+08:00`)) : 'Not assigned'
 const formatTime = (value) => {
   const time = String(value || '').slice(0, 5)
   if (!time) return 'Time not assigned'
@@ -61,14 +66,58 @@ const calendarSummary = computed(() => {
 
 async function refresh() {
   loading.value = true; error.value = ''
-  try { const result = await api.registrarAppointments({ group: 'today', date: today(), page: 1 }); appointments.value = result.data || result }
+  try {
+    const [result, later] = await Promise.all([
+      api.registrarAppointments({ group: 'today', date: today(), page: 1 }),
+      api.registrarAppointments({ group: 'upcoming', page: 1 }),
+    ])
+    appointments.value = result.data || result
+    upcoming.value = [...(later.data || later)].sort(byReleaseDate)
+    upcomingTotal.value = later.total ?? upcoming.value.length
+  }
   catch (err) { error.value = requestError(err) } finally { loading.value = false }
 }
 async function verify() {
   if (!/^\d{6}$/.test(code.value)) { error.value = 'Enter exactly 6 digits.'; return }
-  verifying.value = true; error.value = ''
-  try { verifiedRequest.value = await api.verifyCode(code.value); message.value = 'Code verified. Complete or cancel this request below.'; code.value = '' }
+  verifying.value = true; error.value = ''; message.value = ''
+  try {
+    const result = await api.verifyCode(code.value)
+    if (result.requires_early_release_confirmation) {
+      verifiedRequest.value = null
+      earlyReleaseCandidate.value = result
+      documentReadyConfirmed.value = false
+      earlyReleaseError.value = ''
+      return
+    }
+    verifiedRequest.value = result
+    message.value = 'Code verified. Complete or cancel this request below.'
+    code.value = ''
+    await refresh()
+  }
   catch (err) { verifiedRequest.value = null; error.value = requestError(err) } finally { verifying.value = false }
+}
+function closeEarlyRelease() {
+  if (verifying.value) return
+  earlyReleaseCandidate.value = null
+  documentReadyConfirmed.value = false
+  earlyReleaseError.value = ''
+}
+async function confirmEarlyRelease() {
+  if (!earlyReleaseCandidate.value || !documentReadyConfirmed.value || verifying.value) return
+  verifying.value = true; earlyReleaseError.value = ''
+  try {
+    const result = await api.verifyCode(code.value, { early_release_confirmed: true, document_ready_confirmed: true })
+    if (result.requires_early_release_confirmation) {
+      earlyReleaseError.value = 'Early release was not confirmed. Please check the appointment and try again.'
+      return
+    }
+    verifiedRequest.value = result
+    message.value = 'Early verification recorded. Complete or cancel this request below.'
+    code.value = ''
+    earlyReleaseCandidate.value = null
+    documentReadyConfirmed.value = false
+    await refresh()
+  } catch (err) { earlyReleaseError.value = requestError(err) } finally { verifying.value = false }
 }
 async function finalize(action) {
   if (action === 'cancel' && !cancellationReason.value.trim()) { error.value = 'Enter a cancellation reason.'; return }
@@ -78,6 +127,7 @@ async function finalize(action) {
     appointments.value = appointments.value.filter((item) => item.document_request_id !== verifiedRequest.value.id)
     message.value = action === 'complete' ? 'Request completed and moved to History.' : 'Request cancelled and moved to History.'
     verifiedRequest.value = null; cancellationReason.value = ''
+    await refresh()
   } catch (err) { error.value = requestError(err) } finally { finalizing.value = false }
 }
 async function resend(appointment) {
@@ -241,16 +291,45 @@ onMounted(refresh)
     </article></Transition>
   </section>
 
+  <DocumentRequestDialog v-if="earlyReleaseCandidate" labelledby="early-release-title" :busy="verifying" :close-on-backdrop="false" @cancel="closeEarlyRelease">
+    <div class="early-release-confirmation">
+      <p class="page-kicker">Appointment date exception</p>
+      <h2 id="early-release-title">Allow release before the appointment?</h2>
+      <p class="early-release-warning">This request is booked for <strong>{{ formatDateWithDay(earlyReleaseCandidate.active_appointment?.appointment_date) }}</strong>, not today ({{ formatDateWithDay(today()) }}).</p>
+      <dl class="early-release-summary">
+        <div><dt>Student</dt><dd>{{ studentName(earlyReleaseCandidate) }}</dd></div>
+        <div><dt>Request</dt><dd>{{ earlyReleaseCandidate.request_reference }} · {{ documentName(earlyReleaseCandidate) }}</dd></div>
+      </dl>
+      <label class="early-release-ready"><input v-model="documentReadyConfirmed" type="checkbox" :disabled="verifying"><span>I confirm the requested document is ready for release today.</span></label>
+      <p v-if="earlyReleaseError" class="notice error" role="alert">{{ earlyReleaseError }}</p>
+      <div class="early-release-actions"><button type="button" class="secondary-action" :disabled="verifying" @click="closeEarlyRelease">Keep scheduled date</button><button type="button" class="primary-action" :disabled="verifying || !documentReadyConfirmed" @click="confirmEarlyRelease">{{ verifying ? 'Verifying…' : 'Allow early release' }}</button></div>
+      <small>Allowing this only verifies the claim code. Use Complete below after handing over the document.</small>
+    </div>
+  </DocumentRequestDialog>
+
   <section class="dr-panel appointment-main-table" aria-live="polite">
     <header class="release-queue-header"><div><p class="page-kicker">{{ formatDate(today()) }}</p><h2>Scheduled Today</h2></div><div class="appointment-heading-actions"><button type="button" class="secondary-action" @click="openAvailability">Configure availability</button><strong class="work-queue-count">{{ appointments.length }}</strong></div></header>
     <DocumentRequestAppointmentSkeleton v-if="loading" :rows="4" />
-    <p v-else-if="!appointments.length" class="empty">No approved appointments scheduled today.</p>
+    <p v-else-if="!appointments.length" class="empty">No approved appointments scheduled today. Approved requests appear here on their release date<template v-if="upcomingTotal">; {{ upcomingTotal }} {{ upcomingTotal === 1 ? 'is' : 'are' }} scheduled for later dates below</template>.</p>
     <TransitionGroup v-else name="appointment-row" tag="div" class="work-queue-list"><article v-for="appointment in appointments" :key="appointment.id" class="release-request-row">
       <div class="release-request-summary"><strong>{{ studentName(appointment) }}</strong><span>{{ appointment.student?.student_number }}</span><span class="badge" :class="appointment.document_request?.code_verified_at ? 'approved' : appointment.status">{{ appointment.document_request?.code_verified_at ? 'Verified' : formatStatus(appointment.status) }}</span></div>
       <div class="release-request-document"><small>Document</small><strong>{{ documentName(appointment) }}</strong></div>
       <div class="release-request-schedule"><small>Appointment</small><strong>{{ formatDate(appointment.appointment_date) }}</strong><span>{{ appointment.service_window || 'Window not assigned' }} · {{ formatTime(appointment.appointment_time) }}</span></div>
       <div class="release-request-actions"><button v-if="!appointment.document_request?.code_verified_at" class="secondary-action" :disabled="resendingId === appointment.document_request_id" @click="resend(appointment)">{{ resendingId === appointment.document_request_id ? 'Sending…' : 'Resend Claim Code' }}</button><span v-else class="release-verified-copy">Code verified</span></div>
     </article></TransitionGroup>
+  </section>
+
+  <section class="dr-panel appointment-main-table appointment-upcoming" aria-labelledby="upcoming-releases-title">
+    <header class="release-queue-header"><div><h2 id="upcoming-releases-title">Upcoming releases</h2><p class="appointment-upcoming-note">Approved requests booked after today, earliest first.</p></div><strong class="work-queue-count">{{ upcomingTotal }}</strong></header>
+    <DocumentRequestAppointmentSkeleton v-if="loading" :rows="2" />
+    <p v-else-if="!upcoming.length" class="empty">No approved releases are scheduled after today.</p>
+    <div v-else class="work-queue-list"><article v-for="appointment in upcoming" :key="appointment.id" class="release-request-row">
+      <div class="release-request-summary"><strong>{{ studentName(appointment) }}</strong><span>{{ appointment.student?.student_number }}</span><span class="badge" :class="appointment.document_request?.code_verified_at ? 'approved' : appointment.status">{{ appointment.document_request?.code_verified_at ? 'Verified' : formatStatus(appointment.status) }}</span></div>
+      <div class="release-request-document"><small>Document</small><strong>{{ documentName(appointment) }}</strong></div>
+      <div class="release-request-schedule"><small>Appointment</small><strong>{{ formatDate(appointment.appointment_date) }}</strong><span>{{ appointment.service_window || 'Window not assigned' }} · {{ formatTime(appointment.appointment_time) }}</span></div>
+      <div class="release-request-actions"><button v-if="!appointment.document_request?.code_verified_at" class="secondary-action" :disabled="resendingId === appointment.document_request_id" @click="resend(appointment)">{{ resendingId === appointment.document_request_id ? 'Sending…' : 'Resend Claim Code' }}</button><span v-else class="release-verified-copy">Code verified</span></div>
+    </article></div>
+    <p v-if="!loading && upcomingTotal > upcoming.length" class="appointment-upcoming-note">Showing the first {{ upcoming.length }} of {{ upcomingTotal }}.</p>
   </section>
 
   <DocumentRequestDialog v-if="availabilityOpen" labelledby="capacity-title" panel-class="capacity-planner-modal" wide :busy="savingCapacity" @cancel="closeAvailability">
@@ -296,6 +375,7 @@ onMounted(refresh)
 
 <style scoped src="./documentRequest.css"></style>
 <style scoped>
+.early-release-confirmation{display:grid;gap:16px;padding:24px;max-width:560px;color:var(--text-primary,#193e29)}.early-release-confirmation .page-kicker,.early-release-confirmation h2,.early-release-confirmation p{margin:0}.early-release-confirmation h2{font-size:1.35rem;line-height:1.25}.early-release-warning{background:#fff8e9;border-left:3px solid #b78923;line-height:1.5;padding:12px 14px}.early-release-summary{display:grid;gap:8px;margin:0}.early-release-summary div{display:grid;gap:3px}.early-release-summary dt{color:var(--color-muted);font-size:.7rem;font-weight:800;text-transform:uppercase}.early-release-summary dd{margin:0;font-weight:700}.early-release-ready{align-items:flex-start;display:flex;gap:10px;line-height:1.4}.early-release-ready input{flex:none;margin-top:3px}.early-release-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.early-release-actions button{min-height:40px}.early-release-confirmation small{color:var(--color-muted);line-height:1.4}
 .window-capacity-editor{background:var(--bg-surface,#fff);border:1px solid #d5e1d7;border-radius:8px;display:grid;gap:12px;padding:16px}.window-capacity-editor h3{font-size:1rem;margin:0 0 4px}.window-capacity-editor p{color:var(--color-muted);font-size:.78rem;margin:0}.window-capacity-controls{align-items:end;display:flex;flex-wrap:wrap;gap:10px}.window-capacity-controls label{display:grid;flex:1 1 140px;font-size:.75rem;font-weight:800;gap:5px}.window-capacity-controls select,.window-capacity-controls input{background:var(--bg-surface,#fff);border:1px solid #bdcdbf;border-radius:6px;color:var(--text-primary,#193e29);font:inherit;min-height:38px;padding:6px 9px}.window-capacity-controls button{background:var(--color-dartmouth-green);border:0;border-radius:6px;color:#fff;cursor:pointer;font:inherit;font-size:.78rem;font-weight:800;min-height:38px;padding:8px 14px}.window-capacity-controls button:disabled{opacity:.5;cursor:not-allowed}
 .verification-panel{transition:border-color .22s ease,background-color .22s ease}.verification-panel.is-verified{border-color:rgba(38,166,91,.65)}
 .verified-details-enter-active,.verified-details-leave-active{transition:opacity .24s ease,transform .24s ease}.verified-details-enter-from,.verified-details-leave-to{opacity:0;transform:translateY(8px)}
@@ -365,4 +445,5 @@ onMounted(refresh)
 .availability-closure-form label { display: grid; font-size: .76rem; font-weight: 700; gap: 5px; }
 .availability-closure-form input { background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 7px; color: var(--text-primary); font: inherit; min-height: 36px; padding: 6px 9px; }
 @media(max-width: 640px) { .availability-closure-form { grid-template-columns: 1fr; } .appointment-heading-actions { flex-wrap: wrap; justify-content: flex-end; } }
+.appointment-upcoming{margin-top:16px}.appointment-upcoming-note{margin:4px 0 0;color:var(--text-secondary);font-size:.84rem}
 </style>

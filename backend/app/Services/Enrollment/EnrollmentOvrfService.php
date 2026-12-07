@@ -15,6 +15,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnrollmentOvrfService
 {
+    public function __construct(private EnrollmentSchedulePublication $publication) {}
+
     public function render(User $user, int $enrollmentId, string $disposition = 'inline'): Response
     {
         $actor = User::with('role')->whereKey($user->id)->firstOrFail();
@@ -36,6 +38,7 @@ class EnrollmentOvrfService
             'academicYear',
             'semester',
             'application.course.department',
+            'enrollmentSubjects' => fn ($query) => $query->whereIn('subject_status', ['enrolled', 'completed']),
             'enrollmentSubjects.subject',
             'enrollmentSubjects.teachingAssignment.section',
             'enrollmentSubjects.teachingAssignment.meetings',
@@ -66,38 +69,25 @@ class EnrollmentOvrfService
         $classification = $enrollment->application?->classification;
         $subjects = $enrollment->enrollmentSubjects->map(function ($enrollmentSubject) use ($schedules, $enrollment): array {
             $schedule = $enrollmentSubject->teachingAssignment ?: $schedules->get($enrollmentSubject->subject_id);
-            $meetings = $schedule?->meetings
-                ?->filter(fn ($meeting): bool => filled($meeting->day)
-                    && filled($meeting->start_time)
-                    && filled($meeting->end_time)
-                    && trim((string) $meeting->room) !== '')
-                ->map(fn ($meeting): array => [
-                    'day' => $meeting->day,
-                    'start_time' => $this->time($meeting->start_time),
-                    'end_time' => $this->time($meeting->end_time),
-                    'room' => trim((string) $meeting->room),
-                ])->values()->all() ?? [];
-            if ($meetings === [] && $schedule?->day && $schedule?->start_time && $schedule?->end_time && trim((string) $schedule?->room) !== '') {
-                $meetings[] = [
-                    'day' => $schedule->day,
-                    'start_time' => $this->time($schedule->start_time),
-                    'end_time' => $this->time($schedule->end_time),
-                    'room' => $schedule->room,
-                ];
-            }
-
-            $professorProfile = $schedule?->professor?->user?->profile;
+            $published = $this->publication->present($schedule);
+            $meetings = collect($published['meetings'] ?? [])->map(fn (array $meeting): array => [
+                'day' => $meeting['day'],
+                'start_time' => $this->time($meeting['start_time']),
+                'end_time' => $this->time($meeting['end_time']),
+                'room' => trim((string) $meeting['room']),
+            ])->all();
+            $professorProfile = data_get($published, 'professor.user.profile');
 
             return [
                 'code' => $enrollmentSubject->subject->subject_code,
                 'title' => $enrollmentSubject->subject->subject_name,
-                'section' => $schedule?->section?->section_name ?? $enrollment->section->section_name,
+                'section' => data_get($published, 'section.section_name') ?? $enrollment->section->section_name,
                 'units' => (float) $enrollmentSubject->subject->units,
                 'lecture_hours' => $enrollmentSubject->subject->lecture_hours,
                 'laboratory_hours' => $enrollmentSubject->subject->laboratory_hours,
                 'meetings' => $meetings,
                 'professor' => $professorProfile
-                    ? trim($professorProfile->first_name.' '.$professorProfile->last_name)
+                    ? trim(($professorProfile['first_name'] ?? '').' '.($professorProfile['last_name'] ?? ''))
                     : null,
             ];
         })->values();

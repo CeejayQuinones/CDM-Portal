@@ -44,6 +44,7 @@ class RegistrarDashboardTest extends TestCase
             'processing_fee' => 150,
             'processing_days' => 3,
             'requires_appointment' => true,
+            'student_uploadable' => true,
             'status' => 'active',
         ]);
 
@@ -123,7 +124,8 @@ class RegistrarDashboardTest extends TestCase
             ->assertJsonPath('data.summary.pending_document_requests', 1)
             ->assertJsonPath('data.summary.todays_appointments', 2)
             ->assertJsonPath('data.summary.students_without_record_location', 2)
-            ->assertJsonPath('data.summary.students_with_missing_documents', 1)
+            ->assertJsonPath('data.summary.students_with_missing_documents', 3)
+            ->assertJsonPath('data.summary.students_with_unresolved_requirements', 3)
             ->assertJsonCount(2, 'data.todays_appointments')
             ->assertJsonPath('data.todays_appointments.0.student_number', '26-02002')
             ->assertJsonPath('data.todays_appointments.0.document', 'Transcript of Records')
@@ -131,6 +133,8 @@ class RegistrarDashboardTest extends TestCase
             ->assertJsonMissing(['appointment_date' => '2026-08-27']);
 
         $this->assertLessThanOrEqual(8, count($response->json('data.recent_activity')));
+        $this->getJson('/api/student-records/productivity')->assertOk()
+            ->assertJsonPath('data.attention.requirements_students_total', 3);
     }
 
     public function test_admin_cannot_access_registrar_dashboard(): void
@@ -140,7 +144,35 @@ class RegistrarDashboardTest extends TestCase
         $this->getJson('/api/registrar/dashboard')->assertForbidden();
     }
 
-    public function test_dashboard_excludes_timestamp_verified_large_dataset_students_and_activity(): void
+    public function test_dashboard_and_student_records_share_the_same_unresolved_document_rule(): void
+    {
+        $student = $this->createStudent('26-04001', 'Shared', 'Rule');
+        $type = DocumentType::query()->create([
+            'document_name' => 'Shared checklist item', 'processing_fee' => 0,
+            'processing_days' => 1, 'requires_appointment' => false,
+            'student_uploadable' => true, 'status' => 'active',
+        ]);
+        $document = StudentDocument::query()->create([
+            'student_id' => $student->id, 'document_type_id' => $type->id,
+            'availability_status' => 'available', 'verification_status' => 'verified',
+            'file_path' => 'student-documents/verified-example.pdf',
+        ]);
+        Sanctum::actingAs($this->createRegistrar()->user);
+
+        $this->getJson('/api/registrar/dashboard')->assertOk()
+            ->assertJsonPath('data.summary.students_with_unresolved_requirements', 0);
+        $this->getJson('/api/student-records/productivity')->assertOk()
+            ->assertJsonPath('data.attention.requirements_students_total', 0);
+
+        $document->update(['file_path' => null]);
+        $this->getJson('/api/registrar/dashboard')->assertOk()
+            ->assertJsonPath('data.summary.students_with_unresolved_requirements', 1);
+        $this->getJson('/api/student-records/productivity')->assertOk()
+            ->assertJsonPath('data.attention.requirements_students_total', 1)
+            ->assertJsonPath('data.attention.requirements_total', 1);
+    }
+
+    public function test_dashboard_includes_validation_students_and_their_activity(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-08-26 09:30:00', 'Asia/Manila'));
         $this->createStudent('26-03001', 'Real', 'Student');
@@ -149,20 +181,22 @@ class RegistrarDashboardTest extends TestCase
             'dataset_key' => 'school-demo-v2', 'record_type' => 'students', 'record_id' => $fixture->id,
             'record_created_at' => $fixture->created_at, 'created_at' => now(), 'updated_at' => now(),
         ]);
-        $type = DocumentType::query()->create(['document_name' => 'Fixture document', 'processing_fee' => 0, 'processing_days' => 1, 'requires_appointment' => false, 'status' => 'active']);
+        $type = DocumentType::query()->create(['document_name' => 'Fixture document', 'processing_fee' => 0, 'processing_days' => 1, 'requires_appointment' => false, 'student_uploadable' => true, 'status' => 'active']);
         StudentDocument::query()->create(['student_id' => $fixture->id, 'document_type_id' => $type->id, 'availability_status' => 'missing', 'verification_status' => 'pending']);
         $request = DocumentRequest::query()->create(['student_id' => $fixture->id, 'document_type_id' => $type->id, 'quantity' => 1, 'total_fee' => 0, 'status' => 'pending', 'request_date' => '2026-08-26']);
         Appointment::query()->create(['student_id' => $fixture->id, 'document_request_id' => $request->id, 'appointment_date' => '2026-08-26', 'appointment_time' => '11:00', 'purpose' => 'Fixture', 'status' => 'pending', 'active_slot_key' => '2026-08-26 11:00']);
 
         Sanctum::actingAs($this->createRegistrar()->user);
         $this->getJson('/api/registrar/dashboard')->assertOk()
-            ->assertJsonPath('data.summary.total_students', 1)
-            ->assertJsonPath('data.summary.pending_document_requests', 0)
-            ->assertJsonPath('data.summary.todays_appointments', 0)
-            ->assertJsonPath('data.summary.students_without_record_location', 1)
-            ->assertJsonPath('data.summary.students_with_missing_documents', 0)
-            ->assertJsonCount(0, 'data.todays_appointments')
-            ->assertJsonCount(0, 'data.recent_activity');
+            ->assertJsonPath('data.summary.total_students', 2)
+            ->assertJsonPath('data.summary.pending_document_requests', 1)
+            ->assertJsonPath('data.summary.todays_appointments', 1)
+            ->assertJsonPath('data.summary.students_without_record_location', 2)
+            ->assertJsonPath('data.summary.students_with_missing_documents', 2)
+            ->assertJsonPath('data.summary.students_with_unresolved_requirements', 2)
+            ->assertJsonCount(1, 'data.todays_appointments')
+            ->assertJsonCount(2, 'data.recent_activity')
+            ->assertJsonFragment(['student_name' => 'Fixture Student']);
     }
 
     private function createStudent(string $number, string $firstName, string $lastName): Student

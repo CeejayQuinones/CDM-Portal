@@ -172,7 +172,7 @@ When the provider is disabled, incomplete, unavailable, times out, returns malfo
 Provider configuration is isolated under these environment variables:
 
 - `MONITORING_AI_ENABLED`
-- `MONITORING_AI_PROVIDER` (`openai`, `gemini`, or `ollama`)
+- `MONITORING_AI_PROVIDER` (`openai` or `ollama`)
 - `MONITORING_AI_MODEL`
 - `MONITORING_AI_BASE_URL`
 - `MONITORING_AI_API_KEY` (not required by local Ollama)

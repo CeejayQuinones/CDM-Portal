@@ -5,15 +5,14 @@ import { parseBulkAssessments } from '../src/modules/grading/bulkAssessmentParse
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
-test('bulk assessment parser supports pipe and tab formats with editable preview data', () => {
+test('legacy bulk assessment parser remains compatible but is not exposed in Professor Grade Entry', () => {
   const parsed = parseBulkAssessments('Quiz 1 | Quiz | 20\nLab 1\tActivity\t50', 3)
   assert.deepEqual(parsed.errors, [])
   assert.deepEqual(parsed.rows, [
     { label: 'Quiz 1', category: 'Quiz', max_score: 20, display_order: 3 },
     { label: 'Lab 1', category: 'Activity', max_score: 50, display_order: 4 },
   ])
-  assert.match(read('../src/modules/grading/GradingView.vue'), /addAssessmentsBulk/)
-  assert.match(read('../src/modules/grading/GradingView.vue'), /Parse &amp; Preview/)
+  assert.doesNotMatch(read('../src/modules/grading/GradingView.vue'), /addAssessmentsBulk|Parse &amp; Preview|Bulk Entry/)
 })
 
 test('bulk assessment parser reports malformed, unsupported, and duplicate rows', () => {

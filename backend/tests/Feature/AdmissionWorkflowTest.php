@@ -527,12 +527,18 @@ class AdmissionWorkflowTest extends TestCase
         $this->assertStringNotContainsString('correct_answer', json_encode($timeline));
         $this->assertStringNotContainsString('internal_reason', json_encode($timeline));
         $this->assertStringNotContainsString('selected_option', json_encode($timeline));
+        $csv = $this->get('/api/admission/registrar/history/export?format=csv&search=published')->assertOk()->getContent();
+        $this->assertStringContainsString('Result published', $csv);
+        $this->assertStringNotContainsString('Application created', $csv);
+        $this->assertStringNotContainsString('correct_answer', $csv);
+        $this->assertStringStartsWith('%PDF', $this->get('/api/admission/registrar/history/export?format=pdf')->assertOk()->getContent());
         $this->start();
         Sanctum::actingAs($this->registrar);
         $this->getJson('/api/admission/registrar/results?latest=0')->assertJsonPath('data.data.0.allowed_actions', []);
         foreach ([$this->guest, $this->user(Role::PROFESSOR), $this->user(Role::STUDENT)] as $user) {
             Sanctum::actingAs($user);
             $this->getJson('/api/admission/registrar/history')->assertForbidden();
+            $this->getJson('/api/admission/registrar/history/export?format=csv')->assertForbidden();
             $this->getJson('/api/admission/registrar/applicants/'.$a->id)->assertForbidden();
         }
     }

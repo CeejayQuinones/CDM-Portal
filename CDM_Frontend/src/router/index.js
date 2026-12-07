@@ -4,6 +4,7 @@ import { useAuthStore } from '../stores/authStore'
 import { ROLES, ROUTE_ROLES, canAccess, dashboardForRole } from '../config/accessControl'
 import { performanceMonitor } from '../services/performance/performanceMonitor'
 import { clientPlatform, isRoleAllowedOnClient } from '../config/clientPlatform'
+import { scrollPositionFor } from './scrollPosition'
 
 const AuthLayout = () => import('../layouts/AuthLayout.vue')
 const DashboardLayout = () => import('../layouts/DashboardLayout.vue')
@@ -19,6 +20,7 @@ const AdminDashboardView = () => import('../modules/dashboard/AdminDashboardView
 const SettingsView = () => import('../views/SettingsView.vue')
 const EnrollmentAcademicView = () => import('../modules/enrollment/EnrollmentAcademicView.vue')
 const EnrollmentSubjectManagement = () => import('../modules/enrollment/EnrollmentSubjectManagement.vue')
+const EnrollmentPetitionsView = () => import('../modules/enrollment/EnrollmentPetitionsView.vue')
 const EnrollmentView = () => import('../modules/enrollment/EnrollmentView.vue')
 const EnrollmentCourses = () => import('../modules/enrollment/EnrollmentCourses.vue')
 const EnrollmentCurriculum = () => import('../modules/enrollment/EnrollmentCurriculum.vue')
@@ -38,6 +40,7 @@ const StudentProfileView = () => import('../modules/student-management/StudentPr
 const StudentDocumentsView = () => import('../modules/student-management/StudentDocumentsView.vue')
 const PhysicalRecordsView = () => import('../modules/student-management/PhysicalRecordsView.vue')
 const StudentRecordReportsView = () => import('../modules/student-management/StudentRecordReportsView.vue')
+const DocumentSubmissionsView = () => import('../modules/student-management/DocumentSubmissionsView.vue')
 const RegistrarDashboardView = () => import('../modules/registrar-dashboard/RegistrarDashboardView.vue')
 const AccountProvisioningView = () => import('../modules/account-management/AccountProvisioningView.vue')
 const CampusNoticesView = () => import('../modules/campus-notices/CampusNoticesView.vue')
@@ -102,7 +105,7 @@ const routes = [
         path: 'professor/settings',
         name: 'professor-settings',
         component: SettingsView,
-        meta: { title: 'Professor Settings', roles: ROUTE_ROLES['professor-settings'], platforms: ['web'] },
+        meta: { title: 'Professor Settings', roles: ROUTE_ROLES['professor-settings'], platforms: ['web', 'mobile'] },
       }),
       protectedRoute({
         path: 'registrar/settings',
@@ -163,7 +166,9 @@ const routes = [
       protectedRoute({ path: 'enrollment/sections', name: 'enrollment-sections', component: EnrollmentAcademicView, meta: { title: 'Sections', roles: ROUTE_ROLES['enrollment-sections'] } }),
       protectedRoute({ path: 'enrollment/subject-management', name: 'enrollment-subject-management', component: EnrollmentSubjectManagement, meta: { title: 'Subjects', roles: ROUTE_ROLES['enrollment-subject-management'] } }),
       protectedRoute({ path: 'enrollment/scheduling', name: 'enrollment-scheduling', component: EnrollmentAcademicView, meta: { title: 'Scheduling', roles: ROUTE_ROLES['enrollment-scheduling'] } }),
+      protectedRoute({ path: 'enrollment/petitions', name: 'enrollment-petitions', component: EnrollmentPetitionsView, meta: { title: 'Subject Petitions', roles: ROUTE_ROLES['enrollment-petitions'] } }),
       protectedRoute({ path: 'enrollment/records', name: 'enrollment-records', component: EnrollmentAcademicView, meta: { title: 'Enrollment Records', roles: ROUTE_ROLES['enrollment-records'] } }),
+      protectedRoute({ path: 'enrollment/my-petitions', name: 'enrollment-my-petitions', component: EnrollmentAcademicView, meta: { title: 'Subject Petitions', roles: ROUTE_ROLES['enrollment-my-petitions'] } }),
       protectedRoute({ path: 'enrollment/subjects', name: 'enrollment-subjects', component: EnrollmentAcademicView, meta: { title: 'Subjects', roles: ROUTE_ROLES['enrollment-subjects'] } }),
       protectedRoute({ path: 'enrollment/schedule', name: 'enrollment-schedule', component: EnrollmentAcademicView, meta: { title: 'My Schedule', roles: ROUTE_ROLES['enrollment-schedule'] } }),
       protectedRoute({ path: 'enrollment/registration-documents', alias: 'enrollment/cor', name: 'enrollment-cor', component: EnrollmentAcademicView, meta: { title: 'Registration Documents', roles: ROUTE_ROLES['enrollment-cor'] } }),
@@ -199,6 +204,8 @@ const routes = [
         path: 'grading',
         name: 'grading',
         component: GradingView,
+        // The old embedded Professor Repository now lives only in Account Management.
+        beforeEnter: to => (to.query.view === 'professors' ? { name: 'professor-management' } : true),
         meta: { title: 'Grading', roles: ROUTE_ROLES.grading },
       }),
       protectedRoute({
@@ -280,6 +287,12 @@ const routes = [
         },
       }),
       protectedRoute({
+        path: 'student-management/submissions',
+        name: 'document-submissions',
+        component: DocumentSubmissionsView,
+        meta: { title: 'Document Submissions', roles: ROUTE_ROLES['document-submissions'] },
+      }),
+      protectedRoute({
         path: 'student-management/import',
         name: 'student-roster-import',
         component: StudentRosterImportView,
@@ -332,12 +345,23 @@ const routes = [
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
 
-const router = createRouter({ history: createWebHashHistory(), routes })
+const router = createRouter({ history: createWebHashHistory(), routes, scrollBehavior: scrollPositionFor })
+
+let watchingStartupCheck = false
 
 router.beforeEach(async (to) => {
   performanceMonitor.beginRoute(to.name || to.path)
   const authStore = useAuthStore()
+  const savedRole = authStore.currentRole
   await authStore.initialize()
+  if (!watchingStartupCheck) {
+    watchingStartupCheck = true
+    // The first screen may open from the saved account; if the server reports a different
+    // role or no account, send the reader to the right place.
+    Promise.resolve(authStore.whenAccountChecked?.()).then(() => {
+      if (savedRole && (!authStore.isAuthenticated || authStore.currentRole !== savedRole)) router.replace('/')
+    })
+  }
 
   if (to.matched.some((record) => record.meta.guestOnly) && authStore.isAuthenticated)
     return landingForRole(authStore.currentRole)

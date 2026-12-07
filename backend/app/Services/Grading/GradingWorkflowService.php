@@ -305,7 +305,7 @@ class GradingWorkflowService
                 }
                 abort_unless($sheet->status === 'approved', 409, 'Every scheduled grade sheet must still be Approved.');
                 $this->assertSnapshotValid($sheet);
-                $this->enrollmentSync->synchronize($sheet);
+                $this->enrollmentSync->synchronize($sheet, $executionActor);
                 $sheet->forceFill(['status' => 'published', 'published_at' => now(), 'published_by' => $executionActor->id, 'version' => $sheet->version + 1])->save();
                 $this->grading->audit($executionActor, 'grade_sheet.published', $sheet, null, ['release_schedule_id' => $locked->id, 'old_status' => 'approved', 'new_status' => 'published']);
             }

@@ -2,13 +2,32 @@ import { computed, onScopeDispose, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { apiClient } from '../services/apiClient'
 import { clearGradeRecoveryForAccount } from '../modules/grading/gradeDraftRecovery'
+import { clientPlatform } from '../config/clientPlatform'
+import {
+  clearLastActivity,
+  isSessionIdle,
+  rememberSignOutReason,
+  watchSessionActivity,
+  writeLastActivity,
+} from '../services/sessionActivity'
 
 const AUTH_STORAGE_KEY = 'cdm_portal_auth'
 const LOGIN_CHALLENGE_STORAGE_KEY = 'cdm_portal_login_challenge'
 
+// Website sign-ins expire after inactivity; the desktop app keeps only the server's token lifetime.
+const usesIdleTimeout = clientPlatform === 'web'
+
 const readStoredAuth = () => {
   try {
-    return JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY)) || {}
+    const stored = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY)) || {}
+    // A browser left closed past the idle limit opens signed out instead of restoring the old session.
+    if (usesIdleTimeout && stored.token && isSessionIdle(localStorage, stored.idleTimeoutMinutes)) {
+      localStorage.removeItem(AUTH_STORAGE_KEY)
+      clearLastActivity(localStorage)
+      rememberSignOutReason('idle')
+      return {}
+    }
+    return stored
   } catch {
     localStorage.removeItem(AUTH_STORAGE_KEY)
     return {}
@@ -38,6 +57,8 @@ export const useAuthStore = defineStore('auth', () => {
   const currentUser = ref(storedAuth.currentUser || null)
   const currentRole = ref(storedAuth.currentRole || null)
   const firstLogin = ref(Boolean(storedAuth.firstLogin))
+  const idleTimeoutMinutes = ref(storedAuth.idleTimeoutMinutes || null)
+  let stopActivityWatch = null
   const isInitialized = ref(false)
   const pendingLoginChallenge = ref(readPendingChallenge())
 
@@ -56,6 +77,7 @@ export const useAuthStore = defineStore('auth', () => {
         currentUser: currentUser.value,
         currentRole: currentRole.value,
         firstLogin: firstLogin.value,
+        idleTimeoutMinutes: idleTimeoutMinutes.value,
       }),
     )
   }
@@ -74,6 +96,10 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   const clearAuth = () => {
+    stopActivityWatch?.()
+    stopActivityWatch = null
+    if (usesIdleTimeout) clearLastActivity(localStorage)
+    idleTimeoutMinutes.value = null
     const accountId = currentUser.value?.id || currentUser.value?.username
     if (accountId && typeof sessionStorage !== 'undefined') clearGradeRecoveryForAccount(sessionStorage, accountId)
     token.value = null
@@ -84,9 +110,50 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   const handleInvalidatedSession = () => clearAuth()
+  // Signing out in one tab signs out every tab of this browser.
+  const handleStorage = (event) => {
+    if (event.key !== AUTH_STORAGE_KEY || event.newValue || !token.value) return
+    clearAuth()
+    if (window.location.hash !== '#/login') window.location.hash = '#/login'
+  }
   if (typeof window !== 'undefined') {
     window.addEventListener('cdm:auth-invalidated', handleInvalidatedSession)
-    onScopeDispose(() => window.removeEventListener('cdm:auth-invalidated', handleInvalidatedSession))
+    window.addEventListener('storage', handleStorage)
+    onScopeDispose(() => {
+      window.removeEventListener('cdm:auth-invalidated', handleInvalidatedSession)
+      window.removeEventListener('storage', handleStorage)
+      stopActivityWatch?.()
+    })
+  }
+
+  const signOutAfterInactivity = async () => {
+    rememberSignOutReason('idle')
+    try {
+      await logout()
+    } finally {
+      if (window.location.hash !== '#/login') window.location.hash = '#/login'
+    }
+  }
+
+  const watchActivity = () => {
+    stopActivityWatch?.()
+    stopActivityWatch = null
+    if (!usesIdleTimeout || !token.value) return
+    stopActivityWatch = watchSessionActivity({
+      storage: localStorage,
+      idleMinutes: idleTimeoutMinutes.value,
+      onIdle: signOutAfterInactivity,
+      keepAlive: () => fetchCurrentUser().catch(() => {}),
+    })
+  }
+
+  // Every way of signing in ends here: keep the token, the idle limit and the start of activity.
+  const startSession = (payload) => {
+    token.value = payload.token
+    idleTimeoutMinutes.value = payload.idle_timeout_minutes || null
+    if (usesIdleTimeout) writeLastActivity(localStorage)
+    setUser(payload.user)
+    watchActivity()
   }
 
   const login = async (credentials) => {
@@ -96,8 +163,7 @@ export const useAuthStore = defineStore('auth', () => {
       setPendingLoginChallenge(data.data)
       return { requiresOtp: true, challenge: data.data }
     }
-    token.value = data.data.token
-    setUser(data.data.user)
+    startSession(data.data)
     return data.data.user
   }
 
@@ -108,8 +174,7 @@ export const useAuthStore = defineStore('auth', () => {
       setPendingLoginChallenge(data.data)
       return { requiresOtp: true, challenge: data.data }
     }
-    token.value = data.data.token
-    setUser(data.data.user)
+    startSession(data.data)
     return data.data.user
   }
 
@@ -119,9 +184,8 @@ export const useAuthStore = defineStore('auth', () => {
       challenge_id: pendingLoginChallenge.value.challenge_id,
       code,
     })
-    token.value = data.data.token
     setPendingLoginChallenge(null)
-    setUser(data.data.user)
+    startSession(data.data)
     return data.data.user
   }
 
@@ -143,29 +207,38 @@ export const useAuthStore = defineStore('auth', () => {
 
   const fetchCurrentUser = async () => {
     if (!token.value) return null
+    // A reply for a session that has since signed out or switched accounts is ignored.
+    const requestToken = token.value
 
     try {
       const { data } = await apiClient.get('/me')
+      if (token.value !== requestToken) return null
       setUser(data.data)
       return data.data
     } catch (error) {
-      if ([401, 403].includes(error.response?.status)) clearAuth()
+      if (token.value === requestToken && [401, 403].includes(error.response?.status)) clearAuth()
       throw error
     }
   }
+
+  let accountCheck = Promise.resolve()
 
   const initialize = async () => {
     if (isInitialized.value) return isAuthenticated.value
     isInitialized.value = true
 
     if (!token.value) return false
-    try {
-      await fetchCurrentUser()
-    } catch {
-      // The response interceptor and clearAuth handle expired or invalid tokens.
-    }
+    // The response interceptor and clearAuth handle expired or invalid tokens.
+    accountCheck = fetchCurrentUser().catch(() => {})
+    // With the account already saved on this device the first screen opens at once, and the
+    // account is confirmed in the background; the server still authorizes every request.
+    if (currentUser.value && currentRole.value) return true
+    await accountCheck
     return isAuthenticated.value
   }
+
+  // Resolves once the start-up account check has finished.
+  const whenAccountChecked = () => accountCheck
 
   const logout = async () => {
     try {
@@ -185,8 +258,11 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  watchActivity()
+
   return {
     token,
+    idleTimeoutMinutes,
     currentUser,
     currentRole,
     firstLogin,
@@ -202,6 +278,7 @@ export const useAuthStore = defineStore('auth', () => {
     fetchCurrentUser,
     changePassword,
     initialize,
+    whenAccountChecked,
     clearAuth,
   }
 })

@@ -7,6 +7,8 @@ use App\Mail\RegistrationVerificationCodeMail;
 use App\Models\RegistrationEmailVerification;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\ClientPlatform;
+use App\Support\SanctumIdleTimeout;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -101,9 +103,43 @@ class AuthenticationTest extends TestCase
         $this->assertNotNull($storedToken?->expires_at);
         $this->withToken($token)->getJson('/api/me')->assertOk();
 
+        // Keep the website idle limit out of the way so this checks only the absolute lifetime.
+        config()->set('sanctum.web_idle_timeout', 5000);
         $this->travel(1441)->minutes();
         $this->app['auth']->forgetGuards();
         $this->withToken($token)->getJson('/api/me')->assertUnauthorized();
+    }
+
+    public function test_website_sign_in_ends_after_an_hour_without_use(): void
+    {
+        $user = $this->createActiveUser();
+        $login = $this->loginAndCompleteOtp($user, 'web')->assertOk()->assertJsonPath('data.idle_timeout_minutes', 60);
+        $token = $login->json('data.token');
+
+        // Each use restarts the hour, so an active session is never cut off.
+        $this->travel(50)->minutes();
+        $this->withToken($token)->getJson('/api/me')->assertOk();
+        $this->travel(50)->minutes();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($token)->getJson('/api/me')->assertOk();
+
+        // A browser left alone for an hour is signed out, and the token cannot be revived.
+        $this->travel(61)->minutes();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($token)->getJson('/api/me')->assertUnauthorized();
+        $this->assertNull(PersonalAccessToken::findToken($token));
+    }
+
+    public function test_website_idle_limit_is_configurable_and_does_not_apply_to_desktop_tokens(): void
+    {
+        config()->set('sanctum.web_idle_timeout', '15');
+        $user = $this->createActiveUser();
+        $token = $this->loginAndCompleteOtp($user, 'web')->assertOk()->assertJsonPath('data.idle_timeout_minutes', 15)->json('data.token');
+        $desktop = $user->createToken('desktop', [ClientPlatform::ability(ClientPlatform::DESKTOP)], now()->addDay())->accessToken;
+
+        $this->travel(16)->minutes();
+        $this->withToken($token)->getJson('/api/me')->assertUnauthorized();
+        $this->assertFalse(SanctumIdleTimeout::isIdle($desktop->fresh()));
     }
 
     public function test_cached_expiration_configuration_controls_issued_and_authenticated_tokens(): void

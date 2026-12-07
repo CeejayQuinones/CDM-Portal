@@ -692,7 +692,8 @@ test('Admission staff pages use the compact desktop workspace, responsive lists,
   assert.match(styles, /@media \(max-width: 560px\)[\s\S]*\.admission-result-row/)
   assert.match(styles, /\.admission-exam-cyclebar \{[\s\S]*grid-template-columns: minmax\(280px, 1fr\) max-content max-content;/)
   assert.match(styles, /\.admission-exam-cyclebar select,[\s\S]*height:\s*40px;[\s\S]*min-height:\s*40px;/)
-  assert.match(registrar, /\.admission-search-form \{[\s\S]*grid-template-columns: minmax\(0,1fr\) repeat\(2,max-content\);/)
+  // Search field fills the row; Search, Filters and (on History) Export sit beside it.
+  assert.match(registrar, /\.admission-search-form \{[\s\S]*grid-template-columns: minmax\(0,1fr\); grid-auto-columns: max-content; grid-auto-flow: column;/)
   assert.match(registrar, /\.admission-search-form > :deep\(\.cdm-field__control\),[\s\S]*height: var\(--cdm-control-md\);/)
   assert.match(registrar, /\.admission-search-form > :deep\(\.cdm-field\)\s*\{\s*margin:\s*0;/)
   assert.match(registrar, /\.admission-row-actions \{[^}]*flex-wrap: nowrap;[^}]*justify-content: space-between;[^}]*width: 100%;/)

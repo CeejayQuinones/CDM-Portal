@@ -27,7 +27,7 @@ test('website branding uses the updated shared logo with its white center', asyn
     source('src/components/Sidebar.vue'),
   ])
   assert.match(selector, /import sealUrl from '@portal-seal'/)
-  assert.match(viteConfig, /cdm_logo\.png/)
+  assert.match(viteConfig, /images\/display\/cdm_logo\.webp/)
   assert.match(seal, /Colegio de Montalban seal/)
   assert.match(seal, /aspect-ratio: 1/)
   assert.match(seal, /object-fit: contain/)
@@ -38,5 +38,18 @@ test('website branding uses the updated shared logo with its white center', asyn
   assert.match(login, /portalSealUrl as logoUrl/)
   assert.match(legal, /portalSealUrl as logoUrl/)
   assert.match(registration, /v-if="clientPlatform === 'web'" class="wizard-seal"/)
-  assert.match(sidebar, /cdm_logo\.png/)
+  assert.match(sidebar, /images\/display\/cdm_logo\.webp/)
+})
+
+test('screens show small display copies of the approved logo and photograph', async () => {
+  const { readFile: read, stat } = await import('node:fs/promises')
+  for (const [path, maxKb] of [['src/assets/styles/images/display/cdm_logo.webp', 120], ['src/assets/styles/images/display/CDM-bdng.webp', 260], ['src/assets/styles/IBE/display/ibe_logo.webp', 80]]) {
+    const file = await read(new URL(`../${path}`, import.meta.url))
+    assert.equal(file.subarray(0, 4).toString(), 'RIFF')
+    assert.equal(file.subarray(8, 12).toString(), 'WEBP')
+    assert.ok((await stat(new URL(`../${path}`, import.meta.url))).size < maxKb * 1024, `${path} stays small`)
+  }
+  // The approved originals stay in the repository for print and future re-exports.
+  await read(new URL('../src/assets/styles/images/cdm_logo.png', import.meta.url))
+  await read(new URL('../src/assets/styles/images/CDM-bdng.png', import.meta.url))
 })

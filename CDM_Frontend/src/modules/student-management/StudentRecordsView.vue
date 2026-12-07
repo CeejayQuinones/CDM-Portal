@@ -43,10 +43,10 @@ const filtersOpen = ref(false)
 const documentRequirementCount = computed(() => productivity.attention.requirements_total || 0)
 const hasTodayActivity = computed(() => Object.values(productivity.today || {}).some((value) => Number(value) > 0))
 const studentMetrics = computed(() => [
-  { label: 'Students in results', value: pagination.total, icon: 'ST' },
-  { label: 'Enrolled on this page', value: students.value.filter((student) => ['enrolled', 'approved'].includes(student.current_enrollment?.status || student.enrollment_status)).length, icon: 'EN' },
-  { label: 'Physical files on this page', value: students.value.filter((student) => student.physical_record_status === 'available').length, icon: 'PF' },
-  { label: 'Pending requirements', value: documentRequirementCount.value, icon: '!' },
+  { label: 'Students in results', value: pagination.total },
+  { label: 'Enrolled on this page', value: students.value.filter((student) => ['enrolled', 'approved'].includes(student.current_enrollment?.status || student.enrollment_status)).length },
+  { label: 'Physical files on this page', value: students.value.filter((student) => student.physical_record_status === 'available').length },
+  { label: 'Pending requirements', value: documentRequirementCount.value },
 ])
 const nonDocumentAttentionStudents = computed(() => (productivity.attention.students || []).map(student => ({
   ...student,
@@ -451,7 +451,7 @@ onBeforeUnmount(() => {
   </div>
 
   <section class="student-metrics" aria-label="Student record summary">
-    <article v-for="metric in studentMetrics" :key="metric.label"><span aria-hidden="true">{{ metric.icon }}</span><div><small>{{ metric.label }}</small><strong>{{ Number(metric.value || 0).toLocaleString() }}</strong></div></article>
+    <article v-for="metric in studentMetrics" :key="metric.label"><div><small>{{ metric.label }}</small><strong>{{ Number(metric.value || 0).toLocaleString() }}</strong></div></article>
   </section>
 
   <div class="student-directory-layout">

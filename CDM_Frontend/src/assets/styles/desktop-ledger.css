@@ -1,0 +1,857 @@
+/*
+ * CDM Portal desktop — "Registrar ledger" design system.
+ *
+ * One stylesheet for the Electron workspace: palette, shell, and the shared
+ * primitives every module uses (page headers, panels, tables, fields, tabs,
+ * status marks). Module stylesheets keep their own layout and read colours
+ * from the tokens defined here, so a palette change happens in one place.
+ *
+ * Character: warm record paper, ink text, a deep-green binding for navigation,
+ * gold used sparingly as a ruled accent, serif page titles, and ledger-ruled
+ * tables with an accountant's double rule under the column heads.
+ */
+@import '@fontsource-variable/source-serif-4/opsz.css';
+
+/* ------------------------------------------------------------------ */
+/* 1. Palette                                                          */
+/* ------------------------------------------------------------------ */
+html.cdm-desktop-client:root {
+  --ledger-paper: #f4f1e9;
+  --ledger-sheet: #fffdf8;
+  --ledger-sheet-2: #f8f5ed;
+  --ledger-rule: #e3ddcf;
+  --ledger-rule-strong: #c9c0ac;
+  --ledger-ink: #1c2620;
+  --ledger-ink-2: #45514a;
+  --ledger-muted: #646960;
+  --ledger-green: #0e5e3d;
+  --ledger-green-hover: #0a4b30;
+  --ledger-green-soft: #e5eee3;
+  --ledger-on-green: #fffdf6;
+  --ledger-binding: #10392a;
+  --ledger-binding-deep: #0b2c1f;
+  --ledger-binding-ink: #ece6d5;
+  --ledger-binding-muted: #a7b6a6;
+  --ledger-binding-hover: rgb(255 255 255 / 7%);
+  --ledger-gold: #b2873a;
+  --ledger-gold-soft: #f3e9d1;
+  --ledger-danger: #a5362c;
+  --ledger-danger-soft: #f8e6e1;
+  --ledger-warning: #87590b;
+  --ledger-warning-soft: #f6ebcf;
+  --ledger-info: #2d5c78;
+  --ledger-info-soft: #e4edf2;
+  --ledger-serif: 'Source Serif 4 Variable', 'Sitka Heading', 'Iowan Old Style', Cambria, Georgia, serif;
+  --ledger-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --ledger-radius: 6px;
+  --ledger-radius-sm: 4px;
+  color-scheme: light;
+}
+
+html.cdm-desktop-client:root[data-student-theme='dark'] {
+  --ledger-paper: #0e1813;
+  --ledger-sheet: #142019;
+  --ledger-sheet-2: #19271f;
+  --ledger-rule: #26362c;
+  --ledger-rule-strong: #3a5143;
+  --ledger-ink: #ece7d9;
+  --ledger-ink-2: #c7c4b5;
+  --ledger-muted: #999c8e;
+  --ledger-green: #86cba0;
+  --ledger-green-hover: #a0dab6;
+  --ledger-green-soft: #1d3527;
+  --ledger-on-green: #0b1a12;
+  --ledger-binding: #0a1410;
+  --ledger-binding-deep: #070f0b;
+  --ledger-binding-ink: #e4dfcf;
+  --ledger-binding-muted: #8f9a8c;
+  --ledger-binding-hover: rgb(255 255 255 / 5%);
+  --ledger-gold: #d3ad5e;
+  --ledger-gold-soft: #33291a;
+  --ledger-danger: #f0a196;
+  --ledger-danger-soft: #3a2320;
+  --ledger-warning: #e2bf6b;
+  --ledger-warning-soft: #342a17;
+  --ledger-info: #92c0da;
+  --ledger-info-soft: #1b2b34;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  html.cdm-desktop-client:root[data-student-theme='system'] {
+    --ledger-paper: #0e1813;
+    --ledger-sheet: #142019;
+    --ledger-sheet-2: #19271f;
+    --ledger-rule: #26362c;
+    --ledger-rule-strong: #3a5143;
+    --ledger-ink: #ece7d9;
+    --ledger-ink-2: #c7c4b5;
+    --ledger-muted: #999c8e;
+    --ledger-green: #86cba0;
+    --ledger-green-hover: #a0dab6;
+    --ledger-green-soft: #1d3527;
+    --ledger-on-green: #0b1a12;
+    --ledger-binding: #0a1410;
+    --ledger-binding-deep: #070f0b;
+    --ledger-binding-ink: #e4dfcf;
+    --ledger-binding-muted: #8f9a8c;
+    --ledger-binding-hover: rgb(255 255 255 / 5%);
+    --ledger-gold: #d3ad5e;
+    --ledger-gold-soft: #33291a;
+    --ledger-danger: #f0a196;
+    --ledger-danger-soft: #3a2320;
+    --ledger-warning: #e2bf6b;
+    --ledger-warning-soft: #342a17;
+    --ledger-info: #92c0da;
+    --ledger-info-soft: #1b2b34;
+    color-scheme: dark;
+  }
+}
+
+/* Every older token family resolves to the ledger palette, so module
+   stylesheets written against them follow the theme automatically. */
+html.cdm-desktop-client:root,
+html.cdm-desktop-client:root[data-student-theme] {
+  /* desktop shell family */
+  --desk-canvas: var(--ledger-paper);
+  --desk-surface: var(--ledger-sheet);
+  --desk-surface-muted: var(--ledger-sheet-2);
+  --desk-soft: var(--ledger-sheet-2);
+  --desk-line: var(--ledger-rule);
+  --desk-border: var(--ledger-rule);
+  --desk-line-strong: var(--ledger-rule-strong);
+  --desk-ink: var(--ledger-ink);
+  --desk-text: var(--ledger-ink);
+  --desk-ink-secondary: var(--ledger-ink-2);
+  --desk-muted: var(--ledger-muted);
+  --desk-text-muted: var(--ledger-muted);
+  --desk-green-950: var(--ledger-binding-deep);
+  --desk-green-900: var(--ledger-binding);
+  --desk-green-700: var(--ledger-green);
+  --desk-green-100: var(--ledger-green-soft);
+  --desk-primary: var(--ledger-green);
+  --desk-action: var(--ledger-green);
+  --desk-gold: var(--ledger-gold);
+  --desk-danger: var(--ledger-danger);
+  --desk-danger-soft: var(--ledger-danger-soft);
+  --desk-warning: var(--ledger-warning);
+  --desk-warning-soft: var(--ledger-warning-soft);
+  --desk-radius: var(--ledger-radius);
+  --desk-header-height: 56px;
+  --desk-rail-width: 72px;
+  --desk-panel-width: 224px;
+  --desk-sidebar: var(--ledger-binding);
+  --desk-sidebar-ink: var(--ledger-binding-ink);
+  /* shared portal family */
+  --bg-page: var(--ledger-paper);
+  --bg-surface: var(--ledger-sheet);
+  --bg-surface-alt: var(--ledger-sheet-2);
+  --bg-surface-raised: var(--ledger-sheet);
+  --bg-input: var(--ledger-sheet);
+  --bg-hover: color-mix(in srgb, var(--ledger-green-soft) 55%, var(--ledger-sheet));
+  --text-primary: var(--ledger-ink);
+  --text-secondary: var(--ledger-ink-2);
+  --text-muted: var(--ledger-muted);
+  --text-on-accent: var(--ledger-on-green);
+  --border-color: var(--ledger-rule);
+  --border-strong: var(--ledger-rule-strong);
+  --accent: var(--ledger-green);
+  --accent-hover: var(--ledger-green-hover);
+  --surface-1: var(--ledger-sheet);
+  --surface-2: var(--ledger-sheet-2);
+  --success: var(--ledger-green);
+  --success-bg: var(--ledger-green-soft);
+  --warning: var(--ledger-warning);
+  --warning-bg: var(--ledger-warning-soft);
+  --danger: var(--ledger-danger);
+  --danger-bg: var(--ledger-danger-soft);
+  --shadow-soft: none;
+  --color-primary: var(--ledger-green);
+  --color-dartmouth-green: var(--ledger-green);
+  --color-dark-spring-green: var(--ledger-green);
+  --color-green-tint: var(--ledger-green-soft);
+  --color-naples-yellow: var(--ledger-gold);
+  --color-eerie-black: var(--ledger-ink);
+  --color-anti-flash-white: var(--ledger-paper);
+  --color-surface: var(--ledger-sheet);
+  --color-border: var(--ledger-rule);
+  --color-muted: var(--ledger-muted);
+  /* design-system family (Admission and shared components) */
+  --cdm-font-sans: var(--ledger-sans);
+  --cdm-canvas: var(--ledger-paper);
+  --cdm-surface: var(--ledger-sheet);
+  --cdm-surface-muted: var(--ledger-sheet-2);
+  --cdm-surface-elevated: var(--ledger-sheet);
+  --cdm-border: var(--ledger-rule);
+  --cdm-border-strong: var(--ledger-rule-strong);
+  --cdm-text: var(--ledger-ink);
+  --cdm-text-secondary: var(--ledger-ink-2);
+  --cdm-text-muted: var(--ledger-muted);
+  --cdm-primary: var(--ledger-green);
+  --cdm-primary-hover: var(--ledger-green-hover);
+  --cdm-primary-soft: var(--ledger-green-soft);
+  --cdm-on-primary: var(--ledger-on-green);
+  --cdm-gold: var(--ledger-gold);
+  --cdm-focus: var(--ledger-gold);
+  --cdm-success: var(--ledger-green);
+  --cdm-success-soft: var(--ledger-green-soft);
+  --cdm-warning: var(--ledger-warning);
+  --cdm-warning-soft: var(--ledger-warning-soft);
+  --cdm-danger: var(--ledger-danger);
+  --cdm-danger-soft: var(--ledger-danger-soft);
+  --cdm-radius-sm: var(--ledger-radius-sm);
+  --cdm-radius-md: var(--ledger-radius);
+  --cdm-radius-lg: var(--ledger-radius);
+  --cdm-shadow-sm: none;
+  --cdm-shadow-md: 0 10px 30px rgb(20 28 22 / 12%);
+  /* settings and other student-family components reused by staff */
+  --student-page: var(--ledger-paper);
+  --student-surface: var(--ledger-sheet);
+  --student-surface-soft: var(--ledger-sheet-2);
+  --student-field: var(--ledger-sheet);
+  --student-text: var(--ledger-ink);
+  --student-muted: var(--ledger-muted);
+  --student-border: var(--ledger-rule);
+  --student-accent: var(--ledger-green);
+  --student-primary: var(--ledger-green);
+  --student-on-primary: var(--ledger-on-green);
+  --student-selected: var(--ledger-green-soft);
+  --student-save: var(--ledger-sheet-2);
+  --student-success: var(--ledger-green-soft);
+}
+
+/* ------------------------------------------------------------------ */
+/* 2. Base                                                             */
+/* ------------------------------------------------------------------ */
+html.cdm-desktop-client body {
+  background: var(--ledger-paper);
+  color: var(--ledger-ink);
+  font-family: var(--ledger-sans);
+  overflow: hidden;
+}
+html.cdm-desktop-client ::selection { background: var(--ledger-gold-soft); color: var(--ledger-ink); }
+.desktop-workspace-shell :focus-visible { outline: 2px solid var(--ledger-gold); outline-offset: 2px; }
+.desktop-workspace-shell * { scrollbar-color: var(--ledger-rule-strong) transparent; scrollbar-width: thin; }
+
+/* ------------------------------------------------------------------ */
+/* 3. Shell                                                            */
+/* ------------------------------------------------------------------ */
+.desktop-workspace-shell {
+  background: var(--ledger-paper);
+  display: grid;
+  grid-template-columns: var(--desk-rail-width) minmax(0, 1fr);
+  height: 100dvh;
+  min-width: 720px;
+  overflow: hidden;
+}
+.desktop-workspace-shell.registrar-workspace { grid-template-columns: 252px minmax(0, 1fr); min-width: 0; }
+
+/* Registrar sidebar: the ledger's binding. */
+.desktop-registrar-sidebar {
+  background: var(--ledger-binding);
+  border-right: 1px solid color-mix(in srgb, var(--ledger-binding-deep) 70%, black);
+  color: var(--ledger-binding-ink);
+  display: flex;
+  flex-direction: column;
+  grid-column: 1;
+  height: 100dvh;
+  min-width: 0;
+  position: relative;
+  z-index: 50;
+}
+.registrar-sidebar-brand {
+  align-items: center;
+  border-bottom: 1px solid rgb(255 255 255 / 9%);
+  display: flex;
+  gap: 12px;
+  min-height: 76px;
+  padding: 16px 18px;
+}
+.registrar-sidebar-brand img { flex: 0 0 40px; height: 40px; object-fit: contain; width: 40px; }
+.registrar-sidebar-brand strong { display: block; font-family: var(--ledger-serif); font-size: 1.12rem; font-weight: 600; letter-spacing: -.005em; line-height: 1.15; }
+.registrar-sidebar-brand span { color: var(--ledger-binding-muted); display: block; font-size: .76rem; margin-top: 2px; }
+.registrar-sidebar-close { display: none; }
+.registrar-sidebar-nav { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 10px; scrollbar-color: rgb(255 255 255 / 18%) transparent; }
+.registrar-sidebar-section {
+  color: var(--ledger-binding-muted);
+  font-size: .78rem;
+  font-variant-caps: all-small-caps;
+  font-weight: 600;
+  letter-spacing: .06em;
+  margin: 4px 12px 8px;
+}
+.registrar-sidebar-entry {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--ledger-radius-sm);
+  color: color-mix(in srgb, var(--ledger-binding-ink) 86%, transparent);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: .86rem;
+  font-weight: 500;
+  gap: 11px;
+  line-height: 1.3;
+  min-height: 38px;
+  padding: 8px 12px;
+  position: relative;
+  text-align: left;
+  text-decoration: none;
+  width: 100%;
+}
+.registrar-sidebar-entry > svg:first-child { flex: 0 0 18px; height: 18px; opacity: .8; width: 18px; }
+.registrar-sidebar-entry > span { min-width: 0; }
+.registrar-sidebar-entry:hover { background: var(--ledger-binding-hover); color: var(--ledger-binding-ink); }
+.registrar-sidebar-entry.active { color: #fff; font-weight: 600; }
+.registrar-sidebar-entry.active > svg:first-child { opacity: 1; }
+.registrar-sidebar-entry.active::before {
+  background: var(--ledger-gold);
+  border-radius: 0 2px 2px 0;
+  content: '';
+  height: 20px;
+  left: -10px;
+  position: absolute;
+  width: 3px;
+}
+.registrar-sidebar-chevron { height: 14px; margin-left: auto; opacity: .6; transition: transform 160ms ease; width: 14px; }
+.registrar-sidebar-chevron.open { transform: rotate(180deg); }
+.registrar-sidebar-children { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 160ms ease; }
+.registrar-sidebar-children.open { grid-template-rows: 1fr; }
+.registrar-sidebar-children > div {
+  border-left: 1px solid rgb(255 255 255 / 12%);
+  display: grid;
+  margin: 2px 0 8px 21px;
+  min-height: 0;
+  overflow: hidden;
+  padding-left: 8px;
+}
+.registrar-sidebar-children a {
+  border-radius: var(--ledger-radius-sm);
+  color: var(--ledger-binding-muted);
+  font-size: .82rem;
+  line-height: 1.3;
+  padding: 6px 10px;
+  position: relative;
+  text-decoration: none;
+}
+.registrar-sidebar-children a:hover { background: var(--ledger-binding-hover); color: var(--ledger-binding-ink); }
+.registrar-sidebar-children a.active { color: #fff; font-weight: 600; }
+.registrar-sidebar-children a.active::before {
+  background: var(--ledger-gold);
+  border-radius: 50%;
+  content: '';
+  height: 5px;
+  left: -11px;
+  position: absolute;
+  top: calc(50% - 2.5px);
+  width: 5px;
+}
+.registrar-sidebar-children a { align-items: center; display: flex; gap: 8px; justify-content: space-between; }
+/* Pending-work count beside a menu item (e.g. petitions waiting for review). */
+.desktop-nav-badge {
+  background: var(--ledger-gold, #d9a520);
+  border-radius: 999px;
+  color: #1b1606;
+  flex: none;
+  font-size: .72rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: 1;
+  margin-left: auto;
+  min-width: 20px;
+  padding: 4px 6px;
+  text-align: center;
+}
+.registrar-sidebar-parent .desktop-nav-badge + .registrar-sidebar-chevron { margin-left: 0; }
+.desktop-nav-badge-label { clip: rect(0 0 0 0); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
+.desktop-context-panel nav a .desktop-nav-badge { margin-right: 8px; }
+.desktop-rail-badge { font-size: .69rem; min-width: 18px; padding: 3px 5px; position: absolute; right: 4px; top: 3px; }
+.registrar-sidebar-footer { border-top: 1px solid rgb(255 255 255 / 9%); display: grid; gap: 2px; padding: 12px 10px 14px; }
+.registrar-sidebar-footer .registrar-sidebar-section { margin-bottom: 4px; }
+.registrar-theme-shortcut {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--ledger-radius-sm);
+  color: color-mix(in srgb, var(--ledger-binding-ink) 86%, transparent);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: .86rem;
+  gap: 11px;
+  min-height: 38px;
+  padding: 8px 12px;
+  text-align: left;
+  width: 100%;
+}
+.registrar-theme-shortcut svg { flex: 0 0 18px; height: 18px; opacity: .8; width: 18px; }
+.registrar-theme-shortcut:hover { background: var(--ledger-binding-hover); color: var(--ledger-binding-ink); }
+.desktop-registrar-sidebar :is(a, button):focus-visible { outline: 2px solid var(--ledger-gold); outline-offset: -2px; }
+.registrar-sidebar-backdrop { display: none; }
+
+/* Compact icon rail (Admin and other desktop roles). */
+.desktop-primary-rail {
+  align-items: center;
+  background: var(--ledger-binding);
+  color: var(--ledger-binding-ink);
+  display: flex;
+  flex-direction: column;
+  grid-column: 1;
+  height: 100dvh;
+  padding: 10px 8px;
+  position: relative;
+  z-index: 50;
+}
+.desktop-rail-brand { align-items: center; border-bottom: 1px solid rgb(255 255 255 / 10%); display: flex; height: 58px; justify-content: center; margin-bottom: 8px; width: 100%; }
+.desktop-rail-brand img { height: 44px; object-fit: contain; width: 44px; }
+.desktop-rail-modules { display: grid; gap: 4px; overflow-y: auto; scrollbar-width: none; width: 100%; }
+.desktop-rail-modules::-webkit-scrollbar { display: none; }
+.desktop-rail-utilities { border-top: 1px solid rgb(255 255 255 / 10%); margin-top: auto; padding-top: 8px; width: 100%; }
+.desktop-rail-action {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--ledger-radius-sm);
+  color: color-mix(in srgb, var(--ledger-binding-ink) 78%, transparent);
+  display: flex;
+  height: 46px;
+  justify-content: center;
+  padding: 0;
+  position: relative;
+  width: 100%;
+}
+.desktop-rail-action svg { height: 21px; width: 21px; }
+.desktop-rail-action:hover { background: var(--ledger-binding-hover); color: #fff; }
+.desktop-rail-action.active { color: #fff; }
+.desktop-rail-action.active::before { background: var(--ledger-gold); border-radius: 0 2px 2px 0; content: ''; height: 24px; left: -8px; position: absolute; width: 3px; }
+.desktop-rail-action:focus-visible { outline: 2px solid var(--ledger-gold); outline-offset: -2px; }
+.desktop-rail-tooltip {
+  background: var(--ledger-binding-deep);
+  border-radius: var(--ledger-radius-sm);
+  color: var(--ledger-binding-ink);
+  font-size: .76rem;
+  font-weight: 600;
+  left: calc(100% + 10px);
+  opacity: 0;
+  padding: 6px 9px;
+  pointer-events: none;
+  position: absolute;
+  transition: opacity 120ms ease;
+  visibility: hidden;
+  white-space: nowrap;
+  z-index: 80;
+}
+.desktop-rail-action:is(:hover, :focus-visible) .desktop-rail-tooltip { opacity: 1; visibility: visible; }
+
+.desktop-context-panel {
+  background: var(--ledger-sheet);
+  border-right: 1px solid var(--ledger-rule);
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding: 16px 12px;
+  width: var(--desk-panel-width);
+}
+.desktop-context-panel header { align-items: center; display: flex; justify-content: space-between; min-height: 48px; padding: 0 6px 12px; }
+.desktop-context-panel header small { color: var(--ledger-muted); font-size: .78rem; font-variant-caps: all-small-caps; letter-spacing: .05em; }
+.desktop-context-panel header h2 { color: var(--ledger-ink); font-family: var(--ledger-serif); font-size: 1.05rem; font-weight: 600; margin: 2px 0 0; }
+.desktop-context-panel header button { align-items: center; background: transparent; border: 1px solid transparent; border-radius: var(--ledger-radius-sm); color: var(--ledger-muted); display: inline-flex; height: 30px; justify-content: center; padding: 0; width: 30px; }
+.desktop-context-panel header button svg { height: 16px; width: 16px; }
+.desktop-context-panel header button:hover { border-color: var(--ledger-rule); color: var(--ledger-ink); }
+.desktop-context-panel nav { display: grid; gap: 2px; overflow-y: auto; }
+.desktop-context-panel nav a { align-items: center; border-radius: var(--ledger-radius-sm); color: var(--ledger-ink-2); display: flex; font-size: .84rem; justify-content: space-between; min-height: 36px; padding: 7px 9px; text-decoration: none; }
+.desktop-context-panel nav a:hover { background: var(--ledger-sheet-2); color: var(--ledger-ink); }
+.desktop-context-panel nav a.active { background: var(--ledger-green-soft); color: var(--ledger-green); font-weight: 600; }
+.desktop-context-overlay { background: transparent; inset: 0 0 0 var(--desk-rail-width); position: fixed; z-index: 45; }
+.desktop-context-panel.is-overlay { box-shadow: 12px 0 28px rgb(0 0 0 / 16%); max-width: 240px; width: min(var(--desk-panel-width), calc(100vw - var(--desk-rail-width))); }
+.desktop-context-float-enter-active, .desktop-context-float-leave-active { transition: opacity 200ms ease-out; }
+.desktop-context-float-enter-active .desktop-context-panel, .desktop-context-float-leave-active .desktop-context-panel { transition: transform 200ms ease-out; }
+.desktop-context-float-enter-from, .desktop-context-float-leave-to { opacity: 0; }
+.desktop-context-float-enter-from .desktop-context-panel, .desktop-context-float-leave-to .desktop-context-panel { transform: translateX(-100%); }
+
+/* Stage and the slim running header. */
+.desktop-workspace-stage { display: grid; grid-column: 2; grid-template-rows: var(--desk-header-height) minmax(0, 1fr); min-width: 0; overflow: hidden; }
+.registrar-workspace .desktop-workspace-stage { grid-column: 2; }
+.desktop-context-header {
+  align-items: center;
+  background: var(--ledger-paper);
+  border-bottom: 1px solid var(--ledger-rule);
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+  padding: 0 clamp(18px, 2.4vw, 36px);
+}
+.desktop-header-context { align-items: baseline; display: flex; gap: 8px; min-width: 0; }
+.desktop-header-context p { color: var(--ledger-muted); font-size: .84rem; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desktop-header-context p span { color: var(--ledger-rule-strong); padding: 0 6px; }
+.desktop-header-context strong { color: var(--ledger-ink); font-weight: 600; }
+.desktop-header-date { color: var(--ledger-muted); font-size: .82rem; margin-left: auto; white-space: nowrap; }
+.desktop-header-account { align-items: center; border-left: 1px solid var(--ledger-rule); display: flex; gap: 10px; min-width: 0; padding-left: 14px; }
+.desktop-header-avatar {
+  align-items: center;
+  background: var(--ledger-green-soft);
+  border-radius: 50%;
+  color: var(--ledger-green);
+  display: flex;
+  font-family: var(--ledger-serif);
+  font-size: .8rem;
+  font-weight: 600;
+  height: 32px;
+  justify-content: center;
+  width: 32px;
+}
+.desktop-header-identity strong, .desktop-header-identity small { display: block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desktop-header-identity strong { color: var(--ledger-ink); font-size: .84rem; font-weight: 600; }
+.desktop-header-identity small { color: var(--ledger-muted); font-size: .74rem; }
+.desktop-header-account button {
+  background: transparent;
+  border: 0;
+  color: var(--ledger-green);
+  cursor: pointer;
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 600;
+  padding: 6px 4px;
+}
+.desktop-header-account button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.desktop-module-button { align-items: center; background: var(--ledger-sheet); border: 1px solid var(--ledger-rule-strong); border-radius: var(--ledger-radius-sm); color: var(--ledger-ink); display: flex; height: 34px; justify-content: center; width: 34px; }
+.desktop-module-button svg { height: 17px; width: 17px; }
+.desktop-module-button:hover { border-color: var(--ledger-green); color: var(--ledger-green); }
+
+.desktop-workspace-content { min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; padding: 26px clamp(18px, 2.4vw, 36px) 40px; }
+.desktop-workspace-route { margin: 0 auto; max-width: 1440px; min-width: 0; }
+.desktop-workspace-route-enter-active, .desktop-workspace-route-leave-active { transition: opacity 120ms ease; }
+.desktop-workspace-route-enter-from, .desktop-workspace-route-leave-to { opacity: 0; }
+
+/* ------------------------------------------------------------------ */
+/* 4. Shared primitives                                                */
+/*    Prefixed by the content region so they outrank generic module     */
+/*    rules; module-specific layout stays in each module stylesheet.    */
+/* ------------------------------------------------------------------ */
+
+/* Page header: serif title, plain description, a ruled line with a short gold mark. */
+html.cdm-desktop-client .desktop-workspace-content :is(.page-header, .cdm-page-header, .dr-page-header, .en-modern-header, .ui4-staff-header, .grading-hero, .roster-heading, .registration-heading, .admission-modern-header, .ledger-page-header) {
+  align-items: flex-end;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--ledger-rule);
+  border-radius: 0;
+  box-shadow: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  justify-content: space-between;
+  margin: 0 0 22px;
+  padding: 0 0 16px;
+  position: relative;
+}
+html.cdm-desktop-client .desktop-workspace-content :is(.page-header, .cdm-page-header, .dr-page-header, .en-modern-header, .ui4-staff-header, .grading-hero, .roster-heading, .registration-heading, .admission-modern-header, .ledger-page-header)::after {
+  background: var(--ledger-gold);
+  bottom: -1px;
+  content: '';
+  height: 2px;
+  left: 0;
+  position: absolute;
+  width: 48px;
+}
+html.cdm-desktop-client .desktop-workspace-content :is(.page-header, .cdm-page-header, .dr-page-header, .en-modern-header, .ui4-staff-header, .grading-hero, .roster-heading, .registration-heading, .admission-modern-header, .ledger-page-header) h1 {
+  color: var(--ledger-ink);
+  display: block;
+  font-family: var(--ledger-serif);
+  font-size: clamp(1.6rem, 1.2rem + .9vw, 2rem);
+  font-optical-sizing: auto;
+  font-weight: 600;
+  letter-spacing: -.012em;
+  line-height: 1.15;
+  margin: 0;
+  text-transform: none;
+}
+html.cdm-desktop-client .desktop-workspace-content :is(.page-header, .cdm-page-header, .dr-page-header, .en-modern-header, .ui4-staff-header, .grading-hero, .roster-heading, .registration-heading, .admission-modern-header, .ledger-page-header) :is(h1 + p, h1 + span, .page-description) {
+  color: var(--ledger-ink-2);
+  display: block;
+  font-size: .92rem;
+  line-height: 1.5;
+  margin: 6px 0 0;
+  max-width: 72ch;
+}
+/* The running header already names the module, so the uppercase eyebrows above titles go. */
+html.cdm-desktop-client .desktop-workspace-content :is(.page-kicker, .dr-page-eyebrow, .ui4-kicker, .grading-eyebrow, .roster-kicker, .registration-eyebrow),
+html.cdm-desktop-client .desktop-workspace-content :is(.cdm-page-header, .en-modern-header, .admission-modern-header, .ledger-page-header) > div > p:first-child:not(:only-child) {
+  display: none;
+}
+html.cdm-desktop-client .desktop-workspace-content .page-header > :is(.page-kicker, .page-title) { display: block; }
+html.cdm-desktop-client .desktop-workspace-content .page-header > .page-kicker { display: none; }
+/* Flat .page-header markup (kicker, title, description as siblings): title and actions share
+   the first line, the description sits underneath instead of drifting to the right. */
+html.cdm-desktop-client .desktop-workspace-content .page-header > .page-title { flex: 1 1 auto; order: 0; }
+html.cdm-desktop-client .desktop-workspace-content .page-header > :not(.page-title, .page-description, .page-kicker) { order: 1; }
+html.cdm-desktop-client .desktop-workspace-content .page-header > .page-description { flex: 0 0 100%; margin-top: -6px; max-width: none; order: 2; padding-right: max(0px, calc(100% - 72ch)); }
+
+/* Figure strips: summary counts read as one ruled row of serif figures, no icon tiles. */
+html.cdm-desktop-client .desktop-workspace-content :is(.account-overview, .student-metrics, .storage-summary, .summary-grid) {
+  background: var(--ledger-sheet);
+  border: 1px solid var(--ledger-rule);
+  border-radius: var(--ledger-radius);
+  box-shadow: none;
+  gap: 0;
+  margin-block: 0;
+  overflow: hidden;
+}
+html.cdm-desktop-client .desktop-workspace-content :is(.account-overview, .student-metrics, .storage-summary, .summary-grid) > * {
+  align-items: flex-start;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  min-height: 0;
+  padding: 14px 18px;
+}
+html.cdm-desktop-client .desktop-workspace-content :is(.account-overview, .student-metrics, .storage-summary, .summary-grid) > * + * { border-left: 1px solid var(--ledger-rule); }
+html.cdm-desktop-client .desktop-workspace-content :is(.account-overview, .student-metrics, .storage-summary, .summary-grid) > * > div { display: grid; gap: 6px; }
+html.cdm-desktop-client .desktop-workspace-content :is(.account-overview, .student-metrics, .storage-summary, .summary-grid) :is(small, span, dt) {
+  color: var(--ledger-muted);
+  font-size: .82rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  margin: 0;
+  text-transform: none;
+}
+html.cdm-desktop-client .desktop-workspace-content :is(.account-overview, .student-metrics, .storage-summary, .summary-grid) :is(strong, dd) {
+  color: var(--ledger-ink);
+  font-family: var(--ledger-serif);
+  font-size: 1.75rem;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 600;
+  line-height: 1;
+  margin: 0;
+}
+
+/* Panels: plain ruled sheets, no shadows or heavy rounding. */
+html.cdm-desktop-client .desktop-workspace-content :is(.en-card, .dr-card, .dr-panel, .dr-table-panel, .cdm-card, .ui4-panel, .settings-card, .student-records-panel, .productivity-card, .quick-search-panel, .roster-card, .record-card, .admin-panel) {
+  background: var(--ledger-sheet);
+  border: 1px solid var(--ledger-rule);
+  border-radius: var(--ledger-radius);
+  box-shadow: none;
+  color: var(--ledger-ink);
+}
+html.cdm-desktop-client .desktop-workspace-content :is(.en-card, .dr-card, .dr-panel, .cdm-card, .ui4-panel, .settings-card, .student-records-panel, .admin-panel) :is(h2, h3):not(.page-title) {
+  color: var(--ledger-ink);
+  font-family: var(--ledger-sans);
+  letter-spacing: 0;
+}
+
+/* Fields. */
+html.cdm-desktop-client .desktop-workspace-content :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), select, textarea) {
+  background-color: var(--ledger-sheet);
+  border: 1px solid var(--ledger-rule-strong);
+  border-radius: var(--ledger-radius-sm);
+  color: var(--ledger-ink);
+  font-family: var(--ledger-sans);
+}
+html.cdm-desktop-client .desktop-workspace-content :is(input, select, textarea)::placeholder { color: var(--ledger-muted); font-weight: 400; opacity: 1; }
+html.cdm-desktop-client .desktop-workspace-content :is(input, select, textarea):focus {
+  border-color: var(--ledger-green);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ledger-green) 16%, transparent);
+  outline: none;
+}
+html.cdm-desktop-client .desktop-workspace-content :is(input, select, textarea):disabled { background-color: var(--ledger-sheet-2); color: var(--ledger-muted); }
+html.cdm-desktop-client .desktop-workspace-content :is(input[type='checkbox'], input[type='radio']) { accent-color: var(--ledger-green); }
+
+/* Buttons that declare a role through their class. Layout stays with each module. */
+html.cdm-desktop-client .desktop-workspace-content :is(.button-primary, .primary-button, .dr-button--primary, .cdm-button--primary, .en-modern-primary, .grading-button.primary, .ui4-button.primary, .ui4-button--primary, button.primary, .ledger-button--primary) {
+  background: var(--ledger-green);
+  border: 1px solid var(--ledger-green);
+  border-radius: var(--ledger-radius-sm);
+  box-shadow: none;
+  color: var(--ledger-on-green);
+  font-weight: 600;
+}
+html.cdm-desktop-client .desktop-workspace-content :is(.button-primary, .primary-button, .dr-button--primary, .cdm-button--primary, .en-modern-primary, .grading-button.primary, .ui4-button.primary, .ui4-button--primary, button.primary, .ledger-button--primary):hover:not(:disabled) {
+  background: var(--ledger-green-hover);
+  border-color: var(--ledger-green-hover);
+}
+html.cdm-desktop-client .desktop-workspace-content :is(.button-secondary, .secondary-button, .dr-button--secondary, .cdm-button--secondary, .cdm-button--outline, .ledger-button) {
+  background: var(--ledger-sheet);
+  border: 1px solid var(--ledger-rule-strong);
+  border-radius: var(--ledger-radius-sm);
+  box-shadow: none;
+  color: var(--ledger-ink);
+  font-weight: 600;
+}
+html.cdm-desktop-client .desktop-workspace-content :is(.button-secondary, .secondary-button, .dr-button--secondary, .cdm-button--secondary, .cdm-button--outline, .ledger-button):hover:not(:disabled) {
+  border-color: var(--ledger-green);
+  color: var(--ledger-green);
+}
+html.cdm-desktop-client .desktop-workspace-content :is(.ledger-button, .ledger-button--primary) {
+  align-items: center;
+  cursor: pointer;
+  display: inline-flex;
+  font-family: var(--ledger-sans);
+  font-size: .86rem;
+  gap: 6px;
+  justify-content: center;
+  line-height: 1.2;
+  min-height: 36px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+html.cdm-desktop-client .desktop-workspace-content :is(.ledger-button, .ledger-button--primary):disabled { cursor: default; opacity: .6; }
+
+/* Tables: ruled ledger rows, small-caps heads over a double rule, tabular figures. */
+html.cdm-desktop-client .desktop-workspace-content table { border-collapse: separate; border-spacing: 0; color: var(--ledger-ink-2); font-variant-numeric: tabular-nums; width: 100%; }
+html.cdm-desktop-client .desktop-workspace-content thead th {
+  background: var(--ledger-sheet);
+  border-bottom: 3px double var(--ledger-rule-strong);
+  color: var(--ledger-muted);
+  font-family: var(--ledger-sans);
+  font-size: .8rem;
+  font-variant-caps: all-small-caps;
+  font-weight: 600;
+  letter-spacing: .05em;
+  text-align: left;
+  text-transform: none;
+}
+html.cdm-desktop-client .desktop-workspace-content tbody td { border-bottom: 1px solid var(--ledger-rule); }
+html.cdm-desktop-client .desktop-workspace-content tbody tr:last-child td { border-bottom-color: transparent; }
+html.cdm-desktop-client .desktop-workspace-content tbody tr:hover td { background: color-mix(in srgb, var(--ledger-green-soft) 45%, var(--ledger-sheet)); }
+html.cdm-desktop-client .desktop-workspace-content :is(.table-wrap, .en-table, .attention-table-wrap, .dr-table-scroll, .grading-table-wrap) {
+  background: var(--ledger-sheet);
+  border: 1px solid var(--ledger-rule);
+  border-radius: var(--ledger-radius);
+  box-shadow: none;
+  max-width: 100%;
+  overflow: auto;
+}
+
+/* Folder tabs for any accessible tab list. */
+html.cdm-desktop-client .desktop-workspace-content [role='tablist'] {
+  align-items: flex-end;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--ledger-rule-strong);
+  border-radius: 0;
+  box-shadow: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 0;
+}
+html.cdm-desktop-client .desktop-workspace-content [role='tablist'] > [role='tab'] {
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--ledger-radius) var(--ledger-radius) 0 0;
+  box-shadow: none;
+  color: var(--ledger-muted);
+  font-weight: 600;
+  margin-bottom: -1px;
+  min-height: 36px;
+  padding: 8px 14px;
+}
+html.cdm-desktop-client .desktop-workspace-content [role='tablist'] > [role='tab']:hover { color: var(--ledger-ink); }
+html.cdm-desktop-client .desktop-workspace-content [role='tablist'] > [role='tab'][aria-selected='true'] {
+  background: var(--ledger-sheet);
+  border-color: var(--ledger-rule-strong);
+  box-shadow: inset 0 2px 0 var(--ledger-gold);
+  color: var(--ledger-ink);
+}
+
+/* Status marks: a coloured dot and a word, like a clerk's margin note, instead of pills. */
+html.cdm-desktop-client .desktop-workspace-content :is(.en-badge, .ear-badge, .status-badge, .ui4-status, .cdm-badge, .ledger-status) {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--ledger-ink-2);
+  display: inline-flex;
+  font-size: .82rem;
+  font-weight: 600;
+  gap: 6px;
+  letter-spacing: 0;
+  line-height: 1.3;
+  padding: 0;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+html.cdm-desktop-client .desktop-workspace-content :is(.en-badge, .ear-badge, .status-badge, .ui4-status, .cdm-badge, .ledger-status)::before {
+  background: currentColor;
+  border-radius: 50%;
+  content: '';
+  flex: 0 0 7px;
+  height: 7px;
+  width: 7px;
+}
+html.cdm-desktop-client .desktop-workspace-content :is(.en-badge, .ear-badge, .status-badge, .ui4-status, .cdm-badge, .ledger-status):is([data-status='pending'], [data-status='open'], [data-status='upcoming'], [data-status='submitted'], [data-status='under_review'], [data-status='draft'], [data-status='scheduled'], [data-tone='warning']) { color: var(--ledger-warning); }
+html.cdm-desktop-client .desktop-workspace-content :is(.en-badge, .ear-badge, .status-badge, .ui4-status, .cdm-badge, .ledger-status):is([data-status='endorsed'], [data-status='approved'], [data-status='active'], [data-status='enrolled'], [data-status='completed'], [data-status='released'], [data-status='published'], [data-status='finalized'], [data-status='verified'], [data-tone='success']) { color: var(--ledger-green); }
+html.cdm-desktop-client .desktop-workspace-content :is(.en-badge, .ear-badge, .status-badge, .ui4-status, .cdm-badge, .ledger-status):is([data-status='declined'], [data-status='rejected'], [data-status='cancelled'], [data-status='withdrawn'], [data-tone='danger']) { color: var(--ledger-danger); }
+html.cdm-desktop-client .desktop-workspace-content :is(.en-badge, .ear-badge, .status-badge, .ui4-status, .cdm-badge, .ledger-status):is([data-status='closed'], [data-status='inactive'], [data-status='archived'], [data-tone='muted']) { color: var(--ledger-muted); }
+
+/* Messages. */
+html.cdm-desktop-client .desktop-workspace-content :is(.notice-success, .ledger-note--success) { background: var(--ledger-green-soft); border-color: transparent; color: var(--ledger-green); }
+html.cdm-desktop-client .desktop-workspace-content :is(.notice-error, .ledger-note--error) { background: var(--ledger-danger-soft); border-color: transparent; color: var(--ledger-danger); }
+
+/* Dialogs share the workspace palette. */
+html.cdm-desktop-client :is(.modal-backdrop, .dialog-backdrop, .en-dialog-backdrop) { backdrop-filter: none; background: rgb(14 22 17 / 52%); }
+html.cdm-desktop-client :is(.modal, [role='dialog'], .en-dialog, .request-detail-dialog):not(.desktop-registrar-sidebar) {
+  --bg-surface: var(--ledger-sheet);
+  --bg-input: var(--ledger-sheet);
+  --text-primary: var(--ledger-ink);
+  --text-secondary: var(--ledger-ink-2);
+  --text-muted: var(--ledger-muted);
+  --border-color: var(--ledger-rule);
+}
+html.cdm-desktop-client :is(.modal, .en-dialog, .request-detail-dialog) { border-radius: var(--ledger-radius); box-shadow: 0 18px 48px rgb(10 20 14 / 22%); }
+html.cdm-desktop-client :is(.modal, .en-dialog, .request-detail-dialog) :is(h2, h3):first-of-type { font-family: var(--ledger-serif); font-weight: 600; }
+
+/* ------------------------------------------------------------------ */
+/* 5. Workspace layouts kept from the previous shell                   */
+/* ------------------------------------------------------------------ */
+.desktop-workspace-shell .student-records-workspace .table-wrap { max-height: calc(100vh - 380px); min-height: 260px; }
+.desktop-workspace-shell .enrollment-workspace > form.en-card.en-grid:first-of-type { align-items: end; gap: 10px; grid-template-columns: repeat(4, minmax(130px, 1fr)); margin-bottom: 12px; padding: 14px; }
+.desktop-workspace-shell .enrollment-workspace > .en-table { max-height: calc(100vh - 270px); }
+.desktop-workspace-shell .enrollment-workspace > .en-table table { min-width: 780px; }
+@media (max-width: 1580px) {
+  .registrar-workspace .student-records-workspace .student-directory-layout { grid-template-columns: minmax(0, 1fr); }
+  .registrar-workspace .student-records-workspace .student-records-insights { position: static; }
+  .registrar-workspace .student-records-workspace .student-records-insights .productivity-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .registrar-workspace .student-records-workspace .records-panel > .table-wrap table { min-width: 850px; }
+}
+@media (max-width: 1000px) {
+  .registrar-workspace .student-records-workspace .student-records-insights .productivity-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ------------------------------------------------------------------ */
+/* 6. Narrow windows, motion, print                                    */
+/* ------------------------------------------------------------------ */
+@media (max-width: 1100px) {
+  .desktop-workspace-shell.registrar-workspace { grid-template-columns: minmax(0, 1fr); }
+  .registrar-workspace .desktop-workspace-stage { grid-column: 1; }
+  .desktop-registrar-sidebar { bottom: 0; box-shadow: 12px 0 28px rgb(0 0 0 / 18%); left: 0; max-width: min(85vw, 252px); position: fixed; top: 0; transform: translateX(-105%); transition: transform 180ms ease; visibility: hidden; width: 252px; z-index: 101; }
+  .desktop-registrar-sidebar.drawer-open { transform: translateX(0); visibility: visible; }
+  .registrar-sidebar-backdrop { background: rgb(8 20 14 / 45%); display: block; inset: 0; position: fixed; z-index: 100; }
+  .registrar-sidebar-close { align-items: center; background: transparent; border: 1px solid rgb(255 255 255 / 30%); border-radius: var(--ledger-radius-sm); color: #fff; display: flex; font-size: 1.2rem; height: 30px; justify-content: center; margin-left: auto; width: 30px; }
+  .desktop-header-date { display: none; }
+}
+@media (max-width: 1040px) {
+  .desktop-workspace-content { padding: 18px 18px 28px; }
+  .desktop-context-panel.is-overlay { max-width: 240px; width: min(82vw, var(--desk-panel-width)); }
+  .desktop-workspace-shell .student-records-workspace .productivity-grid { grid-template-columns: minmax(0, 1fr); }
+  .desktop-header-identity { display: none; }
+  .desktop-workspace-shell .enrollment-workspace > form.en-card.en-grid:first-of-type { grid-template-columns: repeat(2, minmax(150px, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desktop-workspace-shell *, .desktop-workspace-shell *::before, .desktop-workspace-shell *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
+@media print {
+  html.cdm-desktop-client:root { --ledger-paper: #fff; --ledger-sheet: #fff; --ledger-sheet-2: #fff; --ledger-ink: #111; --ledger-ink-2: #222; --ledger-muted: #444; color-scheme: light; }
+  html.cdm-desktop-client body { overflow: visible; }
+  .desktop-primary-rail, .desktop-registrar-sidebar, .registrar-sidebar-backdrop, .desktop-context-panel, .desktop-context-header { display: none !important; }
+  .desktop-workspace-shell { display: block; height: auto; min-width: 0; overflow: visible; }
+  .desktop-workspace-content { overflow: visible; padding: 0; }
+  html.cdm-desktop-client .desktop-workspace-content :is(.page-header, .cdm-page-header, .dr-page-header, .en-modern-header, .ui4-staff-header, .grading-hero, .roster-heading, .registration-heading, .admission-modern-header, .ledger-page-header)::after { display: none; }
+}

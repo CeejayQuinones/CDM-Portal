@@ -12,8 +12,8 @@ test('Website Professor Grade Entry exposes one guided Edit in Excel action usin
   ])
 
   assert.match(view, /isWebsitePresentation\?assessments\.value\.filter/)
-  assert.match(view, /<span>Edit in Excel<\/span>/)
-  assert.match(view, /class="grading-button secondary workbook-launch"/)
+  assert.match(view, /<strong>Edit in Excel<\/strong>/)
+  assert.match(view, /class="grading-button secondary workbook-launch grade-excel-action"/)
   assert.doesNotMatch(view, />Export Excel<\/button>/)
   assert.doesNotMatch(view, />Import Excel<\/button>/)
   assert.match(view, /modal\.value='excel-workflow'/)
@@ -133,6 +133,6 @@ test('unified Excel UI remains in the Website-only Professor grade sheet branch'
   const view = await readFrontend('src/modules/grading/GradingView.vue')
 
   assert.match(view, /const isWebsitePresentation=clientPlatform==='web'/)
-  assert.match(view, /<template v-if="isWebsitePresentation">[\s\S]*class="grading-button secondary workbook-launch"/)
+  assert.match(view, /<template v-if="isWebsitePresentation">[\s\S]*class="grading-button secondary workbook-launch grade-excel-action"/)
   assert.match(view, /<template v-else><section class="grading-window"/)
 })

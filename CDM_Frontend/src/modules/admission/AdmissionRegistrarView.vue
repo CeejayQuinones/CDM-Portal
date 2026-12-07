@@ -13,6 +13,7 @@ import CdmEmptyState from '../../design-system/CdmEmptyState.vue'
 import CdmInput from '../../design-system/CdmInput.vue'
 import CdmLoadingState from '../../design-system/CdmLoadingState.vue'
 import CdmSelect from '../../design-system/CdmSelect.vue'
+import HistoryExportMenu from '../../components/HistoryExportMenu.vue'
 const props=defineProps({title:String,mode:String})
 const route = useRoute()
 const { runWithStepUp }=useStepUpAuth()
@@ -95,6 +96,7 @@ onMounted(async () => {
           <CdmInput v-model="search" :label="mode === 'history' ? 'Search history' : 'Find an applicant'" :placeholder="mode === 'history' ? 'Applicant, event, actor, or cycle' : 'Applicant name or number'" type="search" autocomplete="off" />
           <CdmButton type="submit" :loading="busy">Search</CdmButton>
           <CdmButton type="button" variant="outline" aria-controls="admission-list-filters" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">Filters <span v-if="activeFilterCount" class="filter-count">{{ activeFilterCount }}</span></CdmButton>
+          <HistoryExportMenu v-if="mode === 'history'" class="admission-history-export" endpoint="/admission/registrar/history/export" :params="() => ({ search: search.trim() || undefined })" :disabled="busy || !totalRecords" />
         </form>
         <div v-if="filtersOpen" id="admission-list-filters" class="admission-filter-grid">
           <CdmSelect v-if="mode !== 'history'" v-model="cycle" label="Admission cycle"><option value="">All cycles</option><option v-for="c in cycles" :key="c.id" :value="c.id">{{ c.name }}</option></CdmSelect>
@@ -169,11 +171,11 @@ onMounted(async () => {
 .admission-status-tabs button.active { border-bottom-color: var(--cdm-primary); color: var(--cdm-primary); }
 .admission-status-tabs button:focus-visible { outline: 2px solid var(--cdm-focus); outline-offset: -2px; }
 .admission-record-toolbar :deep(.cdm-card__content) { display: grid; gap: 12px; }
-.admission-search-form { align-items: end; display: grid; gap: 8px; grid-template-columns: minmax(0,1fr) repeat(2,max-content); }
+.admission-search-form { align-items: end; display: grid; gap: 8px; grid-template-columns: minmax(0,1fr); grid-auto-columns: max-content; grid-auto-flow: column; }
 .admission-search-form > :deep(.cdm-field) { margin: 0; min-width: 0; width: 100%; }
 .admission-search-form > :deep(.cdm-field__control),
 .admission-search-form > :deep(.cdm-button) { box-sizing: border-box; height: var(--cdm-control-md); min-height: var(--cdm-control-md); }
-.filter-count { min-width: 19px; min-height: 19px; display: inline-grid; place-items: center; border-radius: 999px; background: var(--cdm-primary); color: var(--cdm-on-primary); font-size: 10px; }
+.filter-count { min-width: 19px; min-height: 19px; display: inline-grid; place-items: center; border-radius: 999px; background: var(--cdm-primary); color: var(--cdm-on-primary); font-size: 12px; }
 .admission-filter-grid { display: grid; grid-template-columns: repeat(3,minmax(150px,1fr)) auto auto; align-items: end; gap: 10px; padding-top: 12px; border-top: 1px solid var(--cdm-border); }
 .admission-check { min-height: var(--cdm-control-md); display: flex; align-items: center; gap: 8px; color: var(--cdm-text-secondary); font-size: 12px; font-weight: 700; }
 .admission-check input { width: 17px; height: 17px; }
@@ -186,7 +188,7 @@ onMounted(async () => {
 .admission-record-layout { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; min-width: 0; }
 .admission-record-layout.has-detail { grid-template-columns: minmax(580px,1.55fr) minmax(310px,.75fr); align-items: start; }
 .admission-record-layout :deep(td strong),.admission-record-layout :deep(td small) { display: block; }
-.admission-record-layout :deep(td small) { margin-top: 4px; color: var(--cdm-text-muted); font-size: 10px; }
+.admission-record-layout :deep(td small) { margin-top: 4px; color: var(--cdm-text-muted); font-size: 12px; }
 .admission-record-layout :deep(tr.selected td) { background: var(--cdm-primary-soft); }
 .admission-row-actions { display: flex; align-items: center; flex-wrap: nowrap; gap: 5px; justify-content: space-between; min-width: 0; width: 100%; }
 .admission-row-actions details { position: relative; }
@@ -194,7 +196,7 @@ onMounted(async () => {
 .admission-row-actions details button { display: block; width: 100%; padding: 7px; border: 0; background: transparent; color: var(--cdm-text); text-align: left; }
 .admission-record-detail { position: sticky; top: 0; max-height: calc(100dvh - 110px); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--cdm-border); border-radius: var(--cdm-radius-md); background: var(--cdm-surface); box-shadow: var(--cdm-shadow-sm); color: var(--cdm-text); }
 .admission-record-detail > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 15px; border-bottom: 1px solid var(--cdm-border); }
-.admission-record-detail header small { color: var(--cdm-primary); font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.admission-record-detail header small { color: var(--cdm-primary); font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .admission-record-detail h2 { margin: 4px 0 2px; font-size: 16px; }
 .admission-record-detail header p { margin: 0; color: var(--cdm-text-muted); font-size: 11px; }
 .admission-detail-scroll { display: grid; gap: 18px; padding: 15px; overflow-y: auto; }
@@ -203,14 +205,14 @@ onMounted(async () => {
 .admission-detail-scroll h3 { margin: 0; font-size: 12px; }
 .admission-detail-scroll dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
 .admission-detail-scroll dl div { min-width: 0; }
-.admission-detail-scroll dt { color: var(--cdm-text-muted); font-size: 9px; font-weight: 800; text-transform: uppercase; }
+.admission-detail-scroll dt { color: var(--cdm-text-muted); font-size: 11.5px; font-weight: 800; text-transform: uppercase; }
 .admission-detail-scroll dd { margin: 4px 0 0; font-size: 11px; }
 .admission-attempt { display: grid; gap: 3px; padding: 10px; border: 1px solid var(--cdm-border); border-radius: var(--cdm-radius-sm); background: var(--cdm-surface-muted); font-size: 11px; }
 .admission-attempt small { color: var(--cdm-text-muted); }
 .admission-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 10px; color: var(--cdm-text-muted); font-size: 11px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 1180px) { .admission-record-layout.has-detail { grid-template-columns: 1fr; } .admission-record-detail { position: static; max-height: none; } }
-@media (max-width: 760px) { .admission-search-form { grid-template-columns: 1fr 1fr; } .admission-search-form :deep(.cdm-field) { grid-column: 1 / -1; } .admission-search-form > :deep(.cdm-button) { width: 100%; } .admission-filter-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 760px) { .admission-search-form { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } .admission-search-form :deep(.cdm-field) { grid-column: 1 / -1; } .admission-search-form > :deep(.cdm-button) { width: 100%; } .admission-filter-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .admission-row-actions { flex-wrap: wrap; justify-content: flex-start; } }
 @media (max-width: 480px) { .admission-search-form,.admission-filter-grid { grid-template-columns: 1fr; } .admission-batch-bar :deep(.cdm-card__content) { align-items: stretch; flex-direction: column; } .admission-pagination { justify-content: space-between; } }
 </style>

@@ -24,6 +24,27 @@ test('destination search remains authorization-scoped and wraps keyboard selecti
   assert.equal(moveSearchSelection(0, 'next', 0), -1)
 })
 
+test('search reaches authorized schedule and registration-document tabs', () => {
+  const professor = authorizedSearchDestinations([
+    { label: 'Enrollment', destinations: [{ name: 'enrollment-teaching', path: '/enrollment/teaching', label: 'My Teaching Assignments' }] },
+  ])
+  assert.equal(filterWebsiteDestinations(professor, 'sched')[0].path, '/enrollment/teaching?view=schedule')
+  assert.equal(filterWebsiteDestinations(professor, 'timetable')[0].path, '/enrollment/teaching?view=schedule')
+  assert.equal(filterWebsiteDestinations(professor, 'class list')[0].path, '/enrollment/teaching')
+  assert.deepEqual(filterWebsiteDestinations(professor, 'ovrf'), [])
+
+  const student = authorizedSearchDestinations([
+    { label: 'Enrollment', destinations: [
+      { name: 'enrollment-schedule', path: '/enrollment/schedule', label: 'My Schedule' },
+      { name: 'enrollment-cor', path: '/enrollment/registration-documents', label: 'Registration Documents', description: 'Open COR and OVRF' },
+    ] },
+  ])
+  assert.equal(filterWebsiteDestinations(student, 'ovrf')[0].path, '/enrollment/registration-documents?document=ovrf')
+  assert.equal(filterWebsiteDestinations(student, 'cor')[0].path, '/enrollment/registration-documents?document=cor')
+  assert.equal(filterWebsiteDestinations(student, 'sched')[0].path, '/enrollment/schedule')
+  assert.deepEqual(filterWebsiteDestinations(student, 'teaching'), [])
+})
+
 test('student profile context contains only existing account and Dashboard fields', () => {
   const first = studentDashboardProfileContext({
     name: 'Maya Santos', student_number: '2024-1001', program: 'Information Technology', program_code: 'BSIT', year_level: 2, section: 'A',
@@ -44,7 +65,7 @@ test('Dashboard profile expands in normal layout and responds to the authorized 
   const stored = new Map([['cdm_portal_auth', JSON.stringify({
     token: 'student-token', currentRole: 'Student',
     currentUser: { id: 7, username: 'maya', profile: { first_name: 'Maya', last_name: 'Santos', email: 'maya@example.test' } },
-  })]])
+  })], ['cdm_portal_last_activity', String(Date.now())]])
   globalThis.localStorage = {
     getItem: key => stored.get(key) ?? null,
     setItem: (key, value) => stored.set(key, value),
@@ -140,8 +161,15 @@ test('website-only shell preserves rail geometry while separating Profile, Setti
   assert.match(rail, /\.website-navigation-rail\.collapsed \{ width: 72px/)
   assert.doesNotMatch(rail, /rail-selection/)
   assert.match(topbar, />Profile<\/button>/)
-  assert.match(topbar, /name: 'settings'[\s\S]*>Settings<\/RouterLink>/)
-  assert.match(topbar, /role === 'Professor'[\s\S]*professor-settings/)
+  assert.match(topbar, /Student: 'settings'/)
+  assert.match(topbar, /Professor: 'professor-settings'/)
+  assert.match(topbar, /'Registrar Staff': 'registrar-settings', Admin: 'registrar-settings'/)
+  assert.match(topbar, /:to="\{ name: settingsRoute \}"/)
+  assert.match(topbar, /class="account-popover"[\s\S]*>Sign out<\/button>/)
+  assert.match(topbar, /\.account-trigger \{[^}]*border: 0;[^}]*border-radius: 24px;/)
+  assert.match(topbar, /\.account-avatar \{[^}]*border-radius: 50%;/)
+  assert.match(topbar, /\.popover-avatar \{[^}]*border-radius: 50%;/)
+  assert.match(topbar, /\.account-popover \{[^}]*border: 0;/)
   assert.match(shell, /router\.push\(\{ name: 'student-dashboard' \}\)/)
   assert.match(shell, /STUDENT_DASHBOARD_PROFILE_EVENT/)
   assert.match(profile, /grid-template-rows: 0fr/)

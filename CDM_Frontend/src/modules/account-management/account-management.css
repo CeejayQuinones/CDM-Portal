@@ -23,7 +23,7 @@
 .stat-icon.danger { background: var(--cdm-danger-soft); color: var(--cdm-danger); }
 .stat-icon.gold { background: var(--cdm-warning-soft); color: var(--cdm-warning); }
 .account-overview article div { display: grid; min-width: 0; }
-.account-overview small { color: var(--cdm-text-muted); font-size: 10px; font-weight: 700; }
+.account-overview small { color: var(--cdm-text-muted); font-size: 12px; font-weight: 700; }
 .account-overview strong { margin-top: 2px; color: var(--cdm-text); font-size: 20px; line-height: 1.1; }
 
 .account-filter { display: grid; grid-template-columns: minmax(260px, 2fr) minmax(145px, .75fr) minmax(190px, 1fr) auto; align-items: end; gap: 10px; padding: 14px; border: 1px solid var(--cdm-border); border-radius: 14px; background: var(--cdm-surface); box-shadow: var(--cdm-shadow-sm); }
@@ -46,23 +46,23 @@
 .directory-heading { justify-content: space-between; gap: 16px; padding: 14px 16px; border-bottom: 1px solid var(--cdm-border); }
 .directory-heading > div { gap: 10px; }
 .directory-heading h2 { margin: 0; color: var(--cdm-text); font-size: 15px; }
-.directory-heading p { margin: 2px 0 0; color: var(--cdm-text-muted); font-size: 10px; }
+.directory-heading p { margin: 2px 0 0; color: var(--cdm-text-muted); font-size: 12px; }
 .directory-icon { width: 34px; height: 34px; border-radius: 9px; }
 .account-table-wrap table { width: 100%; border-collapse: collapse; table-layout: auto; }
 .account-table-wrap thead { background: color-mix(in srgb, var(--cdm-primary) 5%, var(--cdm-surface-muted)); }
 .account-table-wrap th, .account-table-wrap td { padding: 12px 14px; border-bottom: 1px solid var(--cdm-border); text-align: left; vertical-align: middle; }
-.account-table-wrap th { color: var(--cdm-text-secondary); font-size: 10px; font-weight: 800; letter-spacing: .035em; text-transform: uppercase; }
+.account-table-wrap th { color: var(--cdm-text-secondary); font-size: 12px; font-weight: 800; letter-spacing: .035em; text-transform: uppercase; }
 .account-table-wrap tbody tr { transition: background-color 140ms; }
 .account-table-wrap tbody tr:hover { background: color-mix(in srgb, var(--cdm-primary) 3.5%, var(--cdm-surface)); }
 .account-table-wrap tbody tr:last-child td { border-bottom: 0; }
 .account-table-wrap td { color: var(--cdm-text-secondary); font-size: 11px; }
 .account-table-wrap td strong { display: block; color: var(--cdm-text); font-size: 11px; font-weight: 750; }
-.account-table-wrap td small { display: block; max-width: 240px; margin-top: 3px; overflow: hidden; color: var(--cdm-text-muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.account-table-wrap td small { display: block; max-width: 240px; margin-top: 3px; overflow: hidden; color: var(--cdm-text-muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 .account-identity { min-width: 190px; gap: 10px; }
-.account-avatar { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 10px; background: var(--cdm-primary-soft); color: var(--cdm-primary); font-size: 10px; font-weight: 850; }
+.account-avatar { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 10px; background: var(--cdm-primary-soft); color: var(--cdm-primary); font-size: 12px; font-weight: 850; }
 .account-actions { justify-content: flex-end; gap: 5px; }
 .account-pagination { justify-content: space-between; gap: 14px; padding: 11px 14px; border-top: 1px solid var(--cdm-border); background: var(--cdm-surface-muted); }
-.account-pagination > span { color: var(--cdm-text-muted); font-size: 10px; }
+.account-pagination > span { color: var(--cdm-text-muted); font-size: 12px; }
 .account-pagination > div { gap: 7px; }
 .account-pagination strong { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 34px; border-radius: 9px; background: var(--cdm-primary); color: var(--cdm-on-primary); font-size: 11px; }
 
@@ -72,16 +72,16 @@
 .form-section > header { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--cdm-border); background: var(--cdm-surface-muted); }
 .form-section > header > span { display: inline-flex; align-items: center; justify-content: center; width: 31px; height: 31px; border-radius: 9px; background: var(--cdm-primary-soft); color: var(--cdm-primary); }
 .form-section h3 { margin: 0; color: var(--cdm-text); font-size: 13px; }
-.form-section header p { margin: 2px 0 0; color: var(--cdm-text-muted); font-size: 9px; }
+.form-section header p { margin: 2px 0 0; color: var(--cdm-text-muted); font-size: 11.5px; }
 .account-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px; }
 .account-form-grid .wide { grid-column: 1 / -1; }
 .account-form-grid textarea { resize: vertical; }
 .account-password-control { position: relative; display: flex; align-items: stretch; }
 .account-password-control input { padding-right: 4.5rem; }
-.account-password-control button { position: absolute; top: 1px; right: 1px; bottom: 1px; min-width: 4rem; border: 0; border-left: 1px solid var(--cdm-border); border-radius: 0 8px 8px 0; background: var(--cdm-surface-muted); color: var(--cdm-primary); font: inherit; font-size: 10px; font-weight: 800; cursor: pointer; }
+.account-password-control button { position: absolute; top: 1px; right: 1px; bottom: 1px; min-width: 4rem; border: 0; border-left: 1px solid var(--cdm-border); border-radius: 0 8px 8px 0; background: var(--cdm-surface-muted); color: var(--cdm-primary); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
 .account-password-control button:focus-visible { outline: 2px solid var(--cdm-focus); outline-offset: 2px; }
-.account-field-error { color: var(--cdm-danger); font-size: 10px; font-weight: 650; }
-.account-form-note { margin: 0; padding: 10px 12px; border-radius: 9px; background: var(--cdm-warning-soft); color: var(--cdm-warning); font-size: 10px; line-height: 1.45; }
+.account-field-error { color: var(--cdm-danger); font-size: 12px; font-weight: 650; }
+.account-form-note { margin: 0; padding: 10px 12px; border-radius: 9px; background: var(--cdm-warning-soft); color: var(--cdm-warning); font-size: 12px; line-height: 1.45; }
 .account-form-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 2px; }
 .subject-assignment-dialog { display: grid; gap: 12px; }
 .subject-assignment-note { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 11px 12px; border: 1px solid color-mix(in srgb, var(--cdm-primary) 20%, var(--cdm-border)); border-radius: 10px; background: var(--cdm-primary-soft); color: var(--cdm-text-secondary); font-size: 11px; line-height: 1.45; }
@@ -91,7 +91,7 @@
 .subject-assignment-search > span:first-child { color: var(--cdm-text-secondary); font-size: 11px; font-weight: 750; }
 .subject-assignment-search input { width: 100%; min-height: 40px; padding: 8px 10px 8px 37px; border: 1px solid var(--cdm-border-strong); border-radius: 9px; background: var(--cdm-surface); color: var(--cdm-text); font: inherit; font-size: 12px; }
 .subject-assignment-search input:focus { border-color: var(--cdm-primary); outline: 2px solid color-mix(in srgb, var(--cdm-focus) 35%, transparent); outline-offset: 1px; }
-.subject-assignment-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--cdm-text-muted); font-size: 10px; }
+.subject-assignment-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--cdm-text-muted); font-size: 12px; }
 .subject-assignment-summary strong { color: var(--cdm-primary); font-size: 11px; }
 .subject-assignment-list { display: grid; max-height: min(45vh, 430px); overflow-y: auto; border: 1px solid var(--cdm-border); border-radius: 11px; background: var(--cdm-surface); }
 .subject-assignment-item { display: grid; grid-template-columns: auto minmax(64px, auto) minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--cdm-border); cursor: pointer; transition: background-color 140ms, border-color 140ms; }
@@ -103,7 +103,7 @@
 .subject-code { color: var(--cdm-primary); font-size: 11px; font-weight: 850; }
 .subject-copy { display: grid; min-width: 0; gap: 2px; }
 .subject-copy strong { overflow: hidden; color: var(--cdm-text); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.subject-copy small { overflow: hidden; color: var(--cdm-text-muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.subject-copy small { overflow: hidden; color: var(--cdm-text-muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 .subject-assignment-empty { margin: 0; padding: 28px 16px; color: var(--cdm-text-muted); font-size: 11px; text-align: center; }
 .teaching-assignment-dialog { display: grid; gap: 16px; }
 .teaching-assignment-group { display: grid; gap: 9px; }
@@ -114,15 +114,15 @@
 .teaching-assignment-chip { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 11px; border: 1px solid var(--cdm-border); border-radius: 9px; background: var(--cdm-surface-muted); }
 .teaching-assignment-chip div { display: grid; gap: 3px; min-width: 0; }
 .teaching-assignment-chip strong { color: var(--cdm-text); font-size: 12px; }
-.teaching-assignment-chip small { color: var(--cdm-text-secondary); font-size: 10px; }
+.teaching-assignment-chip small { color: var(--cdm-text-secondary); font-size: 12px; }
 .teaching-assignment-chip button { flex: 0 0 auto; border: 0; background: transparent; color: var(--cdm-danger); font: inherit; font-size: 11px; font-weight: 750; cursor: pointer; }
-.teaching-assignment-locked { color: var(--cdm-text-muted); font-size: 10px; white-space: nowrap; }
+.teaching-assignment-locked { color: var(--cdm-text-muted); font-size: 12px; white-space: nowrap; }
 .teaching-section-list { display: grid; gap: 6px; max-height: 220px; overflow-y: auto; }
 .teaching-section-item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 12px; border: 1px solid var(--cdm-border); border-radius: 8px; background: var(--cdm-surface); color: var(--cdm-text); text-align: left; cursor: pointer; }
 .teaching-section-item:hover,.teaching-section-item.selected { border-color: var(--cdm-primary); background: var(--cdm-primary-soft); }
 .teaching-section-item strong { font-size: 12px; }
 .teaching-section-item span { flex: 1 1 160px; color: var(--cdm-text-secondary); font-size: 11px; }
-.teaching-section-item small { color: var(--cdm-text-muted); font-size: 10px; }
+.teaching-section-item small { color: var(--cdm-text-muted); font-size: 12px; }
 .teaching-subject-picker { display: flex; align-items: end; gap: 10px; padding: 12px; border: 1px solid var(--cdm-border); border-radius: 9px; background: var(--cdm-surface-muted); }
 .teaching-subject-picker label { display: grid; flex: 1; gap: 6px; color: var(--cdm-text-secondary); font-size: 11px; font-weight: 750; }
 .teaching-subject-picker select { min-width: 0; width: 100%; min-height: 38px; padding: 7px 10px; border: 1px solid var(--cdm-border-strong); border-radius: 8px; background: var(--cdm-surface); color: var(--cdm-text); font: inherit; font-size: 12px; }
@@ -147,7 +147,7 @@
   .account-table-wrap tbody { display: grid; gap: 10px; margin-top: 10px; }
   .account-table-wrap tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--cdm-border); border-radius: 13px; background: var(--cdm-surface); box-shadow: var(--cdm-shadow-sm); }
   .account-table-wrap th, .account-table-wrap td { display: block; padding: 10px 12px; border-bottom: 0; }
-  .account-table-wrap td::before { display: block; margin-bottom: 4px; color: var(--cdm-text-muted); content: attr(data-label); font-size: 9px; font-weight: 800; text-transform: uppercase; }
+  .account-table-wrap td::before { display: block; margin-bottom: 4px; color: var(--cdm-text-muted); content: attr(data-label); font-size: 11.5px; font-weight: 800; text-transform: uppercase; }
   .account-table-wrap td:first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--cdm-border); }
   .account-actions { justify-content: flex-start; }
   .account-pagination { margin-top: 10px; border: 1px solid var(--cdm-border); border-radius: 12px; }

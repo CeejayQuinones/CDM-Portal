@@ -12,8 +12,8 @@ test('Electron login has a dedicated branded glass workspace using repository as
   ])
 
   assert.match(view, /v-else-if="clientPlatform === 'desktop'"/)
-  assert.match(view, /images\/cdm_logo\.png/)
-  assert.match(view, /images\/CDM-bdng\.png/)
+  assert.match(view, /images\/display\/cdm_logo\.webp/)
+  assert.match(view, /images\/display\/CDM-bdng\.webp/)
   assert.match(view, /class="desktop-login-building"/)
   assert.match(view, /alt="Colegio de Montalban seal"/)
   assert.match(view, /class="desktop-login-glass"/)

@@ -14,6 +14,12 @@ class LargeDatasetCleanupSeeder extends Seeder
         if (app()->environment('production')) {
             throw new LogicException('LargeDatasetCleanupSeeder is disabled in the production environment.');
         }
+        LargeDatasetSeeder::assertSafeSeedTarget(
+            DB::connection()->getDatabaseName(),
+            DB::connection()->getConfig('host'),
+            app()->environment('local'),
+            getenv('VALIDATION_ALLOW_LOCAL_CDM_PORTAL_HOST') ?: null,
+        );
 
         if (! Schema::hasTable('generated_data_records')) {
             $this->command?->info('No ownership ledger found; nothing deleted.');
@@ -24,7 +30,7 @@ class LargeDatasetCleanupSeeder extends Seeder
             $tables = Schema::getTableListing(schemaQualified: false);
             $owned = [];
             $registry = DB::table('generated_data_records')->whereIn('dataset_key', [LargeDatasetSeeder::DATASET_KEY, LargeDatasetSeeder::LEGACY_DATASET_KEY])->lockForUpdate()->get();
-            $aliases = ['user' => 'users', 'cabinet' => 'cabinets', 'appointment_capacity' => 'appointment_date_capacities'];
+            $aliases = ['user' => 'users', 'faculty_user' => 'users', 'cabinet' => 'cabinets', 'appointment_capacity' => 'appointment_date_capacities'];
             foreach ($registry->groupBy('record_type') as $type => $records) {
                 $table = $aliases[$type] ?? $type;
                 if (! in_array($table, $tables, true) || $table === 'generated_data_records' || ! Schema::hasColumn($table, 'created_at')) {
@@ -55,8 +61,14 @@ class LargeDatasetCleanupSeeder extends Seeder
                 }
             }
             $found = array_map('count', $owned);
+            // One-time sign-in codes and API tokens are not activity worth keeping: signing in to try a
+            // generated account must not stop that account from being rebuilt. They go with the account.
+            $signInLeftovers = ['login_otp_challenges', 'personal_access_tokens'];
             $edges = [];
             foreach ($tables as $table) {
+                if (in_array($table, $signInLeftovers, true)) {
+                    continue;
+                }
                 foreach (Schema::getForeignKeys($table) as $fk) {
                     if (isset($owned[$fk['foreign_table']]) && count($fk['columns']) === 1 && $fk['foreign_columns'] === ['id']) {
                         $edges[] = [$table, $fk['columns'][0], $fk['foreign_table'], null];
@@ -65,8 +77,7 @@ class LargeDatasetCleanupSeeder extends Seeder
             }
             // These references are polymorphic and therefore have no database FK.
             foreach (['enrollment_workflow_events' => ['subject_id', 'enrollment_applications', ['subject_type', 'application']],
-                'notifications' => ['notifiable_id', 'users', ['notifiable_type', 'App\\Models\\User']],
-                'personal_access_tokens' => ['tokenable_id', 'users', ['tokenable_type', 'App\\Models\\User']]] as $table => $edge) {
+                'notifications' => ['notifiable_id', 'users', ['notifiable_type', 'App\\Models\\User']]] as $table => $edge) {
                 if (in_array($table, $tables, true) && isset($owned[$edge[1]])) {
                     $edges[] = [$table, ...$edge];
                 }
@@ -105,13 +116,25 @@ class LargeDatasetCleanupSeeder extends Seeder
             } while ($changed);
 
             $deleted = [];
+            foreach (array_chunk(array_keys($deletable['users'] ?? []), 500) as $ids) {
+                if (in_array('login_otp_challenges', $tables, true)) {
+                    $deleted['login_otp_challenges'] = ($deleted['login_otp_challenges'] ?? 0)
+                        + DB::table('login_otp_challenges')->whereIn('user_id', $ids)->delete();
+                }
+                if (in_array('personal_access_tokens', $tables, true)) {
+                    $deleted['personal_access_tokens'] = ($deleted['personal_access_tokens'] ?? 0)
+                        + DB::table('personal_access_tokens')->where('tokenable_type', 'App\\Models\\User')->whereIn('tokenable_id', $ids)->delete();
+                }
+            }
             $pending = array_filter($deletable);
             while ($pending) {
                 $progress = false;
                 foreach ($pending as $table => $ids) {
                     $hasChild = false;
                     foreach ($edges as [$child, , $parent]) {
-                        if ($parent === $table && isset($pending[$child])) {
+                        // A self-referencing foreign key does not create a
+                        // cross-table dependency (demo subjects have no prerequisites).
+                        if ($parent === $table && $child !== $table && isset($pending[$child])) {
                             $hasChild = true;
                             break;
                         }

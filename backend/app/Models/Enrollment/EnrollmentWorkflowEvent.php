@@ -2,7 +2,9 @@
 
 namespace App\Models\Enrollment;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EnrollmentWorkflowEvent extends Model
 {
@@ -13,6 +15,11 @@ class EnrollmentWorkflowEvent extends Model
     protected function casts(): array
     {
         return ['metadata' => 'array', 'created_at' => 'immutable_datetime'];
+    }
+
+    public function actor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'actor_user_id');
     }
 
     protected static function booted(): void

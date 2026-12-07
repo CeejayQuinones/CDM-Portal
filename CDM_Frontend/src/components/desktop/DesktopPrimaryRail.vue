@@ -3,7 +3,8 @@ import { computed, nextTick, ref, toRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { destinationContainsDesktopRoute } from '../../config/desktopNavigation'
 import { usePortalThemeToggle } from '../../composables/usePortalThemeToggle'
-import logoUrl from '../../assets/styles/images/cdm_logo.png'
+import { badgeText } from '../../composables/usePetitionBadge'
+import logoUrl from '../../assets/styles/images/display/cdm_logo.webp'
 
 const props = defineProps({
   modules: { type: Array, default: () => [] },
@@ -14,6 +15,8 @@ const props = defineProps({
   drawerOpen: { type: Boolean, default: false },
   appearanceAccount: { type: [String, Number], default: null },
   appearanceRole: { type: String, default: 'Registrar Staff' },
+  // Pending counts by destination route name, e.g. { 'enrollment-petitions': 3 }.
+  badges: { type: Object, default: () => ({}) },
 })
 const emit = defineEmits(['select', 'close', 'theme-change'])
 const router = useRouter()
@@ -37,6 +40,7 @@ const icons = {
   'registrar-settings': 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19 12h2M3 12h2M12 3v2M12 19v2',
 }
 const iconFor = name => icons[name] || 'M5 5h14v14H5z'
+const moduleBadge = module => module.destinations.reduce((total, destination) => total + (Number(props.badges[destination.name]) || 0), 0)
 const isActive = module => props.activeModule?.name === module.name
 const destinationActive = destination => destinationContainsDesktopRoute(destination, route)
 const primaryModules = computed(() => props.modules.filter(module => !['settings', 'registrar-settings'].includes(module.name)))
@@ -73,11 +77,11 @@ defineExpose({ focusDrawerClose: () => nextTick(() => drawerClose.value?.focus()
   <aside v-if="registrarPresentation" id="desktop-registrar-navigation" ref="sidebar" class="desktop-registrar-sidebar" :class="{ 'drawer-open': drawerOpen }" :role="mobileDrawer && drawerOpen ? 'dialog' : undefined" :aria-modal="mobileDrawer && drawerOpen ? 'true' : undefined" aria-label="Registrar workspace navigation" @keydown="trapDrawerFocus">
     <header class="registrar-sidebar-brand">
       <img :src="logoUrl" alt="Colegio de Montalban seal" />
-      <div><strong>CDM Portal</strong><span>REGISTRAR WORKSPACE</span></div>
+      <div><strong>CDM Portal</strong><span>Registrar’s Office</span></div>
       <button ref="drawerClose" type="button" class="registrar-sidebar-close" aria-label="Close Registrar navigation" @click="closeDrawer">×</button>
     </header>
     <nav class="registrar-sidebar-nav" aria-label="Registrar pages">
-      <p class="registrar-sidebar-section">WORKSPACE</p>
+      <p class="registrar-sidebar-section">Workspace</p>
       <template v-for="module in primaryModules" :key="module.name">
         <RouterLink v-if="module.destinations.length === 1" :to="module.destinations[0].path" class="registrar-sidebar-entry" :class="{ active: isActive(module) }" :aria-current="isActive(module) ? 'page' : undefined" @click="closeDrawer">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path :d="iconFor(module.name)" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -87,20 +91,25 @@ defineExpose({ focusDrawerClose: () => nextTick(() => drawerClose.value?.focus()
           <button type="button" class="registrar-sidebar-entry registrar-sidebar-parent" :class="{ active: isActive(module) }" :aria-expanded="expandedModule === module.name" :aria-controls="`registrar-destinations-${module.name}`" @click="expandedModule = expandedModule === module.name ? null : module.name">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path :d="iconFor(module.name)" stroke-linecap="round" stroke-linejoin="round" /></svg>
             <span>{{ module.label }}</span>
+            <span v-if="moduleBadge(module) && expandedModule !== module.name" class="desktop-nav-badge">{{ badgeText(moduleBadge(module)) }}<span class="desktop-nav-badge-label"> pending</span></span>
             <svg class="registrar-sidebar-chevron" :class="{ open: expandedModule === module.name }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </button>
           <div :id="`registrar-destinations-${module.name}`" class="registrar-sidebar-children" :class="{ open: expandedModule === module.name }" :inert="expandedModule !== module.name">
             <div>
-              <RouterLink v-for="destination in module.destinations" :key="destination.name" :to="destination.path" :class="{ active: destinationActive(destination) }" :aria-current="destinationActive(destination) ? 'page' : undefined" @click="closeDrawer">{{ destination.label }}</RouterLink>
+              <RouterLink v-for="destination in module.destinations" :key="destination.name" :to="destination.path" :class="{ active: destinationActive(destination) }" :aria-current="destinationActive(destination) ? 'page' : undefined" @click="closeDrawer">
+                <span>{{ destination.label }}</span>
+                <span v-if="badges[destination.name]" class="desktop-nav-badge">{{ badgeText(badges[destination.name]) }}<span class="desktop-nav-badge-label"> pending</span></span>
+              </RouterLink>
             </div>
           </div>
         </template>
       </template>
     </nav>
     <nav class="registrar-sidebar-footer" aria-label="Registrar account">
-      <p class="registrar-sidebar-section">ACCOUNT</p>
+      <p class="registrar-sidebar-section">Account</p>
       <button class="registrar-theme-shortcut" type="button" :aria-label="themeAction" :aria-pressed="effectiveDark" :title="themeAction" @click="toggleTheme">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z" /></svg>
+        <span>{{ effectiveDark ? 'Light mode' : 'Dark mode' }}</span>
       </button>
       <RouterLink v-for="module in utilityModules" :key="module.name" :to="module.destinations[0].path" class="registrar-sidebar-entry" :class="{ active: isActive(module) }" :aria-current="isActive(module) ? 'page' : undefined" @click="closeDrawer">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path :d="iconFor(module.name)" stroke-linecap="round" stroke-linejoin="round" /></svg><span>{{ module.label }}</span>
@@ -112,6 +121,7 @@ defineExpose({ focusDrawerClose: () => nextTick(() => drawerClose.value?.focus()
     <nav class="desktop-rail-modules">
       <button v-for="module in primaryModules" :key="module.name" type="button" class="desktop-rail-action" :class="{ active: isActive(module) }" :aria-label="module.label" :aria-current="isActive(module) ? 'page' : undefined" :aria-controls="module.destinations.length > 1 ? 'desktop-module-navigation' : undefined" :aria-expanded="module.destinations.length > 1 && isActive(module) ? modulePanelOpen : undefined" :title="module.label" @click="select(module)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path :d="iconFor(module.name)" stroke-linecap="round" stroke-linejoin="round" /></svg><span class="desktop-rail-tooltip" role="tooltip">{{ module.label }}</span>
+        <span v-if="moduleBadge(module)" class="desktop-nav-badge desktop-rail-badge">{{ badgeText(moduleBadge(module)) }}<span class="desktop-nav-badge-label"> pending</span></span>
       </button>
     </nav>
     <nav class="desktop-rail-utilities" aria-label="Workspace settings">

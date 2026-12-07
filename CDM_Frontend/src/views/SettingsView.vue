@@ -262,7 +262,8 @@ onMounted(load)
 
 <template>
   <main class="settings" :class="{ 'website-settings-workspace': isWebsitePresentation, 'registrar-settings-workspace': isRegistrarDesktop }">
-    <WebsiteModuleHeader v-if="isWebsitePresentation" :eyebrow="isProfessor ? 'Professor Settings' : 'Student Settings'" title="Settings workspace" :description="isProfessor ? 'Review your faculty identity, secure your account, and choose your website appearance.' : 'Manage your profile, academic preferences, records, notifications, and account security.'" compact />
+    <WebsiteModuleHeader v-if="isWebsitePresentation" :eyebrow="isProfessor ? 'Professor Settings' : 'Student Settings'" title="Settings workspace" :description="isProfessor ? 'Review your faculty identity, secure your account, and choose how the portal looks.' : 'Manage your profile, academic preferences, records, notifications, and account security.'" compact />
+    <AcademicPageHeader v-else-if="isRegistrarDesktop" eyebrow="Registrar Settings" title="Settings" description="Your profile, contact details, appearance and password for this desktop app."><template #leading><button class="menu" type="button" @click="open = true">Settings menu</button></template></AcademicPageHeader>
     <AcademicPageHeader v-else :eyebrow="staffMode ? 'Registrar Settings' : 'Student Settings'" title="Your account and preferences" variant="settings"><template #leading><button class="menu" type="button" @click="open = true">Settings menu</button></template></AcademicPageHeader>
 
     <section v-if="isWebsitePresentation || isRegistrarDesktop" class="settings-profile-banner" aria-label="Current account">
@@ -726,7 +727,8 @@ article > button { justify-self: start; padding: 7px 10px; font-size: .85rem; }
   .website-settings-workspace { padding: 18px max(14px, env(safe-area-inset-right)) 34px max(14px, env(safe-area-inset-left)); }
   .settings-profile-banner { min-height: 0; padding: 20px; border-radius: 18px; }
   .website-settings-workspace .settings-profile-banner .avatar { width: 82px; height: 82px; flex-basis: 82px; }
-  .website-settings-workspace aside { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: inline proximity; padding: 10px; scrollbar-width: thin; }
+  .website-settings-workspace aside { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: inline proximity; padding: 10px; scrollbar-width: none; }
+  .website-settings-workspace aside::-webkit-scrollbar { display: none; }
   .settings-category-intro { display: none; }
   .website-settings-workspace aside button { flex: 0 0 min(205px, 68vw); scroll-snap-align: start; }
   .website-settings-workspace article { min-height: 360px; padding: 22px; }
@@ -758,72 +760,79 @@ article > button { justify-self: start; padding: 7px 10px; font-size: .85rem; }
   *, *::before, *::after { transition: none !important; }
 }
 
-/* Registrar-only Electron treatment. The existing form, APIs, and password flow are shared. */
+/* Registrar desktop: ledger treatment. Forms, APIs and the password flow stay shared. */
 .settings.registrar-settings-workspace {
-  --settings-page: var(--desk-canvas);
-  --settings-surface: var(--desk-surface);
-  --settings-field: var(--desk-surface-muted);
-  --settings-text: var(--desk-ink);
-  --settings-muted: var(--desk-muted);
-  --settings-border: var(--desk-line);
-  --settings-accent: var(--desk-green-700);
-  --settings-selected: var(--desk-green-100);
-  --settings-primary: var(--desk-action);
-  --settings-on-primary: #fff;
-  --settings-focus: var(--desk-green-700);
-  --settings-save: var(--desk-surface-muted);
-  --settings-success: var(--desk-green-100);
+  --settings-page: var(--ledger-paper);
+  --settings-surface: var(--ledger-sheet);
+  --settings-field: var(--ledger-sheet);
+  --settings-text: var(--ledger-ink);
+  --settings-muted: var(--ledger-muted);
+  --settings-border: var(--ledger-rule);
+  --settings-accent: var(--ledger-green);
+  --settings-selected: var(--ledger-green-soft);
+  --settings-primary: var(--ledger-green);
+  --settings-on-primary: var(--ledger-on-green);
+  --settings-focus: var(--ledger-green);
+  --settings-save: var(--ledger-gold-soft);
+  --settings-success: var(--ledger-green-soft);
   --settings-color-scheme: var(--student-color-scheme);
   max-width: 1160px;
   padding: 0;
   border-radius: 0;
   background: transparent;
 }
-.registrar-settings-workspace > :deep(.page-header) { margin-bottom: 18px; }
-.registrar-settings-workspace .settings-profile-banner { min-height: 126px; padding: 22px 26px; border: 1px solid var(--desk-line); border-radius: 9px; background: var(--desk-surface); box-shadow: none; color: var(--desk-ink); }
+.registrar-settings-workspace > :deep(.page-header) { margin-bottom: 20px; }
+.registrar-settings-workspace .settings-profile-banner { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 20px; min-height: 0; padding: 18px 22px; border: 1px solid var(--ledger-rule); border-left: 3px solid var(--ledger-gold); border-radius: var(--ledger-radius); background: var(--ledger-sheet); box-shadow: none; color: var(--ledger-ink); }
 .registrar-settings-workspace .settings-profile-banner::after { display: none; }
-.registrar-settings-workspace .settings-profile-banner .avatar { width: 72px; height: 72px; flex-basis: 72px; border: 1px solid var(--desk-line-strong); background: var(--desk-green-100); color: var(--desk-green-700); }
-.registrar-settings-workspace .settings-banner-copy > span { color: var(--desk-green-700); font-size: .68rem; }
-.registrar-settings-workspace .settings-banner-copy h2 { color: var(--desk-ink); font-size: 1.35rem; }
-.registrar-settings-workspace .settings-banner-copy p,.registrar-settings-workspace .settings-banner-photo-actions > p { color: var(--desk-muted); }
-.registrar-settings-workspace .settings-banner-photo-actions .photo-change { border-color: var(--desk-line); background: var(--desk-surface-muted); color: var(--desk-ink); }
-.registrar-settings-workspace .settings-banner-photo-actions .photo-remove { border-color: var(--settings-danger-border); background: var(--settings-danger-bg); color: var(--settings-danger); }
-.registrar-settings-workspace .layout { grid-template-columns: 220px minmax(0, 1fr); gap: 16px; margin-top: 16px; }
-.registrar-settings-workspace aside,.registrar-settings-workspace article { border-radius: 9px; box-shadow: none; }
-.registrar-settings-workspace aside { gap: 3px; padding: 14px 10px; }
-.registrar-settings-workspace .settings-category-intro { display: grid; gap: 3px; margin-bottom: 9px; padding: 0 9px; }
-.registrar-settings-workspace .settings-category-intro strong { color: var(--desk-ink); font-size: .82rem; }
-.registrar-settings-workspace .settings-category-intro span { color: var(--desk-muted); font-size: .72rem; }
-.registrar-settings-workspace aside button { align-items: center; display: grid; grid-template-columns: 19px minmax(0, 1fr); gap: 10px; min-height: 44px; border-left: 2px solid transparent; border-radius: 4px; color: var(--desk-ink-secondary); font-size: .82rem; font-weight: 600; }
-.registrar-settings-workspace aside button svg { width: 18px; height: 18px; }
-.registrar-settings-workspace aside button > span { display: grid; gap: 2px; }
-.registrar-settings-workspace aside button strong { color: inherit; font-size: .78rem; }
-.registrar-settings-workspace aside button small { color: var(--desk-muted); font-size: .66rem; }
-.registrar-settings-workspace aside button.active { border-left-color: var(--desk-green-700); }
-.registrar-settings-workspace article { gap: 19px; min-height: 420px; padding: 26px; }
-.registrar-settings-workspace .settings-content-heading { padding-bottom: 17px; }
-.registrar-settings-workspace .settings-content-heading > div > span { color: var(--desk-green-700); font-size: .68rem; letter-spacing: .09em; }
-.registrar-settings-workspace .settings-content-heading h2 { color: var(--desk-ink); font-size: 1.42rem; }
-.registrar-settings-workspace .settings-content-heading p { color: var(--desk-muted); font-size: .83rem; }
-.registrar-settings-workspace .readonly-badge { border-color: var(--desk-line); background: var(--desk-surface-muted); color: var(--desk-muted); }
-.registrar-settings-workspace .subsection-heading h3 { color: var(--desk-ink); }
-.registrar-settings-workspace .subsection-heading p,.registrar-settings-workspace .subsection-heading > span,.registrar-settings-workspace .field-label small { color: var(--desk-muted); }
-.registrar-settings-workspace .profile-fields,.registrar-settings-workspace .settings-form-grid,.registrar-settings-workspace .security-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.registrar-settings-workspace .settings-profile-banner .avatar { width: 64px; height: 64px; flex-basis: 64px; border: 1px solid var(--ledger-rule-strong); background: var(--ledger-green-soft); color: var(--ledger-green); font-family: var(--ledger-serif); }
+.registrar-settings-workspace .settings-banner-copy > span { color: var(--ledger-muted); font-size: .78rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.registrar-settings-workspace .settings-banner-copy h2 { margin: 2px 0 4px; color: var(--ledger-ink); font-family: var(--ledger-serif); font-size: 1.45rem; font-weight: 600; letter-spacing: 0; }
+.registrar-settings-workspace .settings-banner-copy p,.registrar-settings-workspace .settings-banner-photo-actions > p { color: var(--ledger-muted); font-size: .84rem; }
+.registrar-settings-workspace .settings-banner-photo-actions .photo-change { border: 1px solid var(--ledger-rule-strong); border-radius: var(--ledger-radius-sm); background: var(--ledger-sheet); color: var(--ledger-ink); }
+.registrar-settings-workspace .settings-banner-photo-actions .photo-remove { border: 1px solid transparent; border-radius: var(--ledger-radius-sm); background: transparent; color: var(--ledger-danger); }
+.registrar-settings-workspace .layout { grid-template-columns: 220px minmax(0, 1fr); gap: 0; margin-top: 18px; border: 1px solid var(--ledger-rule); border-radius: var(--ledger-radius); background: var(--ledger-sheet); overflow: hidden; }
+.registrar-settings-workspace aside,.registrar-settings-workspace article { border: 0; border-radius: 0; box-shadow: none; }
+.registrar-settings-workspace aside { gap: 1px; padding: 14px 0; border-right: 1px solid var(--ledger-rule); background: var(--ledger-sheet-2); }
+.registrar-settings-workspace .settings-category-intro { display: block; margin: 0 0 8px; padding: 0 18px 10px; border-bottom: 1px solid var(--ledger-rule); }
+.registrar-settings-workspace .settings-category-intro strong { color: var(--ledger-ink); font-family: var(--ledger-serif); font-size: 1rem; font-weight: 600; }
+.registrar-settings-workspace .settings-category-intro span { display: none; }
+.registrar-settings-workspace aside button { align-items: center; display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 11px; min-height: 42px; margin: 0; padding: 8px 18px; border: 0; border-left: 3px solid transparent; border-radius: 0; background: transparent; color: var(--ledger-ink-2); font-size: .84rem; text-align: left; }
+.registrar-settings-workspace aside button:hover { background: var(--ledger-sheet); color: var(--ledger-ink); }
+.registrar-settings-workspace aside button svg { width: 17px; height: 17px; opacity: .75; }
+.registrar-settings-workspace aside button > span { display: block; }
+.registrar-settings-workspace aside button strong { color: inherit; font-size: .84rem; font-weight: 500; }
+.registrar-settings-workspace aside button small { display: none; }
+.registrar-settings-workspace aside button.active { border-left-color: var(--ledger-gold); background: var(--ledger-sheet); color: var(--ledger-green); }
+.registrar-settings-workspace aside button.active strong { font-weight: 650; }
+.registrar-settings-workspace aside button.active svg { opacity: 1; }
+.registrar-settings-workspace article { gap: 20px; min-height: 440px; padding: 24px 28px 28px; background: var(--ledger-sheet); }
+.registrar-settings-workspace .settings-content-heading { padding-bottom: 14px; border-bottom: 3px double var(--ledger-rule-strong); }
+.registrar-settings-workspace .settings-content-heading > div > span { display: none; }
+.registrar-settings-workspace .settings-content-heading h2 { margin: 0 0 4px; color: var(--ledger-ink); font-family: var(--ledger-serif); font-size: 1.4rem; font-weight: 600; letter-spacing: 0; }
+.registrar-settings-workspace .settings-content-heading p { color: var(--ledger-muted); font-size: .86rem; font-weight: 400; }
+.registrar-settings-workspace .readonly-badge { padding: 3px 0; border: 0; border-radius: 0; background: transparent; color: var(--ledger-muted); font-size: .76rem; font-weight: 500; font-style: italic; }
+.registrar-settings-workspace .subsection-heading h3 { color: var(--ledger-ink); font-family: var(--ledger-serif); font-weight: 600; }
+.registrar-settings-workspace .subsection-heading p,.registrar-settings-workspace .subsection-heading > span,.registrar-settings-workspace .field-label small { color: var(--ledger-muted); text-transform: none; letter-spacing: 0; }
+.registrar-settings-workspace .profile-fields,.registrar-settings-workspace .settings-form-grid,.registrar-settings-workspace .security-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 20px; }
 .registrar-settings-workspace .settings-form-grid .full-field { grid-column: 1 / -1; }
-.registrar-settings-workspace .content label { color: var(--desk-ink-secondary); font-size: .8rem; }
-.registrar-settings-workspace .official-info,.registrar-settings-workspace .summary-info { grid-template-columns: repeat(auto-fit,minmax(190px,1fr)); }
-.registrar-settings-workspace .official-info > div,.registrar-settings-workspace .summary-info > div { padding: 12px 13px; border: 1px solid var(--desk-line); border-radius: 6px; background: var(--desk-surface-muted); }
-.registrar-settings-workspace .official-info dt,.registrar-settings-workspace .summary-info dt { margin: 0 0 4px; color: var(--desk-muted); font-size: .68rem; }
-.registrar-settings-workspace .official-info dd,.registrar-settings-workspace .summary-info dd { margin: 0; color: var(--desk-ink); font-size: .86rem; }
+.registrar-settings-workspace .content label { color: var(--ledger-ink-2); font-size: .82rem; font-weight: 600; }
+.registrar-settings-workspace .official-info,.registrar-settings-workspace .summary-info { grid-template-columns: repeat(auto-fit,minmax(200px,1fr)); gap: 0 24px; }
+.registrar-settings-workspace .official-info > div,.registrar-settings-workspace .summary-info > div { padding: 10px 0; border: 0; border-bottom: 1px solid var(--ledger-rule); border-radius: 0; background: transparent; }
+.registrar-settings-workspace .official-info dt,.registrar-settings-workspace .summary-info dt { margin: 0 0 3px; color: var(--ledger-muted); font-size: .76rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.registrar-settings-workspace .official-info dt::first-letter,.registrar-settings-workspace .summary-info dt::first-letter { text-transform: uppercase; }
+.registrar-settings-workspace .content :is(input, select, textarea) { font-weight: 400; }
+.registrar-settings-workspace .official-info dd,.registrar-settings-workspace .summary-info dd { margin: 0; color: var(--ledger-ink); font-size: .92rem; }
 .registrar-settings-workspace .appearance-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
-.registrar-settings-workspace .appearance-card { gap: 9px; border-radius: 7px; }
-.registrar-settings-workspace .theme-preview { height: 76px; }
-.registrar-settings-workspace .security-guidance { border-color: var(--desk-line); background: var(--desk-surface-muted); border-radius: 7px; }
-.registrar-settings-workspace .security-guidance strong { color: var(--desk-ink); }
-.registrar-settings-workspace .security-guidance p { color: var(--desk-muted); }
-.registrar-settings-workspace .settings-loading { border-color: var(--desk-line); background: var(--desk-surface); color: var(--desk-muted); }
-.registrar-settings-workspace .settings-loading span { border-color: var(--desk-line); border-top-color: var(--desk-green-700); }
-.registrar-appearance-help { color: var(--desk-muted); font-size: .78rem; margin: 0 0 14px; }
+.registrar-settings-workspace .appearance-card { gap: 9px; border-color: var(--ledger-rule); border-radius: var(--ledger-radius); background: var(--ledger-sheet); }
+.registrar-settings-workspace .appearance-card.selected { border-color: var(--ledger-green); box-shadow: inset 0 3px 0 var(--ledger-gold); }
+.registrar-settings-workspace .theme-preview { height: 76px; border-radius: var(--ledger-radius-sm); }
+.registrar-settings-workspace .security-guidance { border-color: var(--ledger-rule); border-left: 3px solid var(--ledger-gold); border-radius: var(--ledger-radius-sm); background: var(--ledger-sheet-2); }
+.registrar-settings-workspace .security-guidance strong { color: var(--ledger-ink); }
+.registrar-settings-workspace .security-guidance p { color: var(--ledger-muted); }
+.registrar-settings-workspace .save-bar { border-color: var(--ledger-gold); background: var(--ledger-gold-soft); color: var(--ledger-ink); }
+.registrar-settings-workspace .settings-loading { border-color: var(--ledger-rule); background: var(--ledger-sheet); color: var(--ledger-muted); }
+.registrar-settings-workspace .settings-loading span { border-color: var(--ledger-rule); border-top-color: var(--ledger-green); }
+.registrar-appearance-help { color: var(--ledger-muted); font-size: .78rem; margin: 0 0 14px; }
 @media (max-width: 850px) {
   .settings.registrar-settings-workspace .layout { display: grid; grid-template-columns: minmax(0,1fr); }
   .settings.registrar-settings-workspace aside { display: flex; gap: 7px; overflow-x: auto; position: static; transform: none; width: 100%; }

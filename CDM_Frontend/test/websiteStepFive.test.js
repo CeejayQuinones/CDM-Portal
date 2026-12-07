@@ -20,11 +20,12 @@ test('Guest dashboard offers result only after official publication', () => {
   assert.deepEqual(guestDashboardActionAvailability({ result: { published: true } }), { exam: false, result: true })
 })
 
-test('bulk assessment review fields identify their row and purpose to assistive technology', async () => {
+test('Professor grade tools keep Excel and criteria accessible without bulk entry', async () => {
   const grading = await source('src/modules/grading/GradingView.vue')
-  for (const field of ['label', 'category', 'maximum score', 'display order']) {
-    assert.match(grading, new RegExp(`Assessment \\$\\{index \\+ 1\\} ${field}`))
-  }
+  assert.match(grading, /<strong>Edit in Excel<\/strong>/)
+  assert.match(grading, /<summary ref="criteriaToggle"/)
+  assert.match(grading, /aria-controls="grading-criteria-panel"/)
+  assert.doesNotMatch(grading, /Bulk Entry|Bulk Assessment Entry/)
 })
 
 test('Step 5 presentation stays behind the website client branch', async () => {

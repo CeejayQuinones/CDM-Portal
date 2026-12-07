@@ -10,8 +10,10 @@ use App\Models\Role;
 use App\Models\Semester;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Exports\HistoryExporter;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StudentGradeService
@@ -149,6 +151,34 @@ class StudentGradeService
             }
             fclose($out);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    /** The same grade summary as the CSV, as an Excel workbook or a PDF. */
+    public function studentFile(User $actor, array $filters, Student $student, string $format, HistoryExporter $exporter): Response
+    {
+        $report = $this->forStudent($student, $filters, $actor->role?->role_name === Role::STUDENT ? $actor : null);
+        $term = $report['selected_term'];
+        $this->grading->audit($actor, 'grade_report.exported', null, null, ['scope' => $student->user_id === $actor->id ? 'own_history' : 'staff_student_history', 'student_id' => $student->id, 'academic_year_id' => $term['academic_year_id'] ?? null, 'semester_id' => $term['semester_id'] ?? null, 'format' => $format]);
+        $profile = $student->user?->profile;
+
+        return $exporter->download($format, 'Academic Grade Summary', 'academic-grade-summary-'.$student->student_number, array_filter([
+            'Student' => trim(($profile?->first_name ?? '').' '.($profile?->last_name ?? '')),
+            'Student number' => $student->student_number,
+            'Academic term' => ($term['academic_year'] ?? 'Not selected').' · '.($term['semester'] ?? 'Not selected'),
+            'Completion' => ucfirst(str_replace('_', ' ', (string) $report['summary']['completion'])),
+            'GWA' => $report['summary']['gwa']['message'] ?? null,
+        ]), [
+            [
+                'title' => 'Published Grades',
+                'headers' => ['Subject Code', 'Subject Description', 'Professor', 'Section', 'Units', 'Midterm', 'Finals', 'Final Grade', 'Grade Point', 'Remarks', 'Published At'],
+                'rows' => collect($report['grades'])->map(fn (array $row): array => [$row['subject_code'], $row['subject_name'], $row['professor'], $row['section'], $row['units'], $row['midterm_grade'], $row['finals_grade'], $row['final_grade'], $row['grade_point'] ?? 'N/A', $row['remarks'] ?? 'N/A', $row['published_at']]),
+            ],
+            [
+                'title' => 'Historical Grades',
+                'headers' => ['Subject Code', 'Subject Description', 'Credited Units', 'Final Grade', 'Official Result', 'Source Reference'],
+                'rows' => collect($report['historical_grades'])->map(fn (array $row): array => [$row['subject_code'], $row['subject_name'], $row['credited_units'], $row['final_grade'], $row['official_result'], $row['source_reference']]),
+            ],
+        ], $actor->id);
     }
 
     public function classCsv(User $actor, GradeSheet $sheet): StreamedResponse

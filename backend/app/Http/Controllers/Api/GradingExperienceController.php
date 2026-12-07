@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\GradeSheet;
 use App\Models\Student;
+use App\Services\Exports\HistoryExporter;
 use App\Services\Grading\StudentGradeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class GradingExperienceController extends Controller
@@ -29,9 +32,14 @@ class GradingExperienceController extends Controller
         return $this->ok($this->grades->forStudent($student, $this->termFilters($request)));
     }
 
-    public function staffStudentExport(Request $request, Student $student): StreamedResponse
+    public function staffStudentExport(Request $request, Student $student, HistoryExporter $exporter): Response
     {
-        return $this->grades->studentCsv($request->user(), $this->termFilters($request), $student);
+        $format = $request->validate(['format' => ['nullable', Rule::in(HistoryExporter::FORMATS)]])['format'] ?? 'csv';
+        if ($format === 'csv') {
+            return $this->grades->studentCsv($request->user(), $this->termFilters($request), $student);
+        }
+
+        return $this->grades->studentFile($request->user(), $this->termFilters($request), $student, $format, $exporter);
     }
 
     public function classExport(Request $request, GradeSheet $gradeSheet): StreamedResponse

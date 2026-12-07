@@ -11,6 +11,11 @@ class SectionSubject extends Model
 
     protected $attributes = ['version' => 1];
 
+    protected $casts = [
+        'published_snapshot' => 'array',
+        'published_at' => 'datetime',
+    ];
+
     public function section()
     {
         return $this->belongsTo(Section::class);
@@ -24,6 +29,11 @@ class SectionSubject extends Model
     public function professor()
     {
         return $this->belongsTo(Professor::class);
+    }
+
+    public function pendingProfessor()
+    {
+        return $this->belongsTo(Professor::class, 'pending_professor_id');
     }
 
     public function gradeSheet()

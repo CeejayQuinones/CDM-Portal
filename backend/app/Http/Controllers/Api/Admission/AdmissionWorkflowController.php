@@ -21,10 +21,14 @@ use App\Services\Admission\AdmissionExamService;
 use App\Services\Admission\AdmissionRecommendationService;
 use App\Services\Admission\AdmissionResultService;
 use App\Services\Admission\ProgramMatcher;
+use App\Services\Exports\HistoryExporter;
 use App\Support\ClientPlatform;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\Response;
 
 class AdmissionWorkflowController extends Controller
 {
@@ -292,6 +296,49 @@ class AdmissionWorkflowController extends Controller
 
     public function history(Request $request)
     {
+        $page = $this->historyTimeline($request)->paginate(25);
+        $events = $this->presentHistory(collect($page->items()));
+        $page->setCollection($events);
+        // Preserve the existing Registrar-only decision API for its callers.
+        $decisions = AdmissionDecision::query()->when($request->filled('result_id'), fn ($q) => $q->where('result_id', $request->integer('result_id')))->latest('id')->paginate(25);
+
+        return $this->ok(['timeline' => $page, 'decisions' => $decisions]);
+    }
+
+    /** The admission timeline as a PDF, Excel or CSV file, with the same search the screen offers. */
+    public function historyExport(Request $request, HistoryExporter $exporter): Response
+    {
+        $validated = $request->validate([
+            'format' => ['required', Rule::in(HistoryExporter::FORMATS)],
+            'search' => ['nullable', 'string', 'max:100'],
+        ]);
+        $terms = array_filter(preg_split('/\s+/', mb_strtolower(trim((string) ($validated['search'] ?? '')))) ?: []);
+        $events = $this->presentHistory($this->historyTimeline($request)->limit(HistoryExporter::ROW_LIMITS['csv'])->get())
+            ->filter(function (array $row) use ($terms): bool {
+                $haystack = mb_strtolower(implode(' ', [$row['action'], $row['subject'], $row['actor'], $row['cycle'], $row['applicant_number']]));
+                foreach ($terms as $term) {
+                    if (! str_contains($haystack, $term)) {
+                        return false;
+                    }
+                }
+
+                return true;
+            });
+
+        return $exporter->download($validated['format'], 'Admission History', 'admission-history', array_filter([
+            'Search' => $validated['search'] ?? null,
+        ]), [[
+            'title' => 'Admission History',
+            'headers' => ['Date', 'Event', 'Applicant', 'Applicant Number', 'Cycle', 'Recorded By', 'Details'],
+            'rows' => $events->map(fn (array $row): array => [
+                HistoryExporter::localTime($row['created_at']),
+                $row['action'], $row['subject'], $row['applicant_number'], $row['cycle'], $row['actor'], $row['summary'],
+            ]),
+        ]], $request->user()?->id);
+    }
+
+    private function historyTimeline(Request $request)
+    {
         // Union the immutable identity and workflow ledgers without copying historical rows.
         $identity = DB::table('admission_audit_events')->selectRaw("id, actor_user_id, applicant_id, action, created_at, metadata, 'identity' as source, 'applicant' as subject_type, CAST(applicant_id AS CHAR) as subject_id");
         $workflow = DB::table('admission_workflow_events')->selectRaw("id, actor_user_id, applicant_id, action, created_at, metadata, 'workflow' as source, subject_type, subject_id");
@@ -299,11 +346,17 @@ class AdmissionWorkflowController extends Controller
         if ($request->filled('applicant_id')) {
             $query->where('applicant_id', $request->integer('applicant_id'));
         }
-        $page = $query->orderByDesc('created_at')->orderByDesc('source')->orderByDesc('id')->paginate(25);
-        $actors = User::with('profile')->whereIn('id', $page->pluck('actor_user_id')->filter())->get()->keyBy('id');
-        $applicants = AdmissionApplicant::with('cycle', 'user.profile')->whereIn('id', $page->pluck('applicant_id')->filter())->get()->keyBy('id');
-        $cycles = AdmissionCycle::whereIn('id', $page->filter(fn ($e) => $e->subject_type === 'cycle')->pluck('subject_id'))->get()->keyBy('id');
-        $page->through(function ($event) use ($actors, $applicants, $cycles) {
+
+        return $query->orderByDesc('created_at')->orderByDesc('source')->orderByDesc('id');
+    }
+
+    private function presentHistory(Collection $events): Collection
+    {
+        $actors = User::with('profile')->whereIn('id', $events->pluck('actor_user_id')->filter()->unique())->get()->keyBy('id');
+        $applicants = AdmissionApplicant::with('cycle', 'user.profile')->whereIn('id', $events->pluck('applicant_id')->filter()->unique())->get()->keyBy('id');
+        $cycles = AdmissionCycle::whereIn('id', $events->filter(fn ($e) => $e->subject_type === 'cycle')->pluck('subject_id'))->get()->keyBy('id');
+
+        return $events->map(function ($event) use ($actors, $applicants, $cycles) {
             $actor = $actors->get($event->actor_user_id);
             $a = $applicants->get($event->applicant_id);
             $metadata = json_decode($event->metadata ?? '{}', true) ?? [];
@@ -320,10 +373,6 @@ class AdmissionWorkflowController extends Controller
                 'subject' => $a ? trim($a->user->profile?->first_name.' '.$a->user->profile?->last_name) : ucfirst($event->subject_type).' '.$event->subject_id,
                 'cycle' => $a?->cycle?->name ?? ($event->subject_type === 'cycle' ? $cycles->get($event->subject_id)?->name : null),
                 'summary' => $label.' recorded for '.($a?->applicant_number ?? $event->subject_type.' '.$event->subject_id).'.'];
-        });
-        // Preserve the existing Registrar-only decision API for its callers.
-        $decisions = AdmissionDecision::query()->when($request->filled('result_id'), fn ($q) => $q->where('result_id', $request->integer('result_id')))->latest('id')->paginate(25);
-
-        return $this->ok(['timeline' => $page, 'decisions' => $decisions]);
+        })->values();
     }
 }

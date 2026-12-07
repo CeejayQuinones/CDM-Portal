@@ -158,6 +158,6 @@ test('Grade Entry recovery lifecycle preserves Phase 4A and Phase 3 safety bound
   assert.match(view, /retained in the temporary recovery copy/)
   assert.match(view, /Restore or discard the temporary grading recovery before opening Edit in Excel/)
   assert.match(view, /Restore or discard the temporary grading recovery before opening Grade Submission/)
-  assert.match(view, /<span>Edit in Excel<\/span>/)
+  assert.match(view, /<strong>Edit in Excel<\/strong>/)
   assert.match(authStore, /clearGradeRecoveryForAccount\(sessionStorage, accountId\)/)
 })

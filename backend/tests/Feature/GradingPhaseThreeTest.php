@@ -148,6 +148,8 @@ class GradingPhaseThreeTest extends TestCase
         Sanctum::actingAs($this->f['registrar']);
         $this->get('/api/grading/staff/sheets/'.$this->sheet->id.'/export')->assertOk()->assertDownload();
         $this->get('/api/grading/staff/students/'.$this->f['student']->id.'/export')->assertOk()->assertDownload();
+        $this->assertStringStartsWith('%PDF', $this->get('/api/grading/staff/students/'.$this->f['student']->id.'/export?format=pdf')->assertOk()->getContent());
+        $this->assertStringStartsWith('PK', $this->get('/api/grading/staff/students/'.$this->f['student']->id.'/export?format=xlsx')->assertOk()->getContent());
         $admin = User::factory()->create(['role_id' => Role::firstOrCreate(['role_name' => Role::ADMIN])->id]);
         Sanctum::actingAs($admin);
         $this->withHeader('X-CDM-Client', 'desktop')->get('/api/grading/staff/sheets/'.$this->sheet->id.'/export')->assertOk();

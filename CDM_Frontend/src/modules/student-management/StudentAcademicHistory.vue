@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { apiClient } from '../../services/apiClient'
 import { gradingService } from '../grading/gradingService'
+import HistoryExportMenu from '../../components/HistoryExportMenu.vue'
 
 const props = defineProps({ studentId: { type: Number, required: true } })
 const data = ref(null)
@@ -10,7 +11,6 @@ const tab = ref('overview')
 const grades = ref(null)
 const gradeError = ref('')
 const gradeLoading = ref(false)
-const exporting = ref(false)
 const gradeYear = ref('')
 const gradeSemester = ref('')
 let request = 0
@@ -42,13 +42,16 @@ async function loadHistory(id = props.studentId) {
 watch(() => props.studentId, loadHistory, { immediate: true })
 const label = value => String(value || 'Not available').replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase())
 async function loadGrades(){gradeLoading.value=true;gradeError.value='';try{grades.value=await gradingService.staffStudentGrades(props.studentId,{academic_year_id:gradeYear.value||undefined,semester_id:gradeSemester.value||undefined});gradeYear.value=String(grades.value.selected_term?.academic_year_id||'');gradeSemester.value=String(grades.value.selected_term?.semester_id||'')}catch(e){gradeError.value=e.response?.data?.message||'Unable to load published grades.'}finally{gradeLoading.value=false}}
-async function exportGrades(){exporting.value=true;gradeError.value='';try{const response=await gradingService.staffStudentExport(props.studentId,{academic_year_id:gradeYear.value||undefined,semester_id:gradeSemester.value||undefined});const url=URL.createObjectURL(response.data),anchor=document.createElement('a');anchor.href=url;anchor.download=response.headers['content-disposition']?.match(/filename="?([^";]+)"?/)?.[1]||'academic-grade-summary.csv';anchor.click();URL.revokeObjectURL(url)}catch(e){gradeError.value=e.response?.data?.message||'Unable to export published grades.'}finally{exporting.value=false}}
+const gradeExportParams=()=>({academic_year_id:gradeYear.value||undefined,semester_id:gradeSemester.value||undefined})
 defineExpose({ showRecordActivity: () => { tab.value = 'record activity' } })
 </script>
 
 <template>
   <section class="record-card" aria-label="Connected academic history">
-    <h2>Admission and Enrollment</h2>
+    <div class="academic-history-heading">
+      <h2>Admission and Enrollment</h2>
+      <HistoryExportMenu label="Export history" :endpoint="`/students/${studentId}/history/export`" :disabled="!data" />
+    </div>
     <p v-if="error" role="alert">{{ error }} <button type="button" @click="loadHistory()">Retry</button></p>
     <p v-else-if="!data">Loading connected history…</p>
     <template v-else>
@@ -98,7 +101,7 @@ defineExpose({ showRecordActivity: () => { tab.value = 'record activity' } })
         </article>
       </div>
       <div v-else-if="tab === 'grades'" class="registrar-grade-history">
-        <div class="grade-history-heading"><div><h3>Published Academic Grades</h3><p>Official released submission snapshots only.</p></div><button type="button" :disabled="exporting || !grades?.grades?.length" @click="exportGrades">{{ exporting ? 'Preparing…' : 'Export CSV' }}</button></div>
+        <div class="grade-history-heading"><div><h3>Published Academic Grades</h3><p>Official released submission snapshots only.</p></div><HistoryExportMenu :endpoint="`/grading/staff/students/${studentId}/export`" :params="gradeExportParams" :disabled="!grades?.grades?.length && !grades?.historical_grades?.length" /></div>
         <p v-if="gradeError" role="alert">{{gradeError}} <button type="button" :disabled="gradeLoading" @click="loadGrades">Retry</button></p>
         <form v-if="grades?.terms?.length" class="grade-history-filter" @submit.prevent="loadGrades"><label>Academic Year<select v-model="gradeYear"><option v-for="term in grades.terms" :key="`year-${term.academic_year_id}`" :value="term.academic_year_id">{{term.academic_year}}</option></select></label><label>Semester<select v-model="gradeSemester"><option v-for="term in grades.terms.filter(item=>String(item.academic_year_id)===String(gradeYear))" :key="term.semester_id" :value="term.semester_id">{{term.semester}}</option></select></label><button type="submit">View Term</button></form>
         <p v-if="gradeLoading">Loading published grades…</p>
@@ -142,4 +145,6 @@ defineExpose({ showRecordActivity: () => { tab.value = 'record activity' } })
 .previous-grades h3 { margin: 0; }
 .previous-grades p { margin: .4rem 0 1rem; }
 .previous-grades table { min-width: 600px; }
+.academic-history-heading { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
+.academic-history-heading h2 { margin: 0; }
 </style>

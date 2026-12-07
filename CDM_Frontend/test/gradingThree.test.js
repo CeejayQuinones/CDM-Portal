@@ -12,9 +12,10 @@ test('Grade Entry follows the compact reference layout with real grouped assessm
 
   assert.match(view, />GRADE ENTRY</)
   assert.match(view, /class="grade-sheet-toolbar"/)
-  assert.match(view, /\+ Add Assessment/)
-  assert.match(view, />Edit Columns</)
-  assert.match(view, />Bulk Entry</)
+  assert.match(view, /<strong>Add Assessment<\/strong>/)
+  assert.match(view, /class="grade-entry-tools-menu"/)
+  assert.match(view, /<strong>Edit Columns<\/strong>/)
+  assert.doesNotMatch(view, /Bulk Entry|bulk-assessments/)
   assert.match(view, /\{\{criteriaOpen\?'Hide criteria':'Show criteria'\}\}/)
   assert.match(view, /criteriaOpen=ref\(false\)/)
   assert.match(view, /buildGradeTableModel/)
@@ -26,7 +27,7 @@ test('Grade Entry follows the compact reference layout with real grouped assessm
   assert.match(styles, /\.website-professor-grading \.grade-entry-workspace-grid \.grade-entry-criteria \{[^}]*position: absolute;/)
   assert.match(view, /v-show="criteriaOpen" id="grading-criteria-panel"/)
   assert.match(view, /aria-label="Close grading criteria" @click="closeCriteria"/)
-  assert.match(view, /aria-controls="grading-criteria-panel" :aria-expanded="criteriaOpen" @click="toggleCriteria"/)
+  assert.match(view, /aria-controls="grading-criteria-panel" :aria-expanded="criteriaOpen" @click="toggleCriteria\(\);closeGradeToolsMenu\(\)"/)
 })
 
 test('Grade Entry preserves score validation, one save action, column management, and navigation protection', async () => {

@@ -88,7 +88,7 @@ button:not(:disabled) {
 button:disabled {
   cursor: not-allowed;
 }
-input,
+input:not([type='checkbox']):not([type='radio']),
 select,
 textarea {
   border: 1px solid var(--color-border);
@@ -97,6 +97,24 @@ textarea {
   padding: 9px 12px;
   background: var(--bg-input);
   color: var(--text-primary);
+}
+
+/* Native checks must never inherit the text-field frame or padding. Keep custom
+   switches/chips untouched; the remaining controls share one aligned hit box. */
+#app input[type='checkbox']:not(:is(.toggle input, .switch-row input, .audience-chips input, .weekday-picker input, .dr-status-switch input)) {
+  appearance: auto;
+  box-sizing: border-box;
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  min-height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  accent-color: var(--accent);
+  flex: none;
 }
 input::placeholder,
 textarea::placeholder {

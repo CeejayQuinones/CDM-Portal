@@ -1,4 +1,4 @@
-import ibeLogo from '../assets/styles/IBE/ibe_logo.png'
+import ibeLogo from '../assets/styles/IBE/display/ibe_logo.webp'
 import icsLogo from '../assets/styles/ICS/ics_logo.jpg'
 import iteLogo from '../assets/styles/ITE/ite_logo.jpg'
 

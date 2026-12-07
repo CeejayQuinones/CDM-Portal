@@ -14,6 +14,7 @@ use App\Models\Enrollment\EnrollmentPeriod;
 use App\Models\Enrollment\EnrollmentWorkflowEvent;
 use App\Models\EnrollmentSubject;
 use App\Models\GradeSheet;
+use App\Models\HistoricalGradeRecord;
 use App\Models\Professor;
 use App\Models\Role;
 use App\Models\Section;
@@ -25,6 +26,7 @@ use App\Models\StudentRecordAuditEvent;
 use App\Models\User;
 use App\Services\Admission\AdmissionCompletionService;
 use App\Services\Enrollment\EnrollmentEligibilityService;
+use App\Services\Enrollment\EnrollmentTeachingPlacementService;
 use App\Services\Enrollment\EnrollmentWorkflowService;
 use App\Services\Enrollment\StudentNumberAllocator;
 use App\Services\Grading\GradingService;
@@ -111,6 +113,212 @@ class EnrollmentAcademicTest extends TestCase
         $this->postJson($this->base().'/applications/'.$application->id.'/assign', [
             'version' => $application->version, 'section_id' => $this->f['section']->id,
         ])->assertOk();
+    }
+
+    public function test_students_can_petition_unoffered_curriculum_subjects_and_staff_can_review_without_creating_sections(): void
+    {
+        Sanctum::actingAs($this->f['user']);
+        $this->getJson($this->base().'/petitions/mine')->assertOk()
+            ->assertJsonPath('data.subjects.0.subject_code', 'AC1')
+            ->assertJsonPath('data.petitions', []);
+
+        $petitionId = $this->postJson($this->base().'/petitions/mine', [
+            'subject_id' => $this->f['subjects'][0]->id,
+            'reason' => 'Needed for my study plan.',
+        ])->assertCreated()->assertJsonPath('data.status', 'pending')->json('data.id');
+        $this->getJson($this->base().'/petitions/mine')->assertOk()
+            ->assertJsonPath('data.petitions.0.offered_this_term', false)
+            ->assertJsonPath('data.petitions.0.enrolled_this_term', false);
+        $this->postJson($this->base().'/petitions/mine', ['subject_id' => $this->f['subjects'][0]->id])->assertStatus(409);
+        $this->f['period']->update(['closes_at' => now()->subMinute()]);
+        $this->postJson($this->base().'/petitions/mine', ['subject_id' => $this->f['subjects'][1]->id])->assertStatus(409);
+        $this->getJson($this->base().'/petitions')->assertForbidden();
+
+        Sanctum::actingAs($this->f['registrar']);
+        $this->getJson($this->base().'/petitions')->assertOk()
+            ->assertJsonPath('data.data.0.id', $petitionId)
+            ->assertJsonPath('data.data.0.student.student_number', $this->f['student']->student_number)
+            ->assertJsonPath('counts.pending', 1)
+            ->assertJsonPath('filters.courses.0.id', $this->f['course']->id)
+            ->assertJsonPath('filters.periods.0.id', $this->f['period']->id);
+        $this->getJson($this->base().'/petitions?status=pending&search=AC1&course_id='.$this->f['course']->id.'&period_id='.$this->f['period']->id)
+            ->assertOk()->assertJsonPath('data.total', 1);
+        $this->getJson($this->base().'/petitions?search='.urlencode($this->f['student']->student_number))
+            ->assertOk()->assertJsonPath('data.total', 1);
+        $this->getJson($this->base().'/petitions?search='.urlencode('AC1 '.$this->f['student']->student_number))
+            ->assertOk()->assertJsonPath('data.total', 1);
+        $this->getJson($this->base().'/petitions?search='.urlencode($this->f['student']->userProfile->first_name))
+            ->assertOk()->assertJsonPath('data.total', 1);
+        $this->getJson($this->base().'/petitions?search=not-a-student-or-subject')
+            ->assertOk()->assertJsonPath('data.total', 0);
+        $this->getJson($this->base().'/petitions?petition_type=retake')
+            ->assertOk()->assertJsonPath('data.total', 0)
+            ->assertJsonPath('counts.pending', 0);
+        $this->getJson($this->base().'/petitions?status=declined&petition_type=opening')
+            ->assertOk()->assertJsonPath('data.total', 0)
+            ->assertJsonPath('counts.pending', 1);
+        $this->getJson($this->base().'/petitions?per_page=5')
+            ->assertOk()->assertJsonPath('data.per_page', 5);
+        $this->getJson($this->base().'/petitions?per_page=26')->assertUnprocessable();
+        $this->patchJson($this->base().'/petitions/'.$petitionId.'/review', [
+            'decision' => 'endorsed', 'review_note' => 'Consider when staffing is available.',
+        ])->assertOk()->assertJsonPath('data.status', 'endorsed');
+        $this->assertTrue($this->f['user']->notifications()->get()->contains(fn ($notice) => $notice->data['event'] === 'petition_reviewed'));
+        $this->patchJson($this->base().'/petitions/'.$petitionId.'/review', ['decision' => 'declined'])->assertStatus(409);
+        $this->assertDatabaseCount('section_subjects', 0);
+
+        $this->schedule()->assertCreated();
+        $this->f['period']->update(['closes_at' => now()->addDay()]);
+        Sanctum::actingAs($this->f['user']);
+        $mine = $this->getJson($this->base().'/petitions/mine')->assertOk()
+            ->assertJsonPath('data.petitions.0.status', 'endorsed')
+            ->assertJsonPath('data.petitions.0.offered_this_term', true);
+        $this->assertNotContains('AC1', collect($mine->json('data.subjects'))->pluck('subject_code')->all());
+        $this->postJson($this->base().'/petitions/mine', ['subject_id' => $this->f['subjects'][0]->id])->assertStatus(409);
+    }
+
+    public function test_students_cannot_petition_a_subject_already_assigned_to_a_section_this_term(): void
+    {
+        $this->schedule()->assertCreated();
+
+        Sanctum::actingAs($this->f['user']);
+        $subjects = $this->getJson($this->base().'/petitions/mine')->assertOk()->json('data.subjects');
+        $this->assertNotContains($this->f['subjects'][0]->id, collect($subjects)->pluck('id')->all());
+        $this->assertSame($this->f['semester']->semester_name, $subjects[0]['semester']['semester_name']);
+        $this->postJson($this->base().'/petitions/mine', [
+            'subject_id' => $this->f['subjects'][0]->id,
+        ])->assertStatus(409);
+        $this->assertDatabaseCount('enrollment_subject_petitions', 0);
+    }
+
+    public function test_offered_failed_subject_is_shown_as_back_subject_but_does_not_allow_a_new_retake_petition(): void
+    {
+        $subject = $this->f['subjects'][0];
+        $previous = AcademicYear::create(['school_year' => 'PRIOR-RETAKE', 'start_date' => '2024-01-01', 'end_date' => '2024-12-31', 'status' => 'completed']);
+        HistoricalGradeRecord::create([
+            'student_id' => $this->f['student']->id, 'academic_year_id' => $previous->id,
+            'semester_id' => $this->f['semester']->id, 'curriculum_id' => $this->f['curriculum']->id,
+            'subject_id' => $subject->id, 'subject_code' => $subject->subject_code,
+            'subject_name' => $subject->subject_name, 'credited_units' => 0,
+            'final_grade' => '5.00', 'official_result' => 'Failed',
+            'source_type' => 'manual', 'source_reference' => 'Official prior result',
+            'verification_status' => 'verified', 'entered_by' => $this->f['registrar']->id,
+            'verified_by' => $this->f['registrar']->id, 'verified_at' => now(),
+        ]);
+        $this->schedule()->assertCreated();
+
+        Sanctum::actingAs($this->f['user']);
+        $this->getJson($this->base().'/petitions/mine')->assertOk()
+            ->assertJsonCount(0, 'data.retake_subjects')
+            ->assertJsonPath('data.back_subjects.0.id', $subject->id)
+            ->assertJsonPath('data.back_subjects.0.offered_this_term', true)
+            ->assertJsonPath('data.back_subjects.0.currently_enrolled', false)
+            ->assertJsonPath('data.back_subjects.0.failure_evidence.source', 'verified_historical');
+        $this->postJson($this->base().'/petitions/mine', [
+            'subject_id' => $subject->id, 'petition_type' => 'retake', 'reason' => 'I need to repeat this subject.',
+        ])->assertConflict();
+        $this->assertDatabaseCount('enrollment_subject_petitions', 0);
+        $this->assertDatabaseCount('enrollments', 0);
+    }
+
+    public function test_retake_requires_prior_official_failure_without_pass_or_current_enrollment(): void
+    {
+        $subject = $this->f['subjects'][0];
+        $previous = AcademicYear::create(['school_year' => 'PRIOR-RETAKE-2', 'start_date' => '2024-01-01', 'end_date' => '2024-12-31', 'status' => 'completed']);
+
+        Sanctum::actingAs($this->f['user']);
+        $this->postJson($this->base().'/petitions/mine', [
+            'subject_id' => $subject->id, 'petition_type' => 'retake',
+        ])->assertUnprocessable();
+
+        $previousEnrollment = Enrollment::create([
+            'student_id' => $this->f['student']->id, 'section_id' => $this->f['section']->id,
+            'academic_year_id' => $previous->id, 'semester_id' => $this->f['semester']->id,
+            'enrollment_date' => '2024-06-01', 'status' => 'completed',
+        ]);
+        $result = EnrollmentSubject::create([
+            'enrollment_id' => $previousEnrollment->id, 'subject_id' => $subject->id,
+            'subject_status' => 'completed', 'remarks' => 'Failed', 'final_grade' => 5,
+        ]);
+        $this->getJson($this->base().'/petitions/mine')->assertOk()
+            ->assertJsonPath('data.retake_subjects.0.failure_evidence.source', 'enrollment_result');
+        $id = $this->postJson($this->base().'/petitions/mine', [
+            'subject_id' => $subject->id, 'petition_type' => 'retake',
+        ])->assertCreated()->json('data.id');
+
+        $result->update(['remarks' => 'Passed']);
+        Sanctum::actingAs($this->f['registrar']);
+        $this->patchJson($this->base().'/petitions/'.$id.'/review', ['decision' => 'endorsed'])
+            ->assertConflict();
+        $this->patchJson($this->base().'/petitions/'.$id.'/review', ['decision' => 'declined'])
+            ->assertOk();
+
+        Sanctum::actingAs($this->f['user']);
+        $this->getJson($this->base().'/petitions/mine')->assertOk()
+            ->assertJsonCount(0, 'data.retake_subjects')
+            ->assertJsonCount(0, 'data.back_subjects');
+        $this->postJson($this->base().'/petitions/mine', [
+            'subject_id' => $this->f['subjects'][1]->id, 'petition_type' => 'retake',
+        ])->assertUnprocessable();
+    }
+
+    public function test_unverified_failure_and_current_term_load_cannot_support_retake_petition(): void
+    {
+        $subject = $this->f['subjects'][0];
+        $previous = AcademicYear::create(['school_year' => 'PRIOR-RETAKE-3', 'start_date' => '2024-01-01', 'end_date' => '2024-12-31', 'status' => 'completed']);
+        $record = HistoricalGradeRecord::create([
+            'student_id' => $this->f['student']->id, 'academic_year_id' => $previous->id,
+            'semester_id' => $this->f['semester']->id, 'curriculum_id' => $this->f['curriculum']->id,
+            'subject_id' => $subject->id, 'subject_code' => $subject->subject_code,
+            'subject_name' => $subject->subject_name, 'credited_units' => 0,
+            'final_grade' => '5.00', 'official_result' => 'Failed',
+            'source_type' => 'manual', 'source_reference' => 'Pending verification',
+            'verification_status' => 'pending', 'entered_by' => $this->f['registrar']->id,
+        ]);
+        $future = AcademicYear::create(['school_year' => 'FUTURE-RETAKE', 'start_date' => '2030-01-01', 'end_date' => '2030-12-31', 'status' => 'active']);
+        $futureSubject = $this->f['subjects'][1];
+        HistoricalGradeRecord::create([
+            'student_id' => $this->f['student']->id, 'academic_year_id' => $future->id,
+            'semester_id' => $this->f['semester']->id, 'curriculum_id' => $this->f['curriculum']->id,
+            'subject_id' => $futureSubject->id, 'subject_code' => $futureSubject->subject_code,
+            'subject_name' => $futureSubject->subject_name, 'credited_units' => 0,
+            'final_grade' => '5.00', 'official_result' => 'Failed',
+            'source_type' => 'manual', 'source_reference' => 'Future-dated test result',
+            'verification_status' => 'verified', 'entered_by' => $this->f['registrar']->id,
+            'verified_by' => $this->f['registrar']->id, 'verified_at' => now(),
+        ]);
+        Sanctum::actingAs($this->f['user']);
+        $this->getJson($this->base().'/petitions/mine')->assertOk()
+            ->assertJsonCount(0, 'data.retake_subjects')
+            ->assertJsonCount(0, 'data.back_subjects');
+        $this->postJson($this->base().'/petitions/mine', [
+            'subject_id' => $subject->id, 'petition_type' => 'retake',
+        ])->assertUnprocessable();
+
+        $record->update(['verification_status' => 'verified', 'verified_by' => $this->f['registrar']->id, 'verified_at' => now()]);
+        $this->getJson($this->base().'/petitions/mine')->assertOk()
+            ->assertJsonPath('data.retake_subjects.0.id', $subject->id)
+            ->assertJsonCount(1, 'data.retake_subjects');
+        $this->assertNotContains($subject->id, collect($this->getJson($this->base().'/petitions/mine')->json('data.subjects'))->pluck('id')->all());
+        $this->postJson($this->base().'/petitions/mine', [
+            'subject_id' => $subject->id, 'petition_type' => 'opening',
+        ])->assertConflict();
+
+        $current = Enrollment::create([
+            'student_id' => $this->f['student']->id, 'section_id' => $this->f['section']->id,
+            'academic_year_id' => $this->f['year']->id, 'semester_id' => $this->f['semester']->id,
+            'enrollment_date' => now()->toDateString(), 'status' => 'enrolled',
+        ]);
+        EnrollmentSubject::create([
+            'enrollment_id' => $current->id, 'subject_id' => $subject->id,
+            'subject_status' => 'enrolled', 'remarks' => 'In Progress',
+        ]);
+        $this->getJson($this->base().'/petitions/mine')->assertOk()
+            ->assertJsonCount(0, 'data.retake_subjects')
+            ->assertJsonPath('data.back_subjects.0.currently_enrolled', true);
+        $this->postJson($this->base().'/petitions/mine', [
+            'subject_id' => $subject->id, 'petition_type' => 'retake',
+        ])->assertUnprocessable();
     }
 
     public function test_student_catalog_exposes_only_verified_active_academic_data(): void
@@ -251,7 +459,7 @@ class EnrollmentAcademicTest extends TestCase
             ->assertJsonPath('data.admission.provenance', 'enrollment_finalization');
     }
 
-    public function test_first_time_finalization_links_supported_enrollment_documents_without_copying_files(): void
+    public function test_first_time_approval_attestation_verifies_uploaded_documents_when_student_identity_is_created(): void
     {
         Storage::fake('local');
         $supported = DocumentType::create([
@@ -290,9 +498,13 @@ class EnrollmentAcademicTest extends TestCase
         ]);
         foreach (['review', 'approve'] as $action) {
             $application = $workflow->mutate($this->f['registrar'], $application->id, $action, [
-                'version' => $application->version, 'notes' => 'Document handoff review.',
+                'version' => $application->version, 'notes' => 'Enrollment evidence reviewed.',
+                ...($action === 'approve' ? ['documents_reviewed' => true] : []),
             ]);
         }
+        $this->assertDatabaseCount('student_documents', 0);
+        $this->assertSame($this->f['registrar']->id, $application->documents_verified_by);
+        $this->assertNotNull($application->documents_verified_at);
 
         Sanctum::actingAs($this->f['registrar']);
         $this->prepareApplication($application->id);
@@ -306,40 +518,35 @@ class EnrollmentAcademicTest extends TestCase
             ->where('document_type_id', $supported->id)->firstOrFail();
         $unsupportedSource = EnrollmentDocument::where('application_id', $application->id)
             ->where('document_type_id', $unsupported->id)->firstOrFail();
-        $destination = StudentDocument::findOrFail($supportedSource->student_document_id);
-
-        $this->assertSame($application->student_id, $destination->student_id);
-        $this->assertSame($supportedSource->file_path, $destination->file_path);
-        $this->assertSame('available', $destination->availability_status);
-        $this->assertSame('pending', $destination->verification_status);
-        $this->assertNull($unsupportedSource->student_document_id);
-        $this->assertDatabaseCount('student_documents', 1);
-        $this->assertCount(2, Storage::disk('local')->allFiles());
-        $this->assertDatabaseHas('student_record_audit_events', [
-            'student_id' => $destination->student_id,
-            'actor_user_id' => $this->f['registrar']->id,
-            'action' => 'enrollment_document_linked',
+        $this->assertNotNull($application->student_id);
+        $this->assertNotNull($supportedSource->student_document_id);
+        $this->assertNotNull($unsupportedSource->student_document_id);
+        $this->assertDatabaseCount('student_documents', 2);
+        $verified = StudentDocument::findOrFail($supportedSource->student_document_id);
+        $this->assertSame($application->student_id, $verified->student_id);
+        $this->assertSame($supportedSource->file_path, $verified->file_path);
+        $this->assertSame('verified', $verified->verification_status);
+        $this->assertSame($this->f['registrar']->id, $verified->verified_by_user_id);
+        $this->assertDatabaseHas('student_document_submissions', [
+            'student_document_id' => $verified->id, 'version' => 1, 'verification_status' => 'verified',
         ]);
-        $event = StudentRecordAuditEvent::where('action', 'enrollment_document_linked')->firstOrFail();
-        $this->assertSame($supportedSource->id, $event->metadata['enrollment_document_id']);
-        $this->assertArrayNotHasKey('file_path', $event->metadata);
-
-        $this->getJson('/api/students/'.$destination->student_id.'/documents')
+        $this->assertCount(2, Storage::disk('local')->allFiles());
+        $this->assertSame(0, StudentRecordAuditEvent::where('action', 'enrollment_document_linked')->count());
+        $this->assertSame(2, StudentRecordAuditEvent::where('action', 'enrollment_document_verified')->count());
+        $this->getJson('/api/students/'.$application->student_id.'/documents')
             ->assertOk()
-            ->assertJsonPath('data.documents.0.name', 'Form 137')
-            ->assertJsonPath('data.documents.0.has_file', true)
-            ->assertJsonPath('data.documents.0.availability_status', 'available')
-            ->assertJsonPath('data.documents.0.verification_status', 'pending')
-            ->assertJsonMissingPath('data.documents.0.file_path');
-        $this->get('/api/registrar/student-documents/'.$destination->id.'/view')
+            ->assertJsonCount(1, 'data.documents')
+            ->assertJsonPath('data.documents.0.verification_status', 'verified');
+        $this->get('/api/enrollment/applications/'.$application->id.'/documents/'.$supportedSource->id)
             ->assertOk()
             ->assertHeader('Cache-Control', 'no-store, private');
 
         $this->postJson($this->base().'/applications/'.$application->id.'/finalize', [
             'version' => $application->version - 1, 'confirmed' => true,
         ])->assertOk();
-        $this->assertDatabaseCount('student_documents', 1);
-        $this->assertSame(1, StudentRecordAuditEvent::where('action', 'enrollment_document_linked')->count());
+        $this->assertDatabaseCount('student_documents', 2);
+        $this->assertSame(2, StudentRecordAuditEvent::where('action', 'enrollment_document_verified')->count());
+        $this->assertSame($verified->id, $supportedSource->fresh()->student_document_id);
         $this->assertCount(2, Storage::disk('local')->allFiles());
     }
 
@@ -524,7 +731,9 @@ class EnrollmentAcademicTest extends TestCase
         $this->getJson($this->base().'/records/'.$a['enrollment_id'])->assertOk()->assertJsonPath('data.total_units', 6)->assertJsonCount(2, 'data.subjects')->assertJsonPath('data.student_number', $this->f['student']->student_number);
         $notifications = $this->getJson($this->base().'/notifications')->assertOk()->assertJsonPath('data.total', 3)->json('data.data');
         $this->patchJson($this->base().'/notifications/'.$notifications[0]['id'].'/read')->assertOk();
-        $this->getJson($this->base().'/notifications')->assertOk()->assertJsonPath('data.total', 2);
+        // The bell keeps read notices in its history; only the unread count and the Unread filter shrink.
+        $this->getJson($this->base().'/notifications')->assertOk()->assertJsonPath('data.total', 3)->assertJsonPath('unread_count', 2);
+        $this->getJson($this->base().'/notifications?filter=unread')->assertOk()->assertJsonPath('data.total', 2);
         $this->assertDatabaseMissing('notifications', ['id' => $notifications[0]['id'], 'read_at' => null]);
     }
 
@@ -691,11 +900,13 @@ class EnrollmentAcademicTest extends TestCase
 
         $this->f['period']->update(['opens_at' => now()->subDays(2), 'closes_at' => now()->subDay(), 'enabled' => false]);
         $this->f['section']->update(['status' => 'closed']);
+        $studentNoticeCount = $this->f['user']->notifications()->count();
 
         $assignmentId = $this->schedule()
             ->assertCreated()
             ->assertJsonPath('data.meetings.0.day', 'Monday')
             ->json('data.id');
+        $this->assertSame($studentNoticeCount, $this->f['user']->notifications()->count());
 
         $this->assertSame($enrollmentSubjectIds, EnrollmentSubject::where('enrollment_id', $enrollmentId)->orderBy('id')->pluck('id')->all());
         $this->assertDatabaseHas('enrollment_subjects', [
@@ -707,15 +918,207 @@ class EnrollmentAcademicTest extends TestCase
         Sanctum::actingAs($this->f['user']);
         $this->getJson($this->base().'/records/'.$enrollmentId)
             ->assertOk()
-            ->assertJsonPath('data.subjects.0.schedule_status', 'scheduled')
-            ->assertJsonPath('data.subjects.0.schedule.id', $assignmentId)
-            ->assertJsonPath('data.subjects.0.schedule.meetings.0.room', 'AC ROOM')
+            ->assertJsonPath('data.subjects.0.schedule_status', 'pending')
+            ->assertJsonPath('data.subjects.0.schedule', null)
             ->assertJsonPath('data.subjects.1.schedule_status', 'pending');
 
+        Sanctum::actingAs($this->f['registrar']);
+        $this->postJson($this->base().'/schedules/'.$assignmentId.'/publish', [
+            'version' => SectionSubject::findOrFail($assignmentId)->version,
+            'confirmed' => true,
+        ])->assertOk()->assertJsonPath('data.publication_state', 'published');
+        $this->assertSame($studentNoticeCount + 1, $this->f['user']->notifications()->count());
+        $studentScheduleNotice = $this->f['user']->notifications()->get()->first(fn ($notice) => $notice->data['event'] === 'schedule_published');
+        $professorScheduleNotice = $this->f['professorUser']->notifications()->get()->first(fn ($notice) => $notice->data['event'] === 'schedule_published');
+        $this->assertNotNull($studentScheduleNotice);
+        $this->assertNotNull($professorScheduleNotice);
+        $this->assertStringContainsString($this->f['subjects'][0]->subject_code, $studentScheduleNotice->data['message']);
+        $this->assertStringContainsString($this->f['section']->section_name, $professorScheduleNotice->data['message']);
+
+        Sanctum::actingAs($this->f['user']);
+        $this->getJson($this->base().'/records/'.$enrollmentId)
+            ->assertOk()
+            ->assertJsonPath('data.subjects.0.schedule_status', 'scheduled')
+            ->assertJsonPath('data.subjects.0.schedule.id', $assignmentId)
+            ->assertJsonPath('data.subjects.0.schedule.meetings.0.room', 'AC ROOM');
+
         Sanctum::actingAs($this->f['professorUser']);
+        $this->withHeader('X-CDM-Client', 'web')->getJson($this->base().'/notifications')
+            ->assertOk()
+            ->assertJsonFragment(['event' => 'schedule_published']);
+        $this->patchJson($this->base().'/notifications/'.$studentScheduleNotice->id.'/read')->assertNotFound();
+        $this->patchJson($this->base().'/notifications/'.$professorScheduleNotice->id.'/read')->assertOk();
+        $this->assertNotNull($professorScheduleNotice->fresh()->read_at);
         $this->withHeader('X-CDM-Client', 'web')->getJson('/api/grading/classes')
             ->assertOk()
             ->assertJsonPath('data.total', 1);
+    }
+
+    public function test_schedule_changes_keep_the_last_published_version_until_released(): void
+    {
+        $this->action('subjects', ['subject_ids' => []])->assertOk();
+        $this->action('assign', ['section_id' => $this->f['section']->id])->assertOk();
+        $enrollmentId = $this->action('finalize')->assertOk()->json('data.enrollment_id');
+        $assignmentId = $this->schedule()->assertCreated()->json('data.id');
+
+        $publish = fn (int $version) => $this->postJson($this->base().'/schedules/'.$assignmentId.'/publish', [
+            'version' => $version, 'confirmed' => true,
+        ]);
+        $publish(SectionSubject::findOrFail($assignmentId)->version)->assertOk();
+        $this->getJson($this->base().'/schedules?section_id='.$this->f['section']->id)
+            ->assertJsonPath('data.schedules.data.0.publication_state', 'published');
+
+        $assignment = SectionSubject::findOrFail($assignmentId);
+        $this->putJson($this->base().'/schedules/'.$assignmentId, [
+            'version' => $assignment->version,
+            'section_id' => $assignment->section_id,
+            'subject_id' => $assignment->subject_id,
+            'professor_id' => $assignment->professor_id,
+            'day' => 'Tuesday', 'start_time' => '11:00', 'end_time' => '12:00', 'room' => 'New Room',
+        ])->assertOk();
+        $this->getJson($this->base().'/schedules?section_id='.$this->f['section']->id)
+            ->assertJsonPath('data.schedules.data.0.publication_state', 'changes_pending');
+
+        Sanctum::actingAs($this->f['user']);
+        $this->getJson($this->base().'/records/'.$enrollmentId)
+            ->assertJsonPath('data.subjects.0.schedule.meetings.0.day', 'Monday')
+            ->assertJsonPath('data.subjects.0.schedule.meetings.0.room', 'AC ROOM');
+        $publish(SectionSubject::findOrFail($assignmentId)->version)->assertForbidden();
+
+        Sanctum::actingAs($this->f['registrar']);
+        $publish($assignment->version)->assertConflict();
+        $this->postJson($this->base().'/schedules/'.$assignmentId.'/publish', [
+            'version' => SectionSubject::findOrFail($assignmentId)->version,
+        ])->assertUnprocessable();
+        $publish(SectionSubject::findOrFail($assignmentId)->version)->assertOk()
+            ->assertJsonPath('data.publication_state', 'published');
+
+        Sanctum::actingAs($this->f['user']);
+        $this->getJson($this->base().'/records/'.$enrollmentId)
+            ->assertJsonPath('data.subjects.0.schedule.meetings.0.day', 'Tuesday')
+            ->assertJsonPath('data.subjects.0.schedule.meetings.0.room', 'NEW ROOM');
+    }
+
+    public function test_published_professor_reassignment_transfers_teaching_and_grading_only_on_publish(): void
+    {
+        $this->prepare();
+        $enrollmentId = $this->action('finalize')->assertOk()->json('data.enrollment_id');
+        $assignment = SectionSubject::query()->where('subject_id', $this->f['subjects'][0]->id)->firstOrFail();
+        $this->postJson($this->base().'/schedules/'.$assignment->id.'/publish', [
+            'version' => $assignment->version, 'confirmed' => true,
+        ])->assertOk();
+        $assignment->refresh();
+
+        Sanctum::actingAs($this->f['professorUser']);
+        $sheetId = $this->withHeader('X-CDM-Client', 'web')
+            ->postJson('/api/grading/classes/'.$assignment->id.'/workspace')
+            ->assertOk()->json('data.sheet.id');
+
+        $replacementUser = User::factory()->create(['role_id' => Role::where('role_name', Role::PROFESSOR)->value('id')]);
+        $replacementProfile = $replacementUser->profile()->create(['first_name' => 'Replacement', 'last_name' => 'Professor', 'gender' => 'Prefer not to say']);
+        $replacement = Professor::create([
+            'user_id' => $replacementUser->id, 'user_profile_id' => $replacementProfile->id,
+            'department_id' => $this->f['department']->id, 'employee_number' => 'STAGED-P', 'status' => 'active',
+        ]);
+
+        Sanctum::actingAs($this->f['registrar']);
+        $this->withHeader('X-CDM-Client', 'desktop')->putJson($this->base().'/schedules/'.$assignment->id, [
+            'section_id' => $assignment->section_id,
+            'subject_id' => $assignment->subject_id,
+            'professor_id' => $replacement->id,
+            'day' => $assignment->day,
+            'start_time' => substr($assignment->start_time, 0, 5),
+            'end_time' => substr($assignment->end_time, 0, 5),
+            'room' => $assignment->room,
+            'version' => $assignment->version,
+        ])->assertOk()
+            ->assertJsonPath('data.professor_id', $replacement->id)
+            ->assertJsonPath('data.active_professor_id', $this->f['professor']->id)
+            ->assertJsonPath('data.publication_state', 'changes_pending');
+        $this->assertDatabaseHas('section_subjects', [
+            'id' => $assignment->id, 'professor_id' => $this->f['professor']->id,
+            'pending_professor_id' => $replacement->id,
+        ]);
+        $this->assertDatabaseHas('grade_sheets', ['id' => $sheetId, 'professor_id' => $this->f['professor']->id]);
+        $this->assertDatabaseHas('enrollment_subjects', [
+            'enrollment_id' => $enrollmentId, 'subject_id' => $assignment->subject_id,
+            'professor_id' => $this->f['professor']->id,
+        ]);
+        $this->getJson($this->base().'/schedules?section_id='.$assignment->section_id)
+            ->assertJsonPath('data.schedules.data.0.professor_id', $replacement->id)
+            ->assertJsonPath('data.schedules.data.0.active_professor_id', $this->f['professor']->id);
+
+        Sanctum::actingAs($this->f['user']);
+        $this->withHeader('X-CDM-Client', 'web')->getJson($this->base().'/records/'.$enrollmentId)
+            ->assertOk()->assertJsonPath('data.subjects.0.schedule.professor_id', $this->f['professor']->id);
+        Sanctum::actingAs($this->f['professorUser']);
+        $this->withHeader('X-CDM-Client', 'web')->postJson('/api/grading/classes/'.$assignment->id.'/workspace')->assertOk();
+        $this->assertTrue(collect($this->withHeader('X-CDM-Client', 'web')
+            ->getJson($this->base().'/professor/timetable')->assertOk()->json('data'))
+            ->contains('id', $assignment->id));
+        Sanctum::actingAs($replacementUser);
+        $this->withHeader('X-CDM-Client', 'web')->postJson('/api/grading/classes/'.$assignment->id.'/workspace')->assertNotFound();
+        $this->withHeader('X-CDM-Client', 'web')->getJson($this->base().'/professor/timetable')
+            ->assertOk()->assertJsonCount(0, 'data');
+
+        GradeSheet::findOrFail($sheetId)->update(['status' => 'submitted']);
+        Sanctum::actingAs($this->f['registrar']);
+        $pendingVersion = SectionSubject::findOrFail($assignment->id)->version;
+        $this->withHeader('X-CDM-Client', 'desktop')->postJson($this->base().'/schedules/'.$assignment->id.'/publish', [
+            'version' => $pendingVersion, 'confirmed' => true,
+        ])->assertConflict();
+        $this->assertDatabaseHas('section_subjects', ['id' => $assignment->id, 'professor_id' => $this->f['professor']->id]);
+
+        GradeSheet::findOrFail($sheetId)->update(['status' => 'draft']);
+        $this->withHeader('X-CDM-Client', 'desktop')->postJson($this->base().'/schedules/'.$assignment->id.'/publish', [
+            'version' => $pendingVersion, 'confirmed' => true,
+        ])->assertOk()->assertJsonPath('data.publication_state', 'published');
+        $this->assertDatabaseHas('section_subjects', [
+            'id' => $assignment->id, 'professor_id' => $replacement->id, 'pending_professor_id' => null,
+        ]);
+        $this->assertDatabaseHas('grade_sheets', ['id' => $sheetId, 'professor_id' => $replacement->id]);
+        $this->assertDatabaseHas('enrollment_subjects', [
+            'enrollment_id' => $enrollmentId, 'subject_id' => $assignment->subject_id,
+            'professor_id' => $replacement->id,
+        ]);
+        $this->assertTrue($this->f['professorUser']->notifications()->get()->contains(
+            fn ($notice): bool => $notice->data['event'] === 'teaching_assignment_reassigned'
+        ));
+
+        Sanctum::actingAs($this->f['user']);
+        $this->withHeader('X-CDM-Client', 'web')->getJson($this->base().'/records/'.$enrollmentId)
+            ->assertOk()->assertJsonPath('data.subjects.0.schedule.professor_id', $replacement->id);
+        Sanctum::actingAs($this->f['professorUser']);
+        $this->withHeader('X-CDM-Client', 'web')->postJson('/api/grading/classes/'.$assignment->id.'/workspace')->assertNotFound();
+        $this->assertFalse(collect($this->withHeader('X-CDM-Client', 'web')
+            ->getJson($this->base().'/professor/timetable')->assertOk()->json('data'))
+            ->contains('id', $assignment->id));
+        Sanctum::actingAs($replacementUser);
+        $this->withHeader('X-CDM-Client', 'web')->postJson('/api/grading/classes/'.$assignment->id.'/workspace')->assertOk();
+        $this->assertTrue(collect($this->withHeader('X-CDM-Client', 'web')
+            ->getJson($this->base().'/professor/timetable')->assertOk()->json('data'))
+            ->contains('id', $assignment->id));
+    }
+
+    public function test_finalization_conflict_check_uses_published_meetings_until_draft_is_released(): void
+    {
+        $this->prepare();
+        $assignments = SectionSubject::with('meetings')->orderBy('id')->get();
+        $first = $assignments[0];
+        $second = $assignments[1];
+        $second->update(['published_snapshot' => [
+            'professor_id' => $second->professor_id,
+            'meetings' => [['day' => 'Monday', 'start_time' => '10:00:00', 'end_time' => '11:00:00', 'room' => 'AC ROOM']],
+        ]]);
+        $second->meetings()->update(['start_time' => '09:30:00', 'end_time' => '10:30:00']);
+        $second->refresh()->load('meetings');
+
+        $placements = app(EnrollmentTeachingPlacementService::class);
+        $placements->assertNoTimetableConflict(collect([$first, $second]));
+
+        $second->update(['published_snapshot' => null]);
+        $this->expectException(HttpException::class);
+        $placements->assertNoTimetableConflict(collect([$first, $second]));
     }
 
     public function test_legacy_meeting_with_a_blank_room_remains_schedule_pending(): void
@@ -1457,6 +1860,21 @@ class EnrollmentAcademicTest extends TestCase
         $this->withHeader('X-CDM-Client', 'mobile')->getJson($this->base().'/professor')
             ->assertOk()->assertJsonPath('data.total', 1);
         $this->withHeader('X-CDM-Client', 'web')->getJson($this->base().'/professor/sections/'.$this->f['section']->id)->assertOk()->assertJsonPath('data.total', 1);
+        foreach (['regular', 'irregular', 'transferee', 'returnee'] as $classification) {
+            $this->f['application']->update(['classification' => $classification]);
+            $this->getJson($this->base().'/professor/sections/'.$this->f['section']->id.'?classification='.$classification)
+                ->assertOk()->assertJsonPath('data.total', 1)
+                ->assertJsonPath('data.data.0.application.classification', $classification);
+        }
+        $this->getJson($this->base().'/professor/sections/'.$this->f['section']->id.'?classification=regular')
+            ->assertOk()->assertJsonPath('data.total', 0);
+        $this->getJson($this->base().'/professor/sections/'.$this->f['section']->id.'?search='.urlencode($this->f['student']->student_number))
+            ->assertOk()->assertJsonPath('data.total', 1);
+        $this->getJson($this->base().'/professor/sections/'.$this->f['section']->id.'?search=unknown-student')
+            ->assertOk()->assertJsonPath('data.total', 0);
+        $this->getJson($this->base().'/professor/sections/'.$this->f['section']->id.'?classification=invalid')
+            ->assertUnprocessable();
+        $this->f['application']->update(['classification' => 'regular']);
 
         $unrelatedUser = User::factory()->create(['role_id' => Role::where('role_name', Role::STUDENT)->value('id')]);
         $unrelatedProfile = $unrelatedUser->profile()->create(['first_name' => 'Unrelated', 'last_name' => 'Student', 'gender' => 'Prefer not to say']);
@@ -1487,6 +1905,14 @@ class EnrollmentAcademicTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.total', 1)
             ->assertJsonMissing(['student_number' => 'UNRELATED-SUBJECT']);
+        EnrollmentSubject::create([
+            'enrollment_id' => $unrelatedEnrollment->id,
+            'subject_id' => $this->f['subjects'][0]->id,
+            'subject_status' => 'enrolled',
+        ]);
+        $unrelatedStudent->update(['student_status' => 'graduated']);
+        $this->getJson($this->base().'/professor/sections/'.$this->f['section']->id.'?classification=other')
+            ->assertOk()->assertJsonPath('data.total', 1);
 
         $other = $this->f['section']->replicate();
         $other->section_name = 'UNASSIGNED';
@@ -1526,8 +1952,19 @@ class EnrollmentAcademicTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.id', $own->id)
             ->assertJsonPath('data.0.section.year_level', 2)
-            ->assertJsonPath('data.0.meetings.0.day', 'Tuesday')
+            ->assertJsonPath('data.0.meetings', [])
+            ->assertJsonPath('data.0.schedule_status', 'pending')
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.professor_id', $this->f['professor']->id);
+
+        Sanctum::actingAs($this->f['registrar']);
+        $this->withHeader('X-CDM-Client', 'desktop')->postJson($this->base().'/schedules/'.$own->id.'/publish', [
+            'version' => $own->version, 'confirmed' => true,
+        ])->assertOk();
+        Sanctum::actingAs($this->f['professorUser']);
+        $this->withHeader('X-CDM-Client', 'web')->getJson($this->base().'/professor/timetable')
+            ->assertOk()
+            ->assertJsonPath('data.0.meetings.0.day', 'Tuesday')
+            ->assertJsonPath('data.0.schedule_status', 'scheduled');
     }
 }

@@ -19,6 +19,8 @@ const CHILD_DESCRIPTIONS = Object.freeze({
   'student-admission-recommendation': 'Review published program guidance',
   'enrollment-status': 'Track the current enrollment application',
   'enrollment-subjects': 'Review subjects in the finalized enrollment',
+  'enrollment-my-petitions': 'Back subjects, retakes and subject requests',
+  'enrollment-petitions': 'Review subject opening and retake requests',
   'enrollment-schedule': 'See class times and assigned rooms',
   'enrollment-cor': 'Open COR and OVRF for a finalized enrollment term',
   'enrollment-teaching': 'Review assigned sections and subjects',

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\ClientPlatform;
+use App\Support\SanctumIdleTimeout;
 use App\Support\SanctumTokenExpiration;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Facades\DB;
@@ -72,7 +73,7 @@ class AuthenticationService
         return $this->issueToken($this->authenticate($credentials, $client), $client);
     }
 
-    /** @return array{user: User, token: string} */
+    /** @return array{user: User, token: string, idle_timeout_minutes: int|null} */
     public function issueToken(User $user, string $client): array
     {
         abort_unless($user->status === 'active', 403, 'This account is not active.');
@@ -84,7 +85,7 @@ class AuthenticationService
             'CDM Portal API Token ('.$client.')',
             [ClientPlatform::ability($client)],
             now()->addMinutes($expirationMinutes),
-        )->plainTextToken];
+        )->plainTextToken, 'idle_timeout_minutes' => SanctumIdleTimeout::minutesFor($client)];
     }
 
     /**

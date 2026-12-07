@@ -37,7 +37,8 @@ class EnrollmentApplication extends Model
 
     protected function casts(): array
     {
-        return ['personal_details' => 'array', 'submitted_at' => 'immutable_datetime', 'reviewed_at' => 'immutable_datetime', 'finalized_at' => 'immutable_datetime'];
+        return ['personal_details' => 'array', 'submitted_at' => 'immutable_datetime', 'reviewed_at' => 'immutable_datetime',
+            'documents_verified_at' => 'immutable_datetime', 'finalized_at' => 'immutable_datetime'];
     }
 
     public function student()

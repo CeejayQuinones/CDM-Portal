@@ -72,3 +72,40 @@ export function noticeMatchesBuddyModule(notice, module) {
 export function buddyMuteStorageKey(account) {
   return `cdm-buddy-auto-muted:${account || 'session'}`
 }
+
+// The page a notice opens, named so the button says where it goes instead of "Open related page".
+const LINK_LABELS = Object.freeze([
+  ['/enrollment/my-petitions', 'Open Petitions'],
+  ['/enrollment/schedule', 'Open My Schedule'],
+  ['/enrollment/registration-documents', 'Open Registration Documents'],
+  ['/enrollment/subjects', 'Open Subjects'],
+  ['/enrollment', 'Open Enrollment'],
+  ['/grading', 'Open My Grades'],
+  ['/document-requests', 'Open Document Requests'],
+  ['/admission', 'Open Admission'],
+  ['/settings', 'Open Settings'],
+  ['/student-dashboard', 'Open Dashboard'],
+  ['/guest-dashboard', 'Open Dashboard'],
+])
+
+export function buddyLinkLabel(link) {
+  const path = String(link || '').split(/[?#]/)[0]
+  const match = LINK_LABELS.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`))
+  return match ? match[1] : 'Open related page'
+}
+
+// Quick links shown with guide messages. The component keeps only those the account's role may open.
+export const BUDDY_SHORTCUTS = Object.freeze({
+  Student: [
+    { label: 'My Schedule', to: '/enrollment/schedule' },
+    { label: 'My Grades', to: '/grading' },
+    { label: 'Petitions', to: '/enrollment/my-petitions' },
+    { label: 'Document Requests', to: '/document-requests' },
+    { label: 'Enrollment Status', to: '/enrollment/status' },
+  ],
+  Guest: [
+    { label: 'Admission', to: '/admission' },
+    { label: 'Enrollment Status', to: '/enrollment/status' },
+    { label: 'Enrollment Guide', to: '/enrollment/steps' },
+  ],
+})

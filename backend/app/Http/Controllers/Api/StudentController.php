@@ -14,12 +14,15 @@ use App\Models\DocumentType;
 use App\Models\Role;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Exports\HistoryExporter;
 use App\Services\StudentHistoryService;
 use App\Services\StudentRecords\StudentRecordProductivityService;
 use App\Services\StudentRecords\StudentRecordRequirementService;
 use App\Services\StudentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\Response;
 
 class StudentController extends Controller
 {
@@ -58,6 +61,57 @@ class StudentController extends Controller
     public function history(Student $student, StudentHistoryService $history): JsonResponse
     {
         return response()->json(['success' => true, 'data' => $history->show($this->studentService->find($student->id))]);
+    }
+
+    /** One student's academic history (enrollments, applications, record activity) as a file. */
+    public function historyExport(Request $request, Student $student, StudentHistoryService $history, HistoryExporter $exporter): Response
+    {
+        $format = $request->validate(['format' => ['required', Rule::in(HistoryExporter::FORMATS)]])['format'];
+        $student = $this->studentService->find($student->id);
+        $data = $history->show($student);
+        $label = fn ($value): string => ucfirst(str_replace('_', ' ', (string) $value));
+        $date = fn ($value): string => HistoryExporter::localTime($value, 'Y-m-d');
+        $profile = $student->user?->profile;
+        $overview = $data['overview'];
+
+        $subjects = collect($data['academic_history'])->flatMap(fn (array $term) => collect($term['subjects'])->whenEmpty(fn ($empty) => $empty->push(null))
+            ->map(fn (?array $subject): array => [
+                $term['academic_year'], $term['semester'], $term['section'], $label($term['status']), $date($term['enrollment_date']),
+                $subject['code'] ?? '', $subject['name'] ?? 'No subjects recorded', $subject ? $subject['units'] : '', $subject ? $label($subject['status']) : '',
+            ]));
+
+        return $exporter->download($format, 'Student Academic History', 'academic-history-'.$student->student_number, array_filter([
+            'Student' => trim(($profile?->first_name ?? '').' '.($profile?->last_name ?? '')),
+            'Student number' => $student->student_number,
+            'Program' => $overview['course'],
+            'Year level' => $overview['year_level'],
+            'Section' => $overview['section'],
+            'Academic status' => $overview['academic_status'] ? $label($overview['academic_status']) : null,
+            'Entry' => $data['entry_classification'],
+            'Admission' => $data['admission']['applicant_number'] ?? null,
+        ]), [
+            [
+                'title' => 'Enrolled Subjects',
+                'headers' => ['School Year', 'Semester', 'Section', 'Enrollment Status', 'Enrolled On', 'Subject Code', 'Subject', 'Units', 'Subject Status'],
+                'rows' => $subjects,
+            ],
+            [
+                'title' => 'Enrollment Applications',
+                'headers' => ['School Year', 'Semester', 'Classification', 'Program', 'Section', 'Status', 'Finalized', 'Subjects', 'Total Units'],
+                'rows' => collect($data['applications'])->map(fn (array $item): array => [
+                    $item['academic_year'], $item['semester'], $label($item['classification']), $item['course'], $item['section'],
+                    $label($item['status']), $date($item['finalized_at']), collect($item['subjects'])->pluck('code')->filter()->implode(', '), $item['total_units'],
+                ]),
+            ],
+            [
+                'title' => 'Record Activity',
+                'headers' => ['Date', 'Activity', 'Staff', 'Role'],
+                'rows' => collect($data['record_activity'])->map(fn (array $event): array => [
+                    HistoryExporter::localTime($event['occurred_at']),
+                    $label($event['action']), $event['staff_name'], $event['staff_role'],
+                ]),
+            ],
+        ], $request->user()?->id);
     }
 
     public function bulkOptions(Request $request): JsonResponse

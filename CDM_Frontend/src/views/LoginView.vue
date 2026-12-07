@@ -10,8 +10,10 @@ import { runLoginRequest } from '../utils/loginFlow'
 import { apiClient } from '../services/apiClient'
 import { clientPlatform } from '../config/clientPlatform'
 import { portalSealUrl as logoUrl } from '../config/portalSeal'
-import desktopSealUrl from '../assets/styles/images/cdm_logo.png'
-import desktopBuildingUrl from '../assets/styles/images/CDM-bdng.png'
+import { takeSignOutReason } from '../services/sessionActivity'
+import { forgetRememberedAccount, readRememberedAccount, rememberAccount } from '../utils/rememberedAccount'
+import desktopSealUrl from '../assets/styles/images/display/cdm_logo.webp'
+import desktopBuildingUrl from '../assets/styles/images/display/CDM-bdng.webp'
 
 const WebsitePublicHome = import.meta.env.VITE_CDM_CLIENT === 'web'
   ? defineAsyncComponent(() => import('../components/public/WebsitePublicHome.vue'))
@@ -20,7 +22,14 @@ const WebsitePublicHome = import.meta.env.VITE_CDM_CLIENT === 'web'
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
-const form = reactive({ username: '', password: '' })
+const rememberedAccount = ref(clientPlatform === 'web' ? readRememberedAccount() : null)
+const form = reactive({ username: rememberedAccount.value?.username || '', password: '' })
+const rememberUsername = ref(Boolean(rememberedAccount.value))
+const SIGN_OUT_NOTICES = {
+  idle: 'Signed out due to inactivity. Please sign in again.',
+  expired: 'Your session ended. Please sign in again.',
+}
+const signOutNotice = ref(SIGN_OUT_NOTICES[takeSignOutReason()] || '')
 const errors = ref({})
 const formError = ref(route.query.platformDenied === '1'
   ? 'This account cannot use this CDM Portal application. Sign in through an authorized platform.'
@@ -85,7 +94,11 @@ const submit = async () => {
       username: form.username.trim(),
       password: form.password,
     },
-    login: authStore.login,
+    login: async (credentials) => {
+      const result = await authStore.login(credentials)
+      saveRememberedUsername(credentials.username)
+      return result
+    },
     setLoading: setLoginLoading,
     redirect: navigateAfterAuthentication,
     onError: (error, message) => {
@@ -95,6 +108,28 @@ const submit = async () => {
       formError.value = message
     },
   })
+}
+
+// Only after the password is accepted, so a mistyped username is never remembered.
+const saveRememberedUsername = (username) => {
+  if (clientPlatform !== 'web') return
+  if (rememberUsername.value) {
+    rememberAccount(username)
+    rememberedAccount.value = { username }
+  } else {
+    forgetRememberedAccount()
+    rememberedAccount.value = null
+  }
+}
+
+const useAnotherAccount = async () => {
+  forgetRememberedAccount()
+  rememberedAccount.value = null
+  rememberUsername.value = false
+  form.username = ''
+  form.password = ''
+  await nextTick()
+  document.getElementById('website-username')?.focus()
 }
 
 const googleSignIn = () => {
@@ -210,13 +245,22 @@ const registrationComplete = () => {
           @back="cancelLoginOtp"
         />
         <form v-else novalidate @submit.prevent="submit">
+          <p v-if="signOutNotice && !formError" class="session-ended" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5V12l3 2" /></svg>{{ signOutNotice }}</p>
           <p v-if="formError" class="form-error" role="alert">{{ formError }}</p>
+          <p v-if="rememberedAccount" class="remembered-account">
+            <span>Signing in as <strong>{{ rememberedAccount.username }}</strong></span>
+            <button type="button" @click="useAnotherAccount">Not you?</button>
+          </p>
           <label for="website-username">Student number, professor email, or username</label>
           <div class="input-with-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 10h4M7 14h7M16 10h2" /></svg><input id="website-username" v-model="form.username" autocomplete="username" placeholder="Student number" :aria-invalid="Boolean(errors.username)" /></div>
           <p v-if="errors.username" class="field-error">{{ errors.username }}</p>
           <label for="website-password">Password</label>
           <div class="input-with-icon password-field"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg><input id="website-password" v-model="form.password" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder="Enter your password" :aria-invalid="Boolean(errors.password)" /><button type="button" @click="showPassword = !showPassword">{{ showPassword ? 'Hide' : 'Show' }}</button></div>
           <p v-if="errors.password" class="field-error">{{ errors.password }}</p>
+          <label class="remember-username" for="website-remember-username">
+            <input id="website-remember-username" v-model="rememberUsername" type="checkbox" />
+            <span>Remember my student number</span>
+          </label>
           <button class="sign-in-button" type="submit" :disabled="isLoading">{{ isLoading ? 'Signing in…' : 'Sign in to portal' }} <span>→</span></button>
           <div class="google-auth-option">
             <div class="divider google-divider"><span>Professor or Student?</span></div>

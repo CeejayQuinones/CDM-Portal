@@ -9,6 +9,7 @@ use App\Models\Appointment;
 use App\Models\DocumentRequest;
 use App\Models\RegistrarStaff;
 use App\Services\DocumentRequestWorkflowService;
+use App\Services\Exports\HistoryExporter;
 use App\Services\RegistrarWindowService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
@@ -17,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\Response;
 
 class RegistrarDocumentRequestController extends Controller
 {
@@ -84,6 +86,75 @@ class RegistrarDocumentRequestController extends Controller
     }
 
     public function history(Request $request): JsonResponse
+    {
+        [$query, $appointments] = $this->historyQueries($request);
+        $section = $request->input('section');
+
+        return $this->ok([
+            'requests' => $section === 'appointments' ? null : $query->paginate(20, ['*'], 'request_page'),
+            'appointments' => $section === 'requests' ? null : $appointments->paginate(20, ['*'], 'appointment_page'),
+        ], 'Document request history retrieved successfully.');
+    }
+
+    /** The same filtered history the screen shows, as a PDF, Excel or CSV file. */
+    public function historyExport(Request $request, HistoryExporter $exporter): Response
+    {
+        $format = $request->validate(['format' => ['required', Rule::in(HistoryExporter::FORMATS)]])['format'];
+        [$query, $appointments] = $this->historyQueries($request);
+        $section = $request->input('section');
+        $name = fn ($student): string => trim(($student?->user?->profile?->first_name ?? '').' '.($student?->user?->profile?->last_name ?? ''));
+        $date = fn ($value): string => HistoryExporter::localTime($value);
+        $day = fn ($value): string => $value ? Carbon::parse($value)->format('Y-m-d') : '';
+        // Same codes and status names the History screen shows.
+        $code = fn ($id): string => $id ? 'REQ-'.str_pad((string) $id, 6, '0', STR_PAD_LEFT) : '';
+        $statusLabel = fn ($status): string => match ((string) $status) {
+            'completed', 'released' => 'Released',
+            'approved', 'ready_for_release' => 'Ready for Release',
+            default => ucfirst(str_replace('_', ' ', (string) $status)),
+        };
+        $appointmentStatus = fn ($status): string => $status === 'no_show' ? 'No-show' : ucfirst(str_replace('_', ' ', (string) $status));
+        // Most appointments are date-only; show a time only when one was set.
+        $slot = fn ($date, $time): string => trim(($date ? Carbon::parse($date)->format('Y-m-d') : '').(($time && ! str_starts_with((string) $time, '00:00')) ? ' '.substr((string) $time, 0, 5) : ''));
+        $tables = [];
+        if ($section !== 'appointments') {
+            $tables[] = [
+                'title' => 'Document Requests',
+                'headers' => ['Request ID', 'Student Number', 'Student Name', 'Document', 'Qty', 'Fee', 'Purpose', 'Status', 'Requested', 'Released / Closed', 'Last Updated', 'Last Appointment', 'Remarks'],
+                'rows' => $query->lazy(2000)->map(fn (DocumentRequest $item): array => [
+                    $code($item->id), $item->student?->student_number, $name($item->student), $item->documentType?->document_name,
+                    $item->quantity, $item->total_fee, trim($item->purpose.($item->purpose_details ? ' — '.$item->purpose_details : '')),
+                    $statusLabel($item->status), $item->request_date ? $day($item->request_date) : $date($item->created_at),
+                    $date($item->completed_at ?? $item->rejected_at ?? $item->cancelled_at),
+                    $date($item->updated_at),
+                    $item->latestAppointment ? $slot($item->latestAppointment->appointment_date, $item->latestAppointment->appointment_time).' ('.$appointmentStatus($item->latestAppointment->status).')' : '',
+                    $item->remarks,
+                ]),
+            ];
+        }
+        if ($section !== 'requests') {
+            $tables[] = [
+                'title' => 'Appointments',
+                'headers' => ['Appointment ID', 'Request ID', 'Student Number', 'Student Name', 'Document', 'Date', 'Time', 'Window', 'Status', 'Remarks', 'Last Updated'],
+                'rows' => $appointments->lazy(2000)->map(fn (Appointment $item): array => [
+                    $item->id, $code($item->document_request_id), $item->student?->student_number, $name($item->student),
+                    $item->documentRequest?->documentType?->document_name,
+                    $slot($item->appointment_date, null), $slot(null, $item->appointment_time),
+                    $item->service_window, $appointmentStatus($item->status), $item->remarks, $date($item->updated_at),
+                ]),
+            ];
+        }
+
+        return $exporter->download($format, 'Document Request History', 'document-request-history', array_filter([
+            'Request status' => $request->filled('request_status') ? $statusLabel($request->input('request_status')) : null,
+            'Appointment status' => $request->filled('appointment_status') ? $appointmentStatus($request->input('appointment_status')) : null,
+            'Document type' => $request->filled('document_type_id') ? DB::table('document_types')->where('id', $request->integer('document_type_id'))->value('document_name') : null,
+            'Search' => $request->input('search'),
+            'Period' => $request->input('time_filter') && $request->input('time_filter') !== 'all' ? ucfirst(str_replace('_', ' ', $request->input('time_filter'))) : null,
+        ]), $tables, $request->user()?->id);
+    }
+
+    /** @return array{0: Builder, 1: Builder} */
+    private function historyQueries(Request $request): array
     {
         $request->validate([
             'request_status' => ['nullable', 'in:completed,cancelled,rejected'],
@@ -153,12 +224,7 @@ class RegistrarDocumentRequestController extends Controller
         $this->applyExactAppointmentFilters($appointments, $request->input('request_id'), $request->input('appointment_id'));
         $this->applyTimeFilter($appointments, 'updated_at', $request->input('time_filter'));
 
-        $section = $request->input('section');
-
-        return $this->ok([
-            'requests' => $section === 'appointments' ? null : $query->paginate(20, ['*'], 'request_page'),
-            'appointments' => $section === 'requests' ? null : $appointments->paginate(20, ['*'], 'appointment_page'),
-        ], 'Document request history retrieved successfully.');
+        return [$query, $appointments];
     }
 
     public function show(DocumentRequest $documentRequest): JsonResponse
@@ -198,9 +264,19 @@ class RegistrarDocumentRequestController extends Controller
 
     public function verifyCode(Request $request): JsonResponse
     {
-        $validated = $request->validate(['verification_code' => ['required', 'digits:6']]);
+        $validated = $request->validate([
+            'verification_code' => ['required', 'digits:6'],
+            'early_release_confirmed' => ['sometimes', 'boolean'],
+            'document_ready_confirmed' => ['sometimes', 'boolean'],
+        ]);
 
-        return $this->ok($this->workflow->verify($validated['verification_code'], $this->staffFor($request)), 'Verification code accepted.');
+        $verified = $this->workflow->verify(
+            $validated['verification_code'], $this->staffFor($request),
+            (bool) ($validated['early_release_confirmed'] ?? false),
+            (bool) ($validated['document_ready_confirmed'] ?? false),
+        );
+
+        return $this->ok($verified, $verified->requires_early_release_confirmation ? 'Confirm early release before verifying this code.' : 'Verification code accepted.');
     }
 
     public function resendClaimCode(Request $request, DocumentRequest $documentRequest): JsonResponse
@@ -243,7 +319,9 @@ class RegistrarDocumentRequestController extends Controller
         $businessToday = Carbon::now(self::BUSINESS_TIMEZONE)->startOfDay();
         $businessTomorrow = $businessToday->copy()->addDay()->toDateString();
         if ($request->input('group') === 'upcoming') {
-            $query->where('appointment_date', '>=', $businessTomorrow);
+            // Soonest release first, so the first page shows what the window handles next.
+            $query->where('appointment_date', '>=', $businessTomorrow)
+                ->reorder()->orderBy('appointment_date')->orderBy('appointment_time')->orderBy('id');
         } elseif (! $request->filled('group') || $request->input('group') === 'today') {
             $query->where('appointment_date', '>=', $businessToday->toDateString())
                 ->where('appointment_date', '<', $businessTomorrow);

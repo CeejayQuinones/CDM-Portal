@@ -224,6 +224,10 @@ class StudentService
                 'student_status' => $attributes['student_status'],
             ]);
             $studentFields = array_keys($student->getDirty());
+            // A status chosen by staff is theirs: the portal no longer switches it back automatically.
+            if ($studentFields !== []) {
+                $student->status_source = null;
+            }
             $student->save();
 
             $student->userProfile->fill([
@@ -407,6 +411,7 @@ class StudentService
     {
         Student::query()->whereKey($studentIds)->update([
             $column => $value,
+            ...($column === 'student_status' ? ['status_source' => null] : []),
             'updated_at' => now(),
         ]);
 

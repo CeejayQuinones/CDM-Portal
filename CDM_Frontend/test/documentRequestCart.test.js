@@ -110,7 +110,7 @@ test('unified Registrar workspace keeps student detail, contextual retrieval, fi
   assert.match(unified, /sameLocationRequests/)
   assert.match(unified, /bulkRejectRequests/)
   assert.match(unified, /updateRetrievalTask/)
-  assert.match(unified, /@keydown\.esc\.stop="closeStudent"/)
+  assert.match(unified, /<DocumentRequestDialog[\s\S]*?v-if="selectedStudentId"[\s\S]*?@cancel="closeStudent"/)
   assert.match(unified, /No matching active requests/)
   assert.match(unified, /Find requests in the same location/)
   assert.match(unified, /No physical location is assigned/)

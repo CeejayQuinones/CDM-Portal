@@ -31,7 +31,9 @@ test('document request pages share headers, status badges, tables, and dialogs',
   assert.match(dialog, /trigger\.focus/)
 })
 
-test('registrar active requests use one student-centered list and inline details', () => {
+test('registrar active requests use one student-centered list and modal details', () => {
+  assert.match(unified, /import DocumentRequestDialog/)
+  assert.doesNotMatch(unified, /dr-unified-detail/)
   assert.match(active, /RegistrarStudentRequests/)
   assert.doesNotMatch(active, /dr-workspace-tabs/)
   for (const label of ['Find student or request', 'Status', 'Clear', 'View request', 'Process']) assert.match(unified, new RegExp(label))
@@ -140,4 +142,31 @@ test('Teleported Student request dialogs inherit dark semantic surfaces and read
   assert.match(styles, /\.appointment-details-header[\s\S]*background: var\(--surface-2\)/)
   assert.match(styles, /\.appointment-details-footer[\s\S]*background: var\(--surface-2\)/)
   assert.match(styles, /\.appointment-close-action[\s\S]*background: var\(--surface-3\)/)
+})
+
+test('ticked pending requests can be processed together with one release date', () => {
+  // Same server endpoints as the single Process dialog, so every server check still applies per request.
+  assert.match(unified, /Process selected/)
+  assert.match(unified, /api\.assignAppointment\(id, \{ appointment_date: releaseDate\.value, service_window: approvalPlan\.value\.fixed\[id\] \|\| releaseWindow\.value \}\)/)
+  assert.match(unified, /api\.updateRequest\(id, \{ action: 'approve', reason: null \}\)/)
+  // Sequential, so date capacity locks are respected, and failures are reported per request.
+  assert.match(unified, /for \(const id of ids\) \{[\s\S]*?await api\.assignAppointment[\s\S]*?catch \(error\) \{\s*failures\.push/)
+  assert.match(unified, /window\.confirm\(`Approve \$\{ids\.length\}/)
+  assert.match(unified, /:min="manilaToday\(\)"/)
+  assert.match(unified, /plan\.choices = plan\.unresolved\.reduce/)
+  assert.match(unified, /Select all pending/)
+  assert.match(unified, /selectedIds\.length >= 20/)
+})
+
+test('same-location search keeps its button in place and scrolls to the results', () => {
+  assert.match(unified, /\.drs-physical\{display:grid;grid-template-columns:minmax\(0,1fr\) auto;/)
+  assert.match(unified, /scrollbar-gutter:stable/)
+  assert.match(unified, /neighborsSection\.value\?\.scrollIntoView\(\{ behavior: reduceMotion \? 'auto' : 'smooth', block: 'start' \}\)/)
+  assert.match(unified, /ref="neighborsSection"/)
+})
+
+test('Today’s Appointments also lists approved releases booked for later dates', () => {
+  assert.match(appointments, /api\.registrarAppointments\(\{ group: 'upcoming', page: 1 \}\)/)
+  assert.match(appointments, /Upcoming releases/)
+  assert.match(appointments, /Approved requests appear here on their release date/)
 })

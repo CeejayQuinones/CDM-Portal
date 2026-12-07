@@ -16,6 +16,7 @@ import {
   TIME_FILTERS,
 } from './documentRequestPresentation'
 import { documentRequestService as api } from './documentRequestService'
+import HistoryExportMenu from '../../components/HistoryExportMenu.vue'
 import { documentRequestPurpose } from './documentRequestPurpose'
 
 const route = useRoute()
@@ -118,6 +119,16 @@ async function loadDocumentTypes() {
     error.value = requestError(err)
   }
 }
+
+// The export uses the filters on screen, without paging.
+const exportParams = () => ({
+  request_status: requestStatus.value || undefined,
+  document_type_id: documentTypeId.value || undefined,
+  search: search.value.trim() || undefined,
+  time_filter: timeFilter.value,
+  request_id: requestIdFilter.value || undefined,
+  section: 'requests',
+})
 
 async function refresh(resetPage = false) {
   if (resetPage) requestPage.value = 1
@@ -338,6 +349,11 @@ watch(
         <h2 id="history-records-title">Request records</h2>
         <p>Final document request outcomes, ordered by the latest update.</p>
       </div>
+      <HistoryExportMenu
+        endpoint="/registrar/document-requests/history/export"
+        :params="exportParams"
+        :disabled="loading || !requests.length"
+      />
     </div>
 
     <DocumentRequestTableSkeleton v-if="loading && !requests.length" :columns="7" :rows="6" label="Loading document request history" />

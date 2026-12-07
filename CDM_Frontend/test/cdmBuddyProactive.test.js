@@ -58,7 +58,7 @@ test('staff notice console is routed to desktop roles and supports the publicati
   assert.match(service, /post\(`\/campus-notices\/\$\{id\}\/publish`\)/)
   assert.match(service, /post\(`\/campus-notices\/\$\{id\}\/archive`\)/)
   assert.match(view, /Live preview/)
-  assert.match(view, /Weekly repeat/)
+  assert.match(view, /Repeat weekly/)
   assert.match(view, /notice-command-card/)
   assert.match(view, /publishCampusNotice\(saved\.id\)/)
   assert.match(view, /Asia\/Manila/)

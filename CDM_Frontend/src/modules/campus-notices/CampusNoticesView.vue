@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { archiveCampusNotice, getCampusNotices, publishCampusNotice, saveCampusNotice } from '../../services/campusNoticeService'
 import CdmBadge from '../../design-system/CdmBadge.vue'
 import CdmButton from '../../design-system/CdmButton.vue'
@@ -28,7 +28,37 @@ const blank = () => ({
   official_source: '', affected_scope: '', target_route: '',
 })
 const form = reactive(blank())
+// Pages a notice may link to (the server accepts Admission, Enrollment, Document Requests and Settings).
+const LINK_OPTIONS = [
+  { value: '', text: 'No link' },
+  { value: '/enrollment/status', text: 'Enrollment status' },
+  { value: '/enrollment/schedule', text: 'My Schedule (students)' },
+  { value: '/enrollment/subjects', text: 'Subjects (students)' },
+  { value: '/enrollment/my-petitions', text: 'Subject petitions (students)' },
+  { value: '/enrollment/registration-documents', text: 'Registration documents (students)' },
+  { value: '/document-requests', text: 'Document requests (students)' },
+  { value: '/admission', text: 'Admission' },
+  { value: '/settings', text: 'Account settings' },
+]
+const linkOptions = computed(() => form.target_route && !LINK_OPTIONS.some(option => option.value === form.target_route)
+  ? [...LINK_OPTIONS, { value: form.target_route, text: `Current link (${form.target_route})` }]
+  : LINK_OPTIONS)
+const linkText = computed(() => linkOptions.value.find(option => option.value === form.target_route)?.text.replace(/ \(students\)$/, '') || '')
+// Most notices only need a title, message, audience and timing; the rest waits under "More options".
+const publishMode = ref('now')
+const showMore = ref(false)
 const suspension = computed(() => form.category === 'class_suspension')
+const optionalCount = computed(() => [
+  form.target_route,
+  !suspension.value && form.official_source,
+  !suspension.value && (form.effective_start_at || form.effective_end_at),
+  form.is_recurring,
+  form.requires_acknowledgement,
+].filter(Boolean).length)
+watch(() => form.category, category => {
+  if (category === 'class_suspension' && ['normal', 'low'].includes(form.priority)) form.priority = 'urgent'
+})
+watch(publishMode, mode => { if (mode === 'now') form.publication_start_at = '' })
 const composerStatus = computed(() => editingId.value ? 'Editing draft' : (form.title || form.message ? 'Draft in progress' : 'New draft'))
 const publishLabel = computed(() => form.publication_start_at && new Date(form.publication_start_at) > new Date() ? 'Schedule notice' : 'Publish notice')
 const label = value => String(value || '').replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase())
@@ -36,6 +66,8 @@ const label = value => String(value || '').replaceAll('_', ' ').replace(/\b\w/g,
 function resetForm() {
   Object.assign(form, blank())
   editingId.value = null
+  publishMode.value = 'now'
+  showMore.value = false
   error.value = ''
 }
 
@@ -88,6 +120,8 @@ function edit(notice) {
   for (const field of ['publication_start_at', 'publication_end_at', 'effective_start_at', 'effective_end_at']) {
     form[field] = notice[field] ? String(notice[field]).slice(0, 16) : ''
   }
+  publishMode.value = form.publication_start_at ? 'later' : 'now'
+  showMore.value = optionalCount.value > 0
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
@@ -127,61 +161,74 @@ onMounted(load)
         <div class="notice-composer-layout">
           <div class="composer-fields">
             <section class="composer-section" aria-labelledby="notice-basics-title">
-              <header><CampusNoticeIcon name="tag"/><h3 id="notice-basics-title">Notice basics</h3></header>
+              <header><CampusNoticeIcon name="edit"/><h3 id="notice-basics-title">What to announce</h3><span>{{ form.message.length }}/1000</span></header>
+              <CdmInput v-model.trim="form.title" label="Title" maxlength="120" required placeholder="e.g. Enrollment for 2nd semester opens Monday" />
               <div class="basics-grid">
-                <CdmInput v-model.trim="form.title" label="Title" maxlength="120" required placeholder="Concise notice title" />
                 <CdmSelect v-model="form.category" label="Category"><option v-for="item in categories" :key="item" :value="item">{{ label(item) }}</option></CdmSelect>
                 <CdmSelect v-model="form.priority" label="Priority"><option v-for="item in priorities" :key="item" :value="item">{{ label(item) }}</option></CdmSelect>
               </div>
-            </section>
-
-            <section class="composer-section content-section" aria-labelledby="notice-content-title">
-              <header><CampusNoticeIcon name="edit"/><h3 id="notice-content-title">Message</h3><span>{{ form.message.length }}/1000</span></header>
-              <CdmTextarea v-model.trim="form.message" label="Notice content" maxlength="1000" rows="6" required placeholder="Write the official notice in plain text…" />
+              <div class="content-section"><CdmTextarea v-model.trim="form.message" label="Message" maxlength="1000" rows="5" required placeholder="Write the notice in plain words students will understand…" /></div>
             </section>
 
             <section class="composer-section" aria-labelledby="notice-audience-title">
-              <header><CampusNoticeIcon name="users"/><h3 id="notice-audience-title">Audience</h3></header>
-              <div class="audience-chips" role="group" aria-label="Notice audience">
-                <label :class="{ selected: form.audiences.includes('Student') }"><input v-model="form.audiences" type="checkbox" value="Student"><CampusNoticeIcon name="student"/><span>Students</span><b aria-hidden="true">✓</b></label>
-                <label :class="{ selected: form.audiences.includes('Guest') }"><input v-model="form.audiences" type="checkbox" value="Guest"><CampusNoticeIcon name="users"/><span>Guests</span><b aria-hidden="true">✓</b></label>
+              <header><CampusNoticeIcon name="users"/><h3 id="notice-audience-title">Who and when</h3></header>
+              <div class="who-when">
+                <div class="audience-chips" role="group" aria-label="Notice audience">
+                  <label :class="{ selected: form.audiences.includes('Student') }"><input v-model="form.audiences" type="checkbox" value="Student"><CampusNoticeIcon name="student"/><span>Students</span><b aria-hidden="true">✓</b></label>
+                  <label :class="{ selected: form.audiences.includes('Guest') }"><input v-model="form.audiences" type="checkbox" value="Guest"><CampusNoticeIcon name="users"/><span>Guests</span><b aria-hidden="true">✓</b></label>
+                </div>
+                <div class="publish-mode" role="radiogroup" aria-label="When to publish">
+                  <label :class="{ selected: publishMode === 'now' }"><input v-model="publishMode" type="radio" value="now"><span>Right away</span></label>
+                  <label :class="{ selected: publishMode === 'later' }"><input v-model="publishMode" type="radio" value="later"><span>Schedule</span></label>
+                </div>
               </div>
-            </section>
-
-            <section class="composer-section" aria-labelledby="notice-schedule-title">
-              <header><CampusNoticeIcon name="calendar"/><h3 id="notice-schedule-title">Schedule &amp; visibility</h3></header>
+              <p v-if="!form.audiences.length" class="field-hint warn">Choose at least one audience.</p>
               <div class="schedule-grid">
-                <CdmInput v-model="form.publication_start_at" label="Publish from" type="datetime-local"/>
-                <CdmInput v-model="form.publication_end_at" label="Publish until" type="datetime-local"/>
-                <CdmInput v-model="form.effective_start_at" label="Effective from" type="datetime-local" :required="suspension"/>
-                <CdmInput v-model="form.effective_end_at" label="Effective until" type="datetime-local" :required="suspension"/>
+                <CdmInput v-if="publishMode === 'later'" v-model="form.publication_start_at" label="Publish on" type="datetime-local" required/>
+                <CdmInput v-model="form.publication_end_at" label="Hide after (optional)" type="datetime-local"/>
               </div>
-              <div class="schedule-options">
-                <label class="switch-row"><input v-model="form.is_recurring" type="checkbox"><span class="switch" aria-hidden="true"></span><CampusNoticeIcon name="repeat"/><span><strong>Weekly repeat</strong><small>Asia/Manila</small></span></label>
-                <label class="switch-row"><input v-model="form.requires_acknowledgement" type="checkbox"><span class="switch" aria-hidden="true"></span><CampusNoticeIcon name="bell"/><span><strong>Acknowledgement</strong><small>Require confirmation</small></span></label>
-              </div>
-              <fieldset v-if="form.is_recurring" class="weekday-picker"><legend>Reminder weekdays</legend><label v-for="day in weekdays" :key="day" :class="{ selected: form.recurrence_weekdays.includes(day) }"><input v-model="form.recurrence_weekdays" type="checkbox" :value="day"><span>{{ day.slice(0, 3) }}</span></label></fieldset>
             </section>
 
-            <section class="composer-section source-section" aria-labelledby="notice-source-title">
-              <header><CampusNoticeIcon name="link"/><h3 id="notice-source-title">Source &amp; routing</h3></header>
+            <section v-if="suspension" class="composer-section suspension-section" aria-labelledby="notice-suspension-title">
+              <header><CampusNoticeIcon name="flag"/><h3 id="notice-suspension-title">Class suspension details</h3><span>Required</span></header>
               <div class="source-grid">
-                <CdmInput v-model.trim="form.official_source" label="Official source / reference" maxlength="255" :required="suspension" placeholder="Memorandum, policy, or verified link"/>
-                <CdmInput v-model.trim="form.affected_scope" label="Affected scope" maxlength="255" :required="suspension" placeholder="Required for class suspension"/>
-                <CdmInput v-model.trim="form.target_route" label="Safe Portal route" maxlength="255" placeholder="/enrollment/status"/>
+                <CdmInput v-model.trim="form.official_source" label="Official memo or source" maxlength="255" required placeholder="e.g. Memorandum No. 12, s. 2026"/>
+                <CdmInput v-model.trim="form.affected_scope" label="Who is affected" maxlength="255" required placeholder="e.g. All year levels, Rodriguez campus"/>
+                <CdmInput v-model="form.effective_start_at" label="Suspended from" type="datetime-local" required/>
+                <CdmInput v-model="form.effective_end_at" label="Suspended until" type="datetime-local" required/>
               </div>
-              <p v-if="suspension" class="safeguard"><CampusNoticeIcon name="info"/><span>Class suspensions require a verified source, affected scope, and effective period. Weather forecasts cannot publish suspensions.</span></p>
+              <p class="safeguard"><CampusNoticeIcon name="info"/><span>Students see the memo and who is affected. Weather forecasts cannot publish suspensions.</span></p>
             </section>
+
+            <details class="composer-section more-options" :open="showMore" @toggle="showMore = $event.target.open">
+              <summary><CampusNoticeIcon name="link"/><span class="more-title">More options</span><small>{{ optionalCount ? `${optionalCount} set` : 'Optional' }}</small><i class="more-chevron" aria-hidden="true"></i></summary>
+              <div class="more-body">
+                <div class="source-grid">
+                  <CdmSelect v-model="form.target_route" label="Link to page"><option v-for="option in linkOptions" :key="option.value || 'none'" :value="option.value">{{ option.text }}</option></CdmSelect>
+                  <CdmInput v-if="!suspension" v-model.trim="form.official_source" label="Official source" maxlength="255" placeholder="Shown as the notice's source"/>
+                </div>
+                <p class="field-hint">A link adds an “Open” button to the notice.<template v-if="!suspension"> Without a source, students see “CDM authorized notice”.</template></p>
+                <div v-if="!suspension" class="schedule-grid">
+                  <CdmInput v-model="form.effective_start_at" label="Only show from" type="datetime-local"/>
+                  <CdmInput v-model="form.effective_end_at" label="Only show until" type="datetime-local"/>
+                </div>
+                <div class="schedule-options">
+                  <label class="switch-row"><input v-model="form.is_recurring" type="checkbox"><span class="switch" aria-hidden="true"></span><CampusNoticeIcon name="repeat"/><span><strong>Repeat weekly</strong><small>Show only on chosen days</small></span></label>
+                  <label class="switch-row"><input v-model="form.requires_acknowledgement" type="checkbox"><span class="switch" aria-hidden="true"></span><CampusNoticeIcon name="bell"/><span><strong>Ask students to confirm</strong><small>They tap “Acknowledge”</small></span></label>
+                </div>
+                <fieldset v-if="form.is_recurring" class="weekday-picker"><legend>Show on (Philippine time, Asia/Manila)</legend><label v-for="day in weekdays" :key="day" :class="{ selected: form.recurrence_weekdays.includes(day) }"><input v-model="form.recurrence_weekdays" type="checkbox" :value="day"><span>{{ day.slice(0, 3) }}</span></label></fieldset>
+              </div>
+            </details>
           </div>
 
           <aside class="notice-preview" aria-label="Live notice preview">
             <header><CampusNoticeIcon name="eye"/><h3>Live preview</h3><span>Auto-updates</span></header>
             <article class="preview-bubble" :data-priority="form.priority">
               <div class="preview-topline"><span><CampusNoticeIcon name="bell" :size="15"/>Verified update</span><em>{{ label(form.priority) }}</em></div>
-              <div class="preview-body"><CampusNoticeIcon name="flag" :size="24"/><div><strong>{{ form.title || 'Notice title' }}</strong><p>{{ form.message || 'Your official notice will appear here.' }}</p></div></div>
+              <div class="preview-body"><CampusNoticeIcon name="flag" :size="24"/><div><strong>{{ form.title || 'Notice title' }}</strong><p>{{ form.message || 'Your official notice will appear here.' }}</p><p v-if="form.affected_scope" class="preview-affected"><b>Affected:</b> {{ form.affected_scope }}</p><span v-if="form.target_route" class="preview-link">Open {{ linkText }} →</span></div></div>
               <footer><div><span v-for="audience in form.audiences" :key="audience"><CampusNoticeIcon :name="audience === 'Student' ? 'student' : 'users'" :size="14"/>{{ audience }}s</span></div><small><CampusNoticeIcon name="link" :size="13"/>{{ form.official_source || 'CDM authorized notice' }}</small></footer>
             </article>
-            <dl class="preview-facts"><div><dt>Visibility</dt><dd>{{ form.publication_start_at ? 'Scheduled' : 'On publish' }}</dd></div><div><dt>Recurrence</dt><dd>{{ form.is_recurring ? `${form.recurrence_weekdays.length} day(s)` : 'Once' }}</dd></div></dl>
+            <dl class="preview-facts"><div><dt>Visibility</dt><dd>{{ publishMode === 'later' ? (form.publication_start_at ? new Date(form.publication_start_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : 'Pick a date') : 'On publish' }}</dd></div><div><dt>Recurrence</dt><dd>{{ form.is_recurring ? `${form.recurrence_weekdays.length} day(s)` : 'Once' }}</dd></div></dl>
           </aside>
         </div>
 
@@ -210,13 +257,22 @@ onMounted(load)
 .notice-page :deep(.cdm-page-header){align-items:center;margin-bottom:2px}.notice-page :deep(.cdm-page-header h1){font-size:26px}.notice-page :deep(.cdm-page-header__actions){align-items:center}
 .notice-alert,.safeguard{align-items:flex-start;background:var(--cdm-warning-soft);border:1px solid color-mix(in srgb,var(--cdm-warning) 30%,var(--cdm-border));border-radius:10px;color:var(--cdm-warning);display:flex;font-size:12px;gap:8px;padding:10px 12px}
 .notice-command-card{border-radius:18px;box-shadow:0 16px 38px rgb(15 49 36 / 9%)}.notice-command-card :deep(.cdm-card__header){align-items:center;background:linear-gradient(90deg,color-mix(in srgb,var(--cdm-primary) 7%,var(--cdm-surface)),var(--cdm-surface));display:flex;justify-content:space-between;padding:14px 18px}.command-title{align-items:center;display:flex;gap:11px}.command-title h2,.history-header h2{font-size:16px;margin:0}.command-title p,.history-header p{color:var(--cdm-text-muted);font-size:11px;margin:2px 0 0}.command-icon,.row-icon{align-items:center;background:var(--cdm-primary-soft);border-radius:10px;color:var(--cdm-primary);display:inline-flex;height:36px;justify-content:center;width:36px}.command-state{align-items:center;background:var(--cdm-surface);border:1px solid var(--cdm-border);border-radius:999px;color:var(--cdm-text-secondary);display:flex;font-size:11px;font-weight:750;gap:6px;padding:6px 10px}.command-state i{background:var(--cdm-success);border-radius:50%;height:7px;width:7px}
-.notice-form{display:grid}.notice-composer-layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,.72fr)}.composer-fields{display:grid;padding:4px 22px 18px}.composer-section{border-bottom:1px solid var(--cdm-border);display:grid;gap:11px;padding:16px 0}.composer-section:last-child{border-bottom:0}.composer-section>header{align-items:center;color:var(--cdm-primary);display:flex;gap:7px}.composer-section>header h3,.notice-preview>header h3{color:var(--cdm-text);font-size:13px;margin:0}.composer-section>header span{color:var(--cdm-text-muted);font-size:10px;margin-left:auto}.basics-grid{display:grid;gap:10px;grid-template-columns:minmax(240px,2fr) minmax(150px,1fr) minmax(130px,.8fr)}.content-section :deep(textarea){background:color-mix(in srgb,var(--cdm-surface-muted) 44%,var(--cdm-surface));line-height:1.55;min-height:126px}.content-section :deep(.cdm-field>span){clip:rect(0 0 0 0);clip-path:inset(50%);height:1px;overflow:hidden;position:absolute;width:1px}
+.notice-form{display:grid}.notice-composer-layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,.72fr)}.composer-fields{display:grid;padding:4px 22px 18px}.composer-section{border-bottom:1px solid var(--cdm-border);display:grid;gap:11px;padding:16px 0}.composer-section:last-child{border-bottom:0}.composer-section>header{align-items:center;color:var(--cdm-primary);display:flex;gap:7px}.composer-section>header h3,.notice-preview>header h3{color:var(--cdm-text);font-size:13px;margin:0}.composer-section>header span{color:var(--cdm-text-muted);font-size:11px;margin-left:auto}.basics-grid{display:grid;gap:10px;grid-template-columns:minmax(240px,2fr) minmax(150px,1fr) minmax(130px,.8fr)}.content-section :deep(textarea){background:color-mix(in srgb,var(--cdm-surface-muted) 44%,var(--cdm-surface));line-height:1.55;min-height:126px}
 .audience-chips{display:flex;gap:9px}.audience-chips label,.weekday-picker label{align-items:center;background:var(--cdm-surface);border:1px solid var(--cdm-border-strong);border-radius:10px;color:var(--cdm-text-secondary);cursor:pointer;display:flex;font-size:12px;font-weight:750;gap:7px;min-height:38px;padding:7px 12px}.audience-chips label.selected,.weekday-picker label.selected{background:var(--cdm-primary-soft);border-color:color-mix(in srgb,var(--cdm-primary) 45%,var(--cdm-border));color:var(--cdm-primary)}.audience-chips input,.weekday-picker input{opacity:0;pointer-events:none;position:absolute}.audience-chips b{display:none}.audience-chips label.selected b{display:inline;margin-left:3px}.audience-chips label:focus-within,.weekday-picker label:focus-within{outline:2px solid var(--cdm-focus);outline-offset:2px}
-.schedule-grid,.source-grid{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}.schedule-options{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}.switch-row{align-items:center;background:var(--cdm-surface-muted);border:1px solid var(--cdm-border);border-radius:10px;color:var(--cdm-primary);display:flex;gap:9px;padding:9px 11px}.switch-row>input{opacity:0;position:absolute}.switch{background:var(--cdm-border-strong);border-radius:999px;height:20px;position:relative;transition:background-color 150ms;width:36px}.switch::after{background:#fff;border-radius:50%;content:'';height:14px;left:3px;position:absolute;top:3px;transition:transform 150ms;width:14px}.switch-row>input:checked+.switch{background:var(--cdm-primary)}.switch-row>input:checked+.switch::after{transform:translateX(16px)}.switch-row>input:focus-visible+.switch{outline:2px solid var(--cdm-focus);outline-offset:2px}.switch-row>span:last-child{display:grid}.switch-row strong{color:var(--cdm-text);font-size:11px}.switch-row small{color:var(--cdm-text-muted);font-size:10px}.weekday-picker{border:0;display:flex;gap:6px;margin:0;padding:0}.weekday-picker legend{color:var(--cdm-text-muted);font-size:10px;font-weight:750;margin-bottom:6px}.weekday-picker label{border-radius:8px;justify-content:center;min-height:32px;min-width:42px;padding:5px 8px;text-transform:capitalize}.source-grid>*:last-child{grid-column:1/-1}
-.notice-preview{background:linear-gradient(155deg,color-mix(in srgb,var(--cdm-primary) 8%,var(--cdm-surface-muted)),var(--cdm-surface-muted));border-left:1px solid var(--cdm-border);display:flex;flex-direction:column;gap:16px;padding:18px}.notice-preview>header{align-items:center;color:var(--cdm-primary);display:flex;gap:7px}.notice-preview>header span{color:var(--cdm-text-muted);font-size:10px;margin-left:auto}.preview-bubble{background:linear-gradient(145deg,var(--cdm-surface),color-mix(in srgb,var(--cdm-primary) 7%,var(--cdm-surface)));border:1px solid color-mix(in srgb,var(--cdm-primary) 38%,var(--cdm-border));border-radius:16px;box-shadow:0 12px 28px rgb(15 49 36 / 9%);display:grid;gap:17px;padding:18px}.preview-bubble[data-priority=urgent]{border-color:var(--cdm-danger)}.preview-bubble[data-priority=high]{border-color:var(--cdm-warning)}.preview-topline,.preview-topline>span,.preview-body,.preview-bubble footer,.preview-bubble footer div,.preview-bubble footer span,.preview-bubble footer small{align-items:center;display:flex}.preview-topline{justify-content:space-between}.preview-topline>span{background:var(--cdm-success-soft);border-radius:999px;color:var(--cdm-success);font-size:9px;font-weight:850;gap:5px;padding:5px 7px;text-transform:uppercase}.preview-topline em{border:1px solid var(--cdm-border);border-radius:999px;color:var(--cdm-text-secondary);font-size:10px;font-style:normal;padding:4px 8px}.preview-body{align-items:flex-start;color:var(--cdm-primary);gap:10px}.preview-body>div{min-width:0}.preview-body strong{color:var(--cdm-text);font-size:17px}.preview-body p{color:var(--cdm-text-secondary);font-size:12px;line-height:1.55;margin:7px 0 0;overflow-wrap:anywhere;white-space:pre-wrap}.preview-bubble footer{border-top:1px solid var(--cdm-border);flex-wrap:wrap;gap:8px;justify-content:space-between;padding-top:12px}.preview-bubble footer div{flex-wrap:wrap;gap:5px}.preview-bubble footer span{background:var(--cdm-primary-soft);border-radius:999px;color:var(--cdm-primary);font-size:9px;gap:4px;padding:4px 7px}.preview-bubble footer small{color:var(--cdm-text-muted);font-size:9px;gap:4px}.preview-facts{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));margin:0}.preview-facts div{background:color-mix(in srgb,var(--cdm-surface) 78%,transparent);border:1px solid var(--cdm-border);border-radius:10px;padding:9px}.preview-facts dt{color:var(--cdm-text-muted);font-size:9px;text-transform:uppercase}.preview-facts dd{color:var(--cdm-text);font-size:11px;font-weight:750;margin:3px 0 0}
+.schedule-grid,.source-grid{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}.schedule-options{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}.switch-row{align-items:center;background:var(--cdm-surface-muted);border:1px solid var(--cdm-border);border-radius:10px;color:var(--cdm-primary);display:flex;gap:9px;padding:9px 11px}.switch-row>input{opacity:0;position:absolute}.switch{background:var(--cdm-border-strong);border-radius:999px;height:20px;position:relative;transition:background-color 150ms;width:36px}.switch::after{background:#fff;border-radius:50%;content:'';height:14px;left:3px;position:absolute;top:3px;transition:transform 150ms;width:14px}.switch-row>input:checked+.switch{background:var(--cdm-primary)}.switch-row>input:checked+.switch::after{transform:translateX(16px)}.switch-row>input:focus-visible+.switch{outline:2px solid var(--cdm-focus);outline-offset:2px}.switch-row>span:last-child{display:grid}.switch-row strong{color:var(--cdm-text);font-size:11px}.switch-row small{color:var(--cdm-text-muted);font-size:11px}.weekday-picker{border:0;display:flex;gap:6px;margin:0;padding:0}.weekday-picker legend{color:var(--cdm-text-muted);font-size:11px;font-weight:750;margin-bottom:6px}.weekday-picker label{border-radius:8px;justify-content:center;min-height:32px;min-width:42px;padding:5px 8px;text-transform:capitalize}
+.notice-preview{background:linear-gradient(155deg,color-mix(in srgb,var(--cdm-primary) 8%,var(--cdm-surface-muted)),var(--cdm-surface-muted));border-left:1px solid var(--cdm-border);display:flex;flex-direction:column;gap:16px;padding:18px}.notice-preview>header{align-items:center;color:var(--cdm-primary);display:flex;gap:7px}.notice-preview>header span{color:var(--cdm-text-muted);font-size:11px;margin-left:auto}.preview-bubble{background:linear-gradient(145deg,var(--cdm-surface),color-mix(in srgb,var(--cdm-primary) 7%,var(--cdm-surface)));border:1px solid color-mix(in srgb,var(--cdm-primary) 38%,var(--cdm-border));border-radius:16px;box-shadow:0 12px 28px rgb(15 49 36 / 9%);display:grid;gap:17px;padding:18px}.preview-bubble[data-priority=urgent]{border-color:var(--cdm-danger)}.preview-bubble[data-priority=high]{border-color:var(--cdm-warning)}.preview-topline,.preview-topline>span,.preview-body,.preview-bubble footer,.preview-bubble footer div,.preview-bubble footer span,.preview-bubble footer small{align-items:center;display:flex}.preview-topline{justify-content:space-between}.preview-topline>span{background:var(--cdm-success-soft);border-radius:999px;color:var(--cdm-success);font-size:11px;font-weight:850;gap:5px;padding:5px 7px;text-transform:uppercase}.preview-topline em{border:1px solid var(--cdm-border);border-radius:999px;color:var(--cdm-text-secondary);font-size:11px;font-style:normal;padding:4px 8px}.preview-body{align-items:flex-start;color:var(--cdm-primary);gap:10px}.preview-body>div{min-width:0}.preview-body strong{color:var(--cdm-text);font-size:17px}.preview-body p{color:var(--cdm-text-secondary);font-size:12px;line-height:1.55;margin:7px 0 0;overflow-wrap:anywhere;white-space:pre-wrap}.preview-bubble footer{border-top:1px solid var(--cdm-border);flex-wrap:wrap;gap:8px;justify-content:space-between;padding-top:12px}.preview-bubble footer div{flex-wrap:wrap;gap:5px}.preview-bubble footer span{background:var(--cdm-primary-soft);border-radius:999px;color:var(--cdm-primary);font-size:11px;gap:4px;padding:4px 7px}.preview-bubble footer small{color:var(--cdm-text-muted);font-size:11px;gap:4px}.preview-facts{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));margin:0}.preview-facts div{background:color-mix(in srgb,var(--cdm-surface) 78%,transparent);border:1px solid var(--cdm-border);border-radius:10px;padding:9px}.preview-facts dt{color:var(--cdm-text-muted);font-size:11px;text-transform:uppercase}.preview-facts dd{color:var(--cdm-text);font-size:11px;font-weight:750;margin:3px 0 0}
 .composer-actions{align-items:center;background:var(--cdm-surface-muted);border-top:1px solid var(--cdm-border);display:flex;gap:9px;justify-content:flex-end;padding:12px 18px}.action-button{align-items:center;border:1px solid transparent;border-radius:9px;cursor:pointer;display:inline-flex;font:inherit;font-size:12px;font-weight:750;gap:7px;justify-content:center;min-height:38px;padding:8px 14px}.action-button.quiet{background:transparent;border-color:var(--cdm-border-strong);color:var(--cdm-text-secondary)}.action-button.secondary{background:var(--cdm-surface);border-color:var(--cdm-border-strong);color:var(--cdm-primary)}.action-button.primary{background:var(--cdm-primary);color:var(--cdm-on-primary);min-width:145px}.action-button:hover:not(:disabled){filter:brightness(.97)}.action-button:focus-visible{outline:2px solid var(--cdm-focus);outline-offset:2px}.action-button:disabled{cursor:not-allowed;opacity:.55}
-.notice-history{border-top:1px solid var(--cdm-border);padding:18px 20px 20px}.history-header,.history-header>div,.list-tools,.row-title,.row-actions{align-items:center;display:flex}.history-header{justify-content:space-between}.history-header>div{gap:9px}.history-header>div>svg{color:var(--cdm-primary)}.history-header>span{background:var(--cdm-surface-muted);border-radius:999px;color:var(--cdm-text-muted);font-size:10px;padding:5px 8px}.list-tools{gap:8px;margin:12px 0}.list-tools>:deep(.cdm-field){min-width:155px}.notice-list{border:1px solid var(--cdm-border);border-radius:12px;overflow:hidden}.notice-row{align-items:center;display:grid;gap:12px;grid-template-columns:auto minmax(0,1fr) auto;padding:12px 14px}.notice-row+.notice-row{border-top:1px solid var(--cdm-border)}.notice-row .row-icon{height:32px;width:32px}.row-title{gap:8px}.notice-row h3{font-size:13px;margin:0}.notice-row p{color:var(--cdm-text-secondary);display:-webkit-box;font-size:11px;line-height:1.45;margin:5px 0;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}.notice-row small{color:var(--cdm-text-muted);font-size:10px}.row-actions{gap:6px}
+.notice-history{border-top:1px solid var(--cdm-border);padding:18px 20px 20px}.history-header,.history-header>div,.list-tools,.row-title,.row-actions{align-items:center;display:flex}.history-header{justify-content:space-between}.history-header>div{gap:9px}.history-header>div>svg{color:var(--cdm-primary)}.history-header>span{background:var(--cdm-surface-muted);border-radius:999px;color:var(--cdm-text-muted);font-size:11px;padding:5px 8px}.list-tools{gap:8px;margin:12px 0}.list-tools>:deep(.cdm-field){min-width:155px}.notice-list{border:1px solid var(--cdm-border);border-radius:12px;overflow:hidden}.notice-row{align-items:center;display:grid;gap:12px;grid-template-columns:auto minmax(0,1fr) auto;padding:12px 14px}.notice-row+.notice-row{border-top:1px solid var(--cdm-border)}.notice-row .row-icon{height:32px;width:32px}.row-title{gap:8px}.notice-row h3{font-size:13px;margin:0}.notice-row p{color:var(--cdm-text-secondary);display:-webkit-box;font-size:11px;line-height:1.45;margin:5px 0;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}.notice-row small{color:var(--cdm-text-muted);font-size:11px}.row-actions{gap:6px}
 @media(max-width:1050px){.notice-composer-layout{grid-template-columns:1fr}.notice-preview{border-left:0;border-top:1px solid var(--cdm-border)}}
-@media(max-width:760px){.basics-grid,.schedule-grid,.schedule-options,.source-grid{grid-template-columns:1fr}.source-grid>*:last-child{grid-column:auto}.composer-fields{padding-inline:16px}.notice-row{align-items:start;grid-template-columns:auto 1fr}.row-actions{grid-column:2}.composer-actions{flex-wrap:wrap}.action-button{flex:1 1 auto}}
+@media(max-width:760px){.basics-grid,.schedule-grid,.schedule-options,.source-grid{grid-template-columns:1fr}.composer-fields{padding-inline:16px}.notice-row{align-items:start;grid-template-columns:auto 1fr}.row-actions{grid-column:2}.composer-actions{flex-wrap:wrap}.action-button{flex:1 1 auto}}
 @media(prefers-reduced-motion:reduce){.switch,.switch::after{transition:none}}
+
+.composer-section>.cdm-field{margin:0}.basics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.who-when{align-items:center;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
+.publish-mode{background:var(--cdm-surface-muted);border:1px solid var(--cdm-border);border-radius:11px;display:inline-flex;gap:2px;padding:3px}.publish-mode label{border-radius:8px;color:var(--cdm-text-secondary);cursor:pointer;font-size:12px;font-weight:750;padding:7px 14px;transition:background-color 150ms,color 150ms}.publish-mode label.selected{background:var(--cdm-surface);box-shadow:0 1px 3px rgb(15 49 36 / 14%);color:var(--cdm-primary)}.publish-mode input{opacity:0;pointer-events:none;position:absolute}.publish-mode label:focus-within{outline:2px solid var(--cdm-focus);outline-offset:2px}
+.field-hint{color:var(--cdm-text-muted);font-size:12px;line-height:1.45;margin:0}.field-hint.warn{color:var(--cdm-warning)}
+.suspension-section{background:color-mix(in srgb,var(--cdm-warning-soft) 55%,transparent);border:1px solid color-mix(in srgb,var(--cdm-warning) 28%,var(--cdm-border));border-radius:12px;margin:12px 0 4px;padding:14px}.suspension-section>header{color:var(--cdm-warning)}.suspension-section>header span{color:var(--cdm-warning);font-weight:800}
+.more-options{border-bottom:0;padding:12px 0 4px}.more-options>summary{align-items:center;border:1px dashed var(--cdm-border-strong);border-radius:10px;color:var(--cdm-primary);cursor:pointer;display:flex;gap:8px;list-style:none;padding:10px 12px;transition:background-color 150ms,border-color 150ms}.more-options>summary::-webkit-details-marker{display:none}.more-options>summary:hover{background:var(--cdm-surface-muted);border-color:var(--cdm-primary)}.more-options>summary:focus-visible{outline:2px solid var(--cdm-focus);outline-offset:2px}.more-title{color:var(--cdm-text);font-size:13px;font-weight:800}.more-options>summary small{background:var(--cdm-surface-muted);border-radius:999px;color:var(--cdm-text-muted);font-size:11px;font-weight:750;margin-left:auto;padding:3px 9px}.more-chevron{border-bottom:2px solid currentColor;border-right:2px solid currentColor;height:7px;margin:0 4px 3px 4px;transform:rotate(45deg);transition:transform 160ms;width:7px}.more-options[open]>summary{border-style:solid}.more-options[open] .more-chevron{margin-bottom:-3px;transform:rotate(-135deg)}.more-body{display:grid;gap:11px;padding:12px 2px 2px}
+.preview-affected{background:color-mix(in srgb,var(--cdm-warning-soft) 70%,transparent);border-left:3px solid var(--cdm-warning);border-radius:6px;padding:5px 8px}.preview-link{color:var(--cdm-primary);display:inline-block;font-size:12px;font-weight:800;margin-top:9px}
+@media(prefers-reduced-motion:reduce){.more-chevron,.publish-mode label{transition:none}}
 </style>

@@ -11,6 +11,9 @@ const route = useRoute()
 const periodsPage = computed(() => route.name === 'enrollment-periods')
 const data = ref(null), busy = ref(false), error = ref(''), notice = ref('')
 const detail = ref(null), requirements = ref([]), yearReview = ref(null), notes = ref(''), decision = ref('approve'), confirmation = ref('')
+const documentsReviewed = ref(false)
+const documentReviewRequired = computed(() => confirmation.value === 'approve' && requirements.value.some(document => document.requires_verification))
+watch(confirmation, () => { documentsReviewed.value = false; error.value = '' })
 const form = ref(null), yearForm = ref(null), page = ref(1)
 const filters = ref({ search: '', course_id: '', classification: '', status: '', period_id: '', sort: 'newest' })
 const showFilters = ref(false), selectedYearId = ref(''), periodConfirmation = ref(false), originalPeriodEnabled = ref(false)
@@ -61,12 +64,16 @@ async function inspect(application) {
   finally { if (v === epoch) busy.value = false }
 }
 async function act() {
-  if (busy.value) return
-  const action = confirmation.value; confirmation.value = ''
+  if (busy.value || (documentReviewRequired.value && !documentsReviewed.value)) return
+  const action = confirmation.value
   const v = ++epoch; busy.value = true; error.value = ''
   try {
-    await apiClient.post(`/enrollment/applications/${detail.value.id}/${action}`, { version: detail.value.version, notes: notes.value, confirmed: true })
+    await apiClient.post(`/enrollment/applications/${detail.value.id}/${action}`, {
+      version: detail.value.version, notes: notes.value, confirmed: true,
+      ...(documentReviewRequired.value ? { documents_reviewed: documentsReviewed.value } : {}),
+    })
     if (v !== epoch) return
+    confirmation.value = ''
     notice.value = 'Application updated.'
     await inspect(detail.value); await load()
   } catch (reason) { if (v === epoch) error.value = safeError(reason) }
@@ -126,7 +133,12 @@ function selectStatus(status) { filters.value.status = status; page.value = 1; l
 function applyFilters() { page.value = 1; load() }
 function resetFilters() { filters.value = { search: '', course_id: '', classification: '', status: '', period_id: '', sort: 'newest' }; showFilters.value = false; page.value = 1; load() }
 watch(() => route.name, () => { data.value = null; detail.value = null; form.value = null; yearForm.value = null; confirmation.value = ''; page.value = 1; load() })
-onMounted(load)
+// "Open application" from Document Submissions lands here with ?application=<id> and opens it.
+onMounted(async () => {
+  await load()
+  const requested = Number(route.query.application)
+  if (!periodsPage.value && Number.isInteger(requested) && requested > 0) await inspect({ id: requested })
+})
 onBeforeUnmount(() => { epoch++ })
 </script>
 
@@ -217,7 +229,7 @@ onBeforeUnmount(() => { epoch++ })
     </EnrollmentDialog>
 
     <EnrollmentDialog v-if="confirmation" labelledby="ui4-review-confirm" :busy="busy" @cancel="confirmation=''">
-      <div class="ui4-form-dialog"><header><p class="ui4-kicker">Registrar decision</p><h2 id="ui4-review-confirm">Confirm {{ label(confirmation) }}</h2></header><p>Application #{{ detail.id }} · {{ identityOf(detail) }} · {{ detail.course?.course_name }}</p><p v-if="notes">{{ notes }}</p><footer><button type="button" class="ui4-button ui4-outline" :disabled="busy" @click="confirmation=''">Go back</button><button type="button" class="ui4-button" :class="confirmation==='reject'?'ui4-danger':'ui4-primary'" :disabled="busy" @click="act">Confirm</button></footer></div>
+      <div class="ui4-form-dialog"><header><p class="ui4-kicker">Registrar decision</p><h2 id="ui4-review-confirm">Confirm {{ label(confirmation) }}</h2></header><p>Application #{{ detail.id }} · {{ identityOf(detail) }} · {{ detail.course?.course_name }}</p><p v-if="notes">{{ notes }}</p><label v-if="documentReviewRequired" class="ui4-document-attestation"><input v-model="documentsReviewed" type="checkbox" required :disabled="busy"><span>I reviewed the attached enrollment documents. Approving will verify them for Student Records{{ detail.student_id ? '' : ' when this enrollment is finalized' }}.</span></label><p v-if="error" class="ui4-dialog-error" role="alert">{{ error }}</p><footer><button type="button" class="ui4-button ui4-outline" :disabled="busy" @click="confirmation=''">Go back</button><button type="button" class="ui4-button" :class="confirmation==='reject'?'ui4-danger':'ui4-primary'" :disabled="busy || (documentReviewRequired && !documentsReviewed)" @click="act">Confirm</button></footer></div>
     </EnrollmentDialog>
 
     <EnrollmentDialog v-if="yearForm" labelledby="ui4-year-form" :busy="busy" @cancel="yearForm=null;yearConfirmation=false">

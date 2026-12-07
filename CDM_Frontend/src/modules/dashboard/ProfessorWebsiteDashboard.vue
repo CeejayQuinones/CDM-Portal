@@ -4,15 +4,18 @@ import WebsitePageHeading from '../../components/website/WebsitePageHeading.vue'
 import WebsiteQuickAction from '../../components/website/WebsiteQuickAction.vue'
 import WebsiteStatCard from '../../components/website/WebsiteStatCard.vue'
 import WebsiteWorkspace from '../../components/website/WebsiteWorkspace.vue'
+import { useRouter } from 'vue-router'
+import { isRouteOnClient } from '../../config/clientPlatform'
 import './websiteDashboard.css'
 
 defineProps({ dashboard: { type: Object, required: true }, loading: Boolean, error: { type: String, default: '' } })
 defineEmits(['retry'])
+const router = useRouter()
 const actions = [
   { title: 'Assigned classes', description: 'Review assigned sections, subjects and rosters.', to: { name: 'enrollment-teaching' } },
   { title: 'Grading and submission', description: 'Enter scores and review sheets before eligible submission.', to: { name: 'grading' } },
   { title: 'Professor settings', description: 'Review account details and appearance.', to: { name: 'professor-settings' } },
-]
+].filter(action => isRouteOnClient(router.resolve(action.to)))
 </script>
 
 <template>

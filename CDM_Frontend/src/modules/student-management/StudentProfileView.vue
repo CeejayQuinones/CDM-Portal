@@ -585,6 +585,7 @@ onMounted(loadProfile)
               <option value="leave_of_absence">Leave of absence</option>
             </select>
             <template v-else>{{ text(student.student_status) }}</template>
+            <small v-if="!editMode && student.status_source === 'back_subjects'" class="student-status-source">Set automatically: this student has a back subject. It returns to Regular when every back subject is passed. Editing the status yourself stops the automatic switch.</small>
             <small v-if="validationErrors.student_status">{{ validationErrors.student_status[0] }}</small>
           </dd>
         </div>
@@ -1044,6 +1045,13 @@ onMounted(loadProfile)
   color: #9c2222;
   display: block;
   margin-top: 5px;
+}
+/* An explanation, not an error. */
+.information-grid small.student-status-source {
+  color: var(--text-secondary, #4f5d55);
+  font-size: .78rem;
+  font-weight: 500;
+  line-height: 1.4;
 }
 .wide {
   grid-column: span 2;

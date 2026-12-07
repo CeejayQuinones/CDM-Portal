@@ -269,6 +269,40 @@
   border-color: var(--accent) !important;
 }
 
+.professor-class-groups { display: grid; gap: clamp(1.5rem, 3vw, 2.25rem); }
+.professor-class-group { min-width: 0; }
+.professor-class-group-heading {
+  align-items: center;
+  border-bottom: 1px solid var(--border-strong);
+  display: flex;
+  gap: .8rem;
+  margin-bottom: .85rem;
+  padding: 0 0 .7rem;
+}
+.professor-class-group-code {
+  align-items: center;
+  background: var(--institute-accent, var(--accent));
+  color: var(--text-on-accent);
+  display: inline-flex;
+  flex: none;
+  font-size: .72rem;
+  font-weight: 850;
+  height: 36px;
+  justify-content: center;
+  letter-spacing: .06em;
+  width: 46px;
+}
+.professor-class-group-heading > div { min-width: 0; }
+.professor-class-group-heading h2 { color: var(--text-primary); font-size: 1.02rem; line-height: 1.25; margin: 0; }
+.professor-class-group-heading p { color: var(--text-muted); font-size: .7rem; margin: .2rem 0 0; }
+.professor-class-group-count { color: var(--text-secondary); font-size: .72rem; font-weight: 700; margin-left: auto; white-space: nowrap; }
+.professor-class-group .grading-class-card { border-top: 3px solid var(--institute-accent, var(--accent)) !important; }
+
+@media (max-width: 520px) {
+  .professor-class-group-heading { flex-wrap: wrap; }
+  .professor-class-group-count { width: 100%; margin-left: 0; padding-left: calc(46px + .8rem); }
+}
+
 .grading-table-wrap th button {
   background: transparent !important;
   border: 0 !important;
@@ -499,39 +533,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.grading-bulk-assessment {
-  display: grid;
-  gap: 14px;
-}
-
-.grading-bulk-assessment > p {
-  color: var(--text-secondary);
-  margin: 0;
-}
-
-.grading-bulk-assessment > textarea {
-  min-height: 150px;
-  resize: vertical;
-}
-
-.grading-bulk-errors {
-  color: var(--danger);
-  margin: 0;
-  padding-left: 20px;
-}
-
-.grading-bulk-assessment .grading-table-wrap {
-  grid-column: 1 / -1;
-  max-height: min(42vh, 380px);
-  overflow: auto;
-}
-
-.grading-bulk-assessment table input,
-.grading-bulk-assessment table select {
-  min-width: 110px;
-  width: 100%;
 }
 
 /* Website-only Professor spreadsheet workspace. The non-web grading presentation keeps its legacy markup. */
@@ -2692,7 +2693,7 @@
   align-items: center;
   display: grid;
   gap: .5rem;
-  grid-template-columns: repeat(5, max-content);
+  grid-template-columns: repeat(3, max-content);
   justify-content: flex-end;
   min-width: 0;
 }
@@ -3410,7 +3411,7 @@
   }
 
   .website-professor-grading .grade-sheet-toolbar .grading-toolbar-actions {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     justify-content: flex-start;
     width: 100%;
   }
@@ -3504,20 +3505,9 @@ html.cdm-desktop-client .desktop-registrar-grading {
   font-size: 14px;
   gap: 12px;
   line-height: 1.5;
-  padding: 14px;
+  padding: 0;
 }
 
-html.cdm-desktop-client .desktop-registrar-grading .grading-hero {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  margin: 0;
-  padding: 0 0 4px;
-}
-
-html.cdm-desktop-client .desktop-registrar-grading .grading-hero h1 { font-size: 24px; letter-spacing: -.025em; }
 html.cdm-desktop-client .desktop-registrar-grading .grading-hero > div > p:last-child { font-size: 13px; line-height: 1.45; margin-top: 4px; }
 html.cdm-desktop-client .desktop-registrar-grading .grading-eyebrow { font-size: 12px; letter-spacing: .06em; }
 html.cdm-desktop-client .desktop-registrar-grading :is(button,.grading-button) { font-size: 13px; line-height: 1.3; }
@@ -3546,16 +3536,14 @@ html.cdm-desktop-client .registrar-institute-card {
   text-align: center;
 }
 
-html.cdm-desktop-client .registrar-institute-card[data-card="1"] { background: linear-gradient(150deg, var(--warning-bg), var(--desk-surface, var(--bg-surface)) 68%); }
-html.cdm-desktop-client .registrar-institute-card[data-card="2"] { background: linear-gradient(150deg, color-mix(in srgb, var(--warning-bg) 72%, var(--danger-bg)), var(--desk-surface, var(--bg-surface)) 68%); }
-html.cdm-desktop-client .registrar-institute-card[data-card="3"] { background: linear-gradient(150deg, color-mix(in srgb, var(--bg-hover) 76%, var(--success-bg)), var(--desk-surface, var(--bg-surface)) 68%); }
+html.cdm-desktop-client .registrar-institute-card { background: var(--ledger-sheet, var(--bg-surface)); border-top: 3px solid var(--ledger-gold, var(--color-naples-yellow)); box-shadow: none; }
 html.cdm-desktop-client .registrar-institute-mark { align-items: center; background: color-mix(in srgb, var(--registrar-grade-green) 5%, var(--bg-surface)); border: 1px solid color-mix(in srgb, var(--registrar-grade-green) 16%, transparent); border-radius: 50%; box-sizing: border-box; color: var(--registrar-grade-green); display: flex; font-size: 13px; font-weight: 850; height: 88px; justify-content: center; margin: 0 auto; overflow: hidden; padding: 7px; width: 88px; }
 html.cdm-desktop-client .registrar-institute-mark img { border-radius: 50%; display: block; height: 100%; max-height: 100%; max-width: 100%; object-fit: contain; width: 100%; }
 html.cdm-desktop-client .registrar-institute-mark[data-institute="IBE"] { padding: 2px; }
 html.cdm-desktop-client .registrar-institute-mark[data-institute="ICS"] { padding: 7px; }
 html.cdm-desktop-client .registrar-institute-mark[data-institute="ITE"] { background: var(--desk-surface-alt, var(--bg-surface-alt)); padding: 8px; }
 html.cdm-desktop-client .registrar-institute-mark[data-institute="ITE"] img { border-radius: 50%; }
-html.cdm-desktop-client .registrar-institute-card h2 { font-size: 16px; line-height: 1.3; margin: 0 auto; max-width: 250px; }
+html.cdm-desktop-client .registrar-institute-card h2 { font-family: var(--ledger-serif, Georgia, serif); font-size: 17px; font-weight: 600; line-height: 1.3; margin: 0 auto; max-width: 250px; }
 html.cdm-desktop-client .registrar-institute-card p { color: var(--registrar-grade-muted); font-size: 13px; line-height: 1.45; margin: 0; }
 html.cdm-desktop-client .registrar-institute-card button { align-items: center; align-self: end; background: color-mix(in srgb, var(--registrar-grade-green) 10%, var(--desk-surface, var(--bg-surface))); border: 0; border-radius: 7px; color: var(--registrar-grade-green); display: flex; font-weight: 700; justify-content: center; min-height: 38px; }
 
@@ -3767,12 +3755,10 @@ html.cdm-desktop-client .registrar-period-table th:nth-child(4) { width: 12%; }
 html.cdm-desktop-client .registrar-period-table th:nth-child(5) { width: 21%; }
 html.cdm-desktop-client .registrar-scale-table th,
 html.cdm-desktop-client .registrar-period-table th,
-html.cdm-desktop-client .grading-professor-repository .account-table-wrap th,
 html.cdm-desktop-client .grade-history-directory-table th,
 html.cdm-desktop-client .grade-history-detail-table th { background: color-mix(in srgb, var(--registrar-grade-green, var(--accent)) 9%, var(--desk-surface, var(--bg-surface))); color: var(--registrar-grade-green, var(--accent)); font-size: 13px; font-weight: 700; letter-spacing: .015em; line-height: 1.35; padding: 10px 12px; text-transform: uppercase; }
 html.cdm-desktop-client .registrar-scale-table td,
 html.cdm-desktop-client .registrar-period-table td,
-html.cdm-desktop-client .grading-professor-repository .account-table-wrap td,
 html.cdm-desktop-client .grade-history-directory-table td,
 html.cdm-desktop-client .grade-history-detail-table td { font-size: 13px; line-height: 1.4; padding: 11px 12px; vertical-align: middle; }
 html.cdm-desktop-client .registrar-scale-table :is(th,td):is(:nth-child(1),:nth-child(2),:nth-child(3)) { font-variant-numeric: tabular-nums; text-align: right; }
@@ -3781,33 +3767,18 @@ html.cdm-desktop-client :is(.registrar-scale-table,.registrar-period-table) em {
 html.cdm-desktop-client :is(.registrar-scale-table,.registrar-period-table) .grading-period-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 6px; }
 html.cdm-desktop-client :is(.registrar-scale-table,.registrar-period-table) .grading-period-actions button { font-size: 13px; min-height: 34px; padding: 6px 10px; white-space: nowrap; }
 
-html.cdm-desktop-client .grading-professor-repository .account-management-page { gap: 10px; }
-html.cdm-desktop-client .grading-professor-repository .cdm-page-header { justify-content: flex-end; margin: 0; }
-html.cdm-desktop-client .grading-professor-repository .cdm-page-header > div:first-child { display: none; }
-html.cdm-desktop-client .grading-professor-repository .account-filter,
 html.cdm-desktop-client .grade-history-directory-filters { align-items: end; border-radius: 9px; gap: 10px; margin: 0; padding: 12px; }
-html.cdm-desktop-client .grading-professor-repository .account-filter :is(input,select,button),
 html.cdm-desktop-client .grade-history-directory-filters :is(input,select,button) { box-sizing: border-box; font-size: 13px; min-height: 40px; }
-html.cdm-desktop-client .grading-professor-repository .account-filter label,
 html.cdm-desktop-client .grade-history-directory-filters label { color: var(--registrar-grade-muted, var(--text-secondary)); font-size: 12px; gap: 5px; }
-html.cdm-desktop-client .grading-professor-repository .account-table-wrap,
 html.cdm-desktop-client .grade-history-directory,
 html.cdm-desktop-client .grade-history-directory-table,
 html.cdm-desktop-client .grade-history-detail-table { border-color: var(--registrar-grade-line, var(--border-color)); border-radius: 9px; box-shadow: none; }
-html.cdm-desktop-client .grading-professor-repository .account-table-wrap table,
 html.cdm-desktop-client .grade-history-directory-table table { min-width: 820px; }
-html.cdm-desktop-client .grading-professor-repository .account-actions { flex-wrap: wrap; gap: 6px; }
-html.cdm-desktop-client .grading-professor-repository .account-actions button,
 html.cdm-desktop-client .grade-history-open { font-size: 13px; min-height: 34px; padding: 6px 10px !important; white-space: nowrap; }
-html.cdm-desktop-client .grading-professor-repository .account-pagination,
 html.cdm-desktop-client .grade-history-pagination { border-top: 1px solid var(--registrar-grade-line, var(--border-color)); color: var(--registrar-grade-muted, var(--text-secondary)); font-size: 13px; gap: 10px; justify-content: flex-end; padding: 10px 12px; }
-html.cdm-desktop-client .grading-professor-repository .account-pagination button,
 html.cdm-desktop-client .grade-history-pagination button { font-size: 13px; min-height: 34px; padding: 6px 10px; }
-html.cdm-desktop-client .grading-professor-repository .account-state,
 html.cdm-desktop-client .grade-history-directory .grading-state { box-shadow: none; font-size: 13px; padding: 32px 20px; }
 html.cdm-desktop-client .grade-history-page { display: grid; font-size: 14px; gap: 12px; line-height: 1.5; padding: 14px; }
-html.cdm-desktop-client .grade-history-page .grading-hero { border: 0; border-radius: 0; box-shadow: none; margin: 0; padding: 0 0 4px; }
-html.cdm-desktop-client .grade-history-page .grading-hero h1 { font-size: 24px; letter-spacing: -.025em; }
 html.cdm-desktop-client .grade-history-page .grading-hero > div > p:last-child { font-size: 13px; line-height: 1.45; margin-top: 4px; }
 html.cdm-desktop-client .grade-history-directory > header { font-size: 14px; padding: 10px 12px; }
 html.cdm-desktop-client .grade-history-page :is(h2,h3) { font-size: 17px; font-weight: 700; line-height: 1.3; }
@@ -3932,7 +3903,6 @@ html.cdm-desktop-client .desktop-registrar-grading .grading-scale-form > footer 
 /* Registrar-only refinement; the Professor workspace and shared navigation are excluded. */
 html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) { gap: 18px; font-size: 13px; }
 html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) .grading-hero { gap: 16px; flex-wrap: wrap; }
-html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) .grading-hero h1 { font-size: 22px; font-weight: 700; line-height: 1.3; letter-spacing: -.015em; }
 html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(p,td,strong) { overflow-wrap: anywhere; }
 html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) strong { font-weight: 650; }
 html.cdm-desktop-client .desktop-registrar-grading .registrar-institute-card { gap: 12px; padding: 22px 18px 18px; }
@@ -3943,7 +3913,6 @@ html.cdm-desktop-client .desktop-registrar-grading .registrar-review-summary > d
 html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(.grading-review-filters,.account-filter) { gap: 12px; padding: 14px; align-items: end; }
 html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(input:not([type='checkbox']),select) { box-sizing: border-box; min-width: 0; min-height: 40px; }
 html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(.grading-table-wrap,.account-table-wrap) :is(th,td) { padding: 12px 14px; font-size: 13px; line-height: 1.45; vertical-align: middle; }
-html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(.grading-table-wrap,.account-table-wrap) th { background: var(--desk-green-100); color: var(--desk-ink); font-weight: 650; text-transform: none; letter-spacing: 0; }
 html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(.grading-period-actions,.account-actions) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(.grading-period-actions,.account-actions) button { font-weight: 600; }
 html.cdm-desktop-client .desktop-registrar-grading em[data-state] { font-size: 12px; font-weight: 600; line-height: 1.4; padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
@@ -4003,7 +3972,8 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
 .website-professor-grading .grade-sheet-toolbar .grading-toolbar-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: .5rem;
+  align-items: center;
+  gap: 0;
   justify-content: flex-start;
   width: 100%;
 }
@@ -4012,6 +3982,177 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
   min-width: 0;
   white-space: nowrap;
 }
+
+.website-professor-grading .grade-sheet-toolbar .grade-command-strip {
+  border-block: 1px solid var(--border-color);
+  background: color-mix(in srgb, var(--bg-surface-alt) 42%, var(--bg-surface));
+  min-height: 60px;
+}
+.website-professor-grading .grade-command-caption {
+  align-self: stretch;
+  border-left: 3px solid var(--accent);
+  color: var(--text-primary);
+  display: grid;
+  gap: 2px;
+  min-width: 136px;
+  place-content: center start;
+  padding: .5rem .8rem;
+}
+.website-professor-grading .grade-command-caption small {
+  color: var(--text-muted);
+  font-size: .58rem;
+  font-weight: 800;
+  letter-spacing: .13em;
+}
+.website-professor-grading .grade-command-caption strong { font-size: .76rem; }
+.website-professor-grading .grade-sheet-toolbar .grade-add-action {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--border-color);
+  border-radius: 0;
+  color: var(--text-primary);
+  display: inline-flex;
+  gap: .65rem;
+  min-height: 58px;
+  padding: .4rem .9rem;
+  text-align: left;
+}
+.website-professor-grading .grade-add-action svg {
+  fill: none;
+  height: 17px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2.2;
+  width: 17px;
+}
+.website-professor-grading .grade-command-icon {
+  align-items: center;
+  background: var(--accent);
+  color: var(--text-on-accent);
+  display: inline-flex;
+  flex: none;
+  height: 32px;
+  justify-content: center;
+  position: relative;
+  width: 32px;
+}
+.website-professor-grading .grade-add-action .grade-command-icon::after {
+  background: var(--color-naples-yellow);
+  bottom: 0;
+  content: '';
+  height: 6px;
+  position: absolute;
+  right: 0;
+  width: 6px;
+}
+.website-professor-grading .grade-command-copy { display: grid; gap: 1px; }
+.website-professor-grading .grade-command-copy strong { font-size: .78rem; line-height: 1.2; }
+.website-professor-grading .grade-command-copy small { color: var(--text-muted); font-size: .64rem; font-weight: 500; line-height: 1.2; }
+.website-professor-grading .grade-sheet-toolbar .grade-add-action:hover:not(:disabled),
+.website-professor-grading .grade-sheet-toolbar .grade-excel-action:hover:not(:disabled),
+.website-professor-grading .grade-more-tools:hover { background: var(--bg-hover); }
+.website-professor-grading .grade-sheet-toolbar .grade-add-action:disabled,
+.website-professor-grading .grade-sheet-toolbar .grade-excel-action:disabled { opacity: .5; }
+.website-professor-grading .grade-sheet-toolbar .grade-add-action:focus-visible,
+.website-professor-grading .grade-sheet-toolbar .grade-excel-action:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.website-professor-grading .grade-sheet-toolbar .grade-excel-action {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--border-color);
+  border-radius: 0;
+  color: var(--text-primary);
+  display: inline-flex;
+  gap: .65rem;
+  min-height: 58px;
+  padding: .4rem .9rem;
+  text-align: left;
+}
+.website-professor-grading .grade-excel-action svg {
+  fill: none;
+  height: 17px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  width: 17px;
+}
+.website-professor-grading .grade-excel-action .grade-command-icon { background: var(--success-bg); color: var(--success); }
+.website-professor-grading .grade-entry-tools-menu { align-self: stretch; border-left: 1px solid var(--border-color); margin-left: auto; position: relative; }
+.website-professor-grading .grade-more-tools {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  gap: .45rem;
+  justify-content: center;
+  list-style: none;
+  min-height: 58px;
+  padding: .45rem .85rem;
+}
+.website-professor-grading .grade-more-tools::-webkit-details-marker { display: none; }
+.website-professor-grading .grade-more-tools svg { fill: currentColor; height: 17px; width: 17px; }
+.website-professor-grading .grade-tools-caret { color: var(--text-muted); font-size: 1rem; line-height: 0; margin-left: .2rem; }
+.website-professor-grading .grade-entry-tools-menu[open] .grade-more-tools { background: var(--bg-hover); color: var(--text-primary); }
+.website-professor-grading .grade-more-tools:focus-visible,
+.website-professor-grading .grade-entry-tools-dropdown button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.website-professor-grading .grade-entry-tools-dropdown {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  box-shadow: 0 18px 40px rgba(0, 24, 18, .16);
+  display: grid;
+  gap: 2px;
+  min-width: 258px;
+  padding: 7px;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 20;
+}
+.website-professor-grading .grade-tools-heading {
+  color: var(--text-muted);
+  font-size: .65rem;
+  font-weight: 800;
+  letter-spacing: .09em;
+  margin: 0;
+  padding: .55rem .65rem .35rem;
+  text-transform: uppercase;
+}
+.website-professor-grading .grade-entry-tools-dropdown button {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  color: var(--text-primary);
+  cursor: pointer;
+  display: grid;
+  font: inherit;
+  font-size: .8rem;
+  gap: .65rem;
+  grid-template-columns: 30px minmax(0, 1fr);
+  min-height: 54px;
+  padding: .5rem .65rem;
+  text-align: left;
+}
+.website-professor-grading .grade-entry-tools-dropdown button svg {
+  fill: none;
+  height: 18px;
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  width: 18px;
+}
+.website-professor-grading .grade-entry-tools-dropdown button span { display: grid; gap: 2px; }
+.website-professor-grading .grade-entry-tools-dropdown button strong { font-size: .8rem; }
+.website-professor-grading .grade-entry-tools-dropdown button small { color: var(--text-secondary); font-size: .68rem; font-weight: 500; }
+.website-professor-grading .grade-entry-tools-dropdown button:hover:not(:disabled) { background: var(--bg-hover); }
+.website-professor-grading .grade-entry-tools-dropdown button:disabled { cursor: not-allowed; opacity: .65; }
 
 .grade-live-preview-note {
   background: var(--bg-surface-alt);
@@ -4048,7 +4189,13 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
 
 @media (max-width: 620px) {
   .website-professor-grading .grade-sheet-toolbar .grade-find-control { grid-template-columns: minmax(0, 1fr); }
-  .website-professor-grading .grade-sheet-toolbar .grading-toolbar-actions .grading-button { flex: 1 1 auto; }
+  .website-professor-grading .grade-command-caption { display: none; }
+  .website-professor-grading .grade-sheet-toolbar .grade-command-strip { flex-wrap: nowrap; }
+  .website-professor-grading .grade-sheet-toolbar .grade-add-action,
+  .website-professor-grading .grade-sheet-toolbar .grade-excel-action { flex: 1 1 auto; padding-inline: .55rem; }
+  .website-professor-grading .grade-command-copy small,
+  .website-professor-grading .grade-more-tools span { display: none; }
+  .website-professor-grading .grade-more-tools { width: 44px; }
 }
 
 .website-professor-grading .grade-entry-workspace-grid .grade-entry-criteria {

@@ -38,7 +38,7 @@ export const documentRequestService = {
   registrarRequest: (id) => unwrap(apiClient.get(`/registrar/document-requests/${id}`)),
   updateRequest: (id, payload) => unwrap(apiClient.patch(`/registrar/document-requests/${id}`, payload)),
   assignAppointment: (id, payload) => unwrap(apiClient.post(`/registrar/document-requests/${id}/appointment`, payload)),
-  verifyCode: (verification_code) => unwrap(apiClient.post('/registrar/document-requests/verify-code', { verification_code })),
+  verifyCode: (verification_code, confirmation = {}) => unwrap(apiClient.post('/registrar/document-requests/verify-code', { verification_code, ...confirmation })),
   resendClaimCode: (id) => unwrap(apiClient.post(`/registrar/document-requests/${id}/resend-claim-code`)),
   registrarAppointments: (params) => unwrap(apiClient.get('/registrar/appointments', { params })),
   updateAppointment: (id, payload) => unwrap(apiClient.patch(`/registrar/appointments/${id}`, payload)),

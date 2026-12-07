@@ -72,6 +72,8 @@ class PortalNoticeAggregator
                 'verified' => true,
                 'source' => 'campus_notice',
                 'source_label' => $notice->official_source ?: 'CDM authorized notice',
+                // Who the notice applies to, e.g. which classes a suspension covers.
+                'affected_scope' => $notice->affected_scope,
                 'issued_at' => $notice->published_at?->toIso8601String(),
                 'effective_at' => $notice->effective_start_at?->toIso8601String(),
                 'expires_at' => ($notice->effective_end_at ?? $notice->publication_end_at)?->toIso8601String(),
@@ -96,7 +98,7 @@ class PortalNoticeAggregator
                     'Enrollment record',
                     70,
                     $notification->created_at?->toIso8601String(),
-                    '/enrollment/status',
+                    $this->enrollmentLink($data),
                 ));
             });
     }
@@ -185,7 +187,23 @@ class PortalNoticeAggregator
     {
         return match ($event) {
             'schedule_changed' => 'Class schedule updated', 'section_assigned' => 'Section assigned',
-            'finalized' => 'Enrollment completed', 'rejected' => 'Enrollment application update', default => 'Enrollment update',
+            'finalized' => 'Enrollment completed', 'rejected' => 'Enrollment application update',
+            'back_subject_add' => 'Subject added to your load', 'back_subject_drop' => 'Subject dropped from your load',
+            'back_subject_roster_changed' => 'Class list changed', 'petition_reviewed' => 'Petition reviewed', 'petition_reopened' => 'Petition reopened', 'academic_standing_changed' => 'Student status updated', default => 'Enrollment update',
+        };
+    }
+
+    /** Back-subject notices open the page that shows the subject, not the general status page. */
+    private function enrollmentLink(array $data): string
+    {
+        $reference = (int) ($data['reference_id'] ?? 0);
+
+        return match ($data['event'] ?? null) {
+            // reference_id is the Student's enrollment, which My Schedule opens directly.
+            'back_subject_add', 'back_subject_drop' => '/enrollment/schedule'.($reference > 0 ? '?record='.$reference : ''),
+            'back_subject_roster_changed' => '/enrollment/teaching',
+            'petition_reviewed', 'petition_reopened', 'academic_standing_changed' => '/enrollment/my-petitions',
+            default => '/enrollment/status',
         };
     }
 }

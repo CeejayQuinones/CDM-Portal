@@ -49,3 +49,27 @@ test('desktop Campus Notices preserves its server-backed publishing contract', a
   assert.match(service, /apiClient\.post\(`\/campus-notices\/\$\{id\}\/publish`\)/)
   assert.match(service, /apiClient\.post\(`\/campus-notices\/\$\{id\}\/archive`\)/)
 })
+
+test('the composer asks only for what every notice needs and keeps the rest under More options', async () => {
+  const view = await source('modules/campus-notices/CampusNoticesView.vue')
+  // Essentials stay visible; optional settings are collapsed until needed or already set.
+  assert.match(view, /<details class="composer-section more-options" :open="showMore"/)
+  assert.match(view, /showMore\.value = optionalCount\.value > 0/)
+  assert.match(view, /role="radiogroup" aria-label="When to publish"/)
+  assert.match(view, /v-if="publishMode === 'later'" v-model="form\.publication_start_at" label="Publish on"/)
+  // A dropdown of safe pages replaces typing a route by hand.
+  assert.match(view, /<CdmSelect v-model="form\.target_route" label="Link to page">/)
+  assert.doesNotMatch(view, /label="Safe Portal route"/)
+  assert.match(view, /\{ value: '\/enrollment\/status', text: 'Enrollment status' \}/)
+  // Class suspensions open their own short section with the required fields.
+  assert.match(view, /<section v-if="suspension" class="composer-section suspension-section"/)
+  for (const field of ['Official memo or source', 'Who is affected', 'Suspended from', 'Suspended until']) assert.ok(view.includes(`label="${field}"`), field)
+  assert.match(view, /category === 'class_suspension' && \['normal', 'low'\]\.includes\(form\.priority\)\) form\.priority = 'urgent'/)
+  const style = view.slice(view.indexOf('<style'))
+  assert.deepEqual([...style.matchAll(/font-size:\s*(\d+)px/g)].filter(match => Number(match[1]) < 11).map(match => match[0]), [])
+})
+
+test('students see who a notice affects in CDM Buddy', async () => {
+  const buddy = await source('components/CDMBuddy.vue')
+  assert.match(buddy, /<p v-if="notice\.affected_scope" class="buddy-affected"><strong>Affected:<\/strong> \{\{ notice\.affected_scope \}\}<\/p>/)
+})

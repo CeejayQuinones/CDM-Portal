@@ -27,8 +27,9 @@ test('Student and Professor grading no longer expose grading messages', () => {
   assert.doesNotMatch(access, /Grade Messages|grading-professor-messages/)
 })
 
-test('Registrar Student Records includes published grade history and CSV export', () => {
-  for (const text of ['Published Academic Grades', 'Official released submission snapshots only', 'Final Grade', 'Grade Point', 'Export CSV']) assert.match(history, new RegExp(text, 'i'))
+test('Registrar Student Records includes published grade history and PDF, Excel or CSV export', () => {
+  for (const text of ['Published Academic Grades', 'Official released submission snapshots only', 'Final Grade', 'Grade Point']) assert.match(history, new RegExp(text, 'i'))
+  assert.match(history, /<HistoryExportMenu :endpoint="`\/grading\/staff\/students\/\$\{studentId\}\/export`"/)
   assert.match(service, /staffStudentGrades/)
   assert.match(service, /staffStudentExport/)
 })
@@ -63,10 +64,10 @@ test('Registrar and Admin Student Grade History uses a dedicated grading route a
   assert.doesNotMatch(access, /label: 'Student Grade History', path: '\/student-management'/)
   assert.match(router, /name: 'grading-student-history'/)
   assert.match(router, /StudentGradeHistoryView/)
-  for (const text of ['Student Grade History', 'Student name / number', 'Program', 'Year Level', 'Section', 'View Grades', 'Published At', 'Export CSV']) {
+  for (const text of ['Student Grade History', 'Student name / number', 'Program', 'Year Level', 'Section', 'View Grades', 'Published At']) {
     assert.match(staffHistory, new RegExp(text, 'i'))
   }
   assert.match(staffHistory, /staffStudentGrades/)
-  assert.match(staffHistory, /staffStudentExport/)
+  assert.match(staffHistory, /:endpoint="`\/grading\/staff\/students\/\$\{selectedStudent\.id\}\/export`"/)
   assert.match(history, /Published Academic Grades/)
 })

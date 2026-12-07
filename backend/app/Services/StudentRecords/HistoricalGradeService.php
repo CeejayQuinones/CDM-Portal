@@ -111,6 +111,7 @@ class HistoricalGradeService
                 'entered_by' => $actor->id, 'verified_by' => $actor->id, 'verified_at' => now(),
             ]);
             $this->event($record, $actor, 'created', null, $record->toArray(), null);
+            $this->standing()->refresh((int) $record->student_id, $actor, 'historical_grade_recorded');
 
             return $record;
         });
@@ -136,9 +137,15 @@ class HistoricalGradeService
                 'verified_at' => $status === 'verified' ? now() : null,
             ])->save();
             $this->event($locked, $actor, 'corrected', $before, $locked->fresh()->toArray(), $reason);
+            $this->standing()->refresh((int) $locked->student_id, $actor, 'historical_grade_corrected');
 
             return $locked;
         });
+    }
+
+    private function standing(): AcademicStandingService
+    {
+        return app(AcademicStandingService::class);
     }
 
     private function event(HistoricalGradeRecord $record, User $actor, string $action, ?array $before, array $after, ?string $reason): void
