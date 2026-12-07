@@ -44,6 +44,24 @@ class LargeDatasetSeederTest extends TestCase
         }
     }
 
+    public function test_development_account_emails_come_from_the_environment(): void
+    {
+        $this->assertSame('registrar1@example.test', \Database\Seeders\UserProfilesSeeder::accountEmail('registrar1'));
+        $this->assertSame('student1@example.test', \Database\Seeders\UserProfilesSeeder::accountEmail('student1'));
+        $previous = [$_ENV['VALIDATION_DATA_EMAIL'] ?? null, $_SERVER['VALIDATION_DATA_EMAIL'] ?? null, getenv('VALIDATION_DATA_EMAIL')];
+        try {
+            $_ENV['VALIDATION_DATA_EMAIL'] = $_SERVER['VALIDATION_DATA_EMAIL'] = 'Inbox.Owner@Example.org';
+            putenv('VALIDATION_DATA_EMAIL=Inbox.Owner@Example.org');
+            $this->assertSame('inbox.owner+registrar1@example.org', \Database\Seeders\UserProfilesSeeder::accountEmail('registrar1'));
+            $this->assertSame('inbox.owner@example.org', \Database\Seeders\UserProfilesSeeder::accountEmail('student1'));
+        } finally {
+            $_ENV['VALIDATION_DATA_EMAIL'] = $previous[0];
+            $_SERVER['VALIDATION_DATA_EMAIL'] = $previous[1];
+            putenv('VALIDATION_DATA_EMAIL='.($previous[2] === false ? '' : $previous[2]));
+        }
+        $this->assertStringNotContainsString('@gmail.com', file_get_contents(base_path('database/seeders/UserProfilesSeeder.php')));
+    }
+
     public function test_generated_accounts_get_unique_plus_addresses_of_one_validation_inbox(): void
     {
         $set = function (?string $value): void {

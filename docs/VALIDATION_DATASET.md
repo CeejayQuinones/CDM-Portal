@@ -72,8 +72,11 @@ Every generated Student and Professor account signs in with the password
 characters) *before* seeding. The seeder refuses production, so these known
 passwords exist only in local and test data. Students sign in with their student
 numbers; professors with their generated usernames (`val.fac.001`, `val.fac.002`,
-and so on) or emails (`faculty001@example.test`, `faculty002@example.test`, and so on). Generated
-`example.test` email addresses cannot receive mail; route SMTP to a local
+and so on) or emails (`faculty001@example.test`, `faculty002@example.test`, and so on). To receive
+the mail yourself, set `VALIDATION_DATA_EMAIL` in your local `.env` to an inbox you own: generated
+accounts and the development accounts (`ken`, `admin`, `registrar1`, `professor1`) then get unique
+`+tag` addresses of that inbox, and `student1` uses it as is. Keep real addresses out of the
+repository. Generated `example.test` email addresses cannot receive mail; route SMTP to a local
 mail-capture server such as Mailpit to inspect login verification codes. The
 login flow deliberately rejects Laravel's `log` and `array` mail transports.
 Do not set a real SMTP sender for this fixture or publish the shared test

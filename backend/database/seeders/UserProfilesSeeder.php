@@ -26,7 +26,7 @@ class UserProfilesSeeder extends Seeder
                 'gender' => 'Male',
                 'birth_date' => null,
                 'civil_status' => 'Single',
-                'email' => 'kenightgallaza+ken@gmail.com',
+                'email' => null,
                 'contact_number' => null,
                 'address' => 'Rodriguez, Rizal',
                 'profile_photo' => null,
@@ -45,7 +45,7 @@ class UserProfilesSeeder extends Seeder
                 'gender' => 'Prefer not to say',
                 'birth_date' => null,
                 'civil_status' => null,
-                'email' => 'kenightgallaza+admin@gmail.com',
+                'email' => null,
                 'contact_number' => null,
                 'address' => null,
                 'profile_photo' => null,
@@ -64,7 +64,7 @@ class UserProfilesSeeder extends Seeder
                 'gender' => 'Female',
                 'birth_date' => '1990-03-15',
                 'civil_status' => 'Single',
-                'email' => 'kenightgallaza+registrar1@gmail.com',
+                'email' => null,
                 'contact_number' => '09171234567',
                 'address' => 'Rodriguez, Rizal',
                 'profile_photo' => null,
@@ -83,7 +83,7 @@ class UserProfilesSeeder extends Seeder
                 'gender' => 'Male',
                 'birth_date' => '1988-07-20',
                 'civil_status' => 'Married',
-                'email' => 'kenightgallaza+professor1@gmail.com',
+                'email' => null,
                 'contact_number' => '09181234567',
                 'address' => 'Rodriguez, Rizal',
                 'profile_photo' => null,
@@ -102,7 +102,7 @@ class UserProfilesSeeder extends Seeder
                 'gender' => 'Male',
                 'birth_date' => '2005-01-10',
                 'civil_status' => 'Single',
-                'email' => 'kenightgallaza@gmail.com',
+                'email' => null,
                 'contact_number' => '09191234567',
                 'address' => 'Rodriguez, Rizal',
                 'profile_photo' => null,
@@ -114,6 +114,7 @@ class UserProfilesSeeder extends Seeder
         ] as $profile) {
             $username = $profile['username'];
             unset($profile['username']);
+            $profile['email'] = self::accountEmail($username);
             $userId = DB::table('users')->where('username', $username)->value('id');
             if (! $userId) {
                 throw new LogicException("Development user {$username} must exist before its profile is seeded.");
@@ -123,5 +124,22 @@ class UserProfilesSeeder extends Seeder
                 $profile,
             );
         }
+    }
+
+    /**
+     * Development account emails come from the local .env, never from the repository.
+     * With VALIDATION_DATA_EMAIL set, student1 uses that inbox as is (Google sign-in matches it)
+     * and every other account gets a unique "+username" address delivered to the same inbox.
+     * Without it, each account gets a non-deliverable username@example.test address.
+     */
+    public static function accountEmail(string $username): string
+    {
+        // Also rejects an invalid VALIDATION_DATA_EMAIL before anything is written.
+        $tagged = LargeDatasetSeeder::validationEmail($username);
+        if ($tagged === null) {
+            return $username.'@example.test';
+        }
+
+        return $username === 'student1' ? strtolower(trim((string) env('VALIDATION_DATA_EMAIL'))) : $tagged;
     }
 }
