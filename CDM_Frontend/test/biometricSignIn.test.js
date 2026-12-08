@@ -6,9 +6,11 @@ import {
   declineBiometricOffer,
   deviceNameFromUserAgent,
   hasDeclinedBiometricOffer,
+  markBiometricAutoPromptUsed,
   markBiometricOffer,
   messageForBiometryError,
   readRememberedDevice,
+  takeBiometricAutoPrompt,
   takeBiometricOffer,
   writeRememberedDevice,
 } from '../src/utils/biometricSignInRules.js'
@@ -75,14 +77,15 @@ test('the device key lives only in secure storage, behind a strong-biometric pro
   assert.doesNotMatch(read('../src/utils/biometricSignInRules.js'), /device_key/)
 })
 
-test('the Android sign-in screen offers the fingerprint above the password form', () => {
+test('the Android sign-in screen offers the fingerprint under Sign in and prompts on launch', () => {
   const login = read('../src/views/LoginView.vue')
   compile(login, 'LoginView.vue')
   const app = login.match(/<div v-else-if="clientPlatform === 'mobile'" class="app-login"[^>]*>[\s\S]*?\r?\n  <\/div>\r?\n/)?.[0]
   assert.ok(app)
-  assert.match(app, /<template v-if="biometricReady && biometricDevice">/)
+  assert.match(app, /<button v-if="biometricReady && biometricDevice" type="button" class="app-login-fingerprint"/)
   assert.match(app, /@click="signInWithFingerprint"/)
-  assert.ok(app.indexOf('signInWithFingerprint') < app.indexOf('v-model="form.password"'))
+  assert.ok(app.indexOf('class="app-login-submit"') < app.indexOf('signInWithFingerprint'))
+  assert.match(login, /if \(available && takeBiometricAutoPrompt\(\)\) signInWithFingerprint\(\)/)
   // A refused key stops the button being offered; a cancelled prompt shows nothing.
   assert.match(login, /error\.forgotten \|\| error\.response\?\.status === 401/)
   assert.match(login, /if \(!error\.cancelled\)/)
@@ -103,4 +106,26 @@ test('Settings > Security lists trusted phones for website and app accounts, not
   compile(read('../src/components/BiometricOfferSheet.vue'), 'BiometricOfferSheet.vue')
   assert.match(read('../src/layouts/MobileAppShell.vue'), /<BiometricOfferSheet \/>/)
   assert.match(read('../android/app/src/main/AndroidManifest.xml'), /android\.permission\.USE_BIOMETRIC/)
+})
+
+test('the fingerprint prompt opens by itself once per app launch, and never after the app shell opened', () => {
+  const launch = memoryStorage()
+  assert.equal(takeBiometricAutoPrompt(launch), true)
+  assert.equal(takeBiometricAutoPrompt(launch), false)
+
+  const signedIn = memoryStorage()
+  markBiometricAutoPromptUsed(signedIn)
+  assert.equal(takeBiometricAutoPrompt(signedIn), false)
+  assert.equal(takeBiometricAutoPrompt(null), false)
+
+  const shell = read('../src/layouts/MobileAppShell.vue')
+  assert.match(shell, /markBiometricAutoPromptUsed\(\)/)
+})
+
+test('the fingerprint offer is a centred overlay on a blurred page, rendered on body', () => {
+  const sheet = read('../src/components/BiometricOfferSheet.vue')
+  compile(sheet, 'BiometricOfferSheet.vue')
+  assert.match(sheet, /<Teleport to="body">/)
+  assert.match(sheet, /\.biometric-offer \{[^}]*place-items: center[^}]*backdrop-filter: blur\(/)
+  assert.doesNotMatch(sheet, /border-radius: 24px 24px 0 0/)
 })

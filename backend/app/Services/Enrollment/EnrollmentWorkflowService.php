@@ -16,6 +16,7 @@ use App\Models\StudentDocument;
 use App\Models\User;
 use App\Notifications\EnrollmentNotice;
 use App\Services\Admission\AdmissionHandoffService;
+use App\Services\Push\PushNotificationService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +30,7 @@ class EnrollmentWorkflowService
         private AdmissionHandoffService $handoff,
         private EnrollmentYearLevelReview $yearLevels,
         private EnrollmentDocumentBoundary $documentBoundary,
+        private PushNotificationService $push,
     ) {}
 
     public function period(User $user, array $input, ?int $id = null): EnrollmentPeriod
@@ -256,6 +258,15 @@ class EnrollmentWorkflowService
             }
             if ($action === 'reject') {
                 $owner->notify(new EnrollmentNotice('rejected', 'Your enrollment application was rejected. Review the staff notes.', $a->id));
+            }
+            // Rejection already reaches the phone through its EnrollmentNotice (PushInAppNotice).
+            if (in_array($action, ['review', 'approve'], true)) {
+                $this->push->toUser(
+                    $owner,
+                    $action === 'approve' ? 'Enrollment application approved' : 'Enrollment application under review',
+                    $action === 'approve' ? 'Open CDM Portal to see your next step.' : 'The Registrar is now reviewing your enrollment application.',
+                    ['route' => 'enrollment'],
+                );
             }
             $event = ['save' => 'draft_saved', 'submit' => 'submitted', 'cancel' => 'cancelled', 'review' => 'review_started', 'approve' => 'approved', 'reject' => 'rejected'][$action];
             $metadata = ['status' => $a->status, 'version' => $a->version];

@@ -7,6 +7,7 @@ import CDMBuddy from '../components/CDMBuddy.vue'
 import StepUpAuthModal from '../components/StepUpAuthModal.vue'
 import BiometricOfferSheet from '../components/BiometricOfferSheet.vue'
 import { startPushNotifications } from '../services/pushNotifications'
+import { markBiometricAutoPromptUsed } from '../utils/biometricSignInRules'
 import WebsiteNotificationBell from '../components/website/WebsiteNotificationBell.vue'
 import WebsiteUserAvatar from '../components/website/WebsiteUserAvatar.vue'
 import { WEBSITE_NAVIGATION_LAYOUT_EVENT } from '../composables/useWebsiteNavigation'
@@ -155,6 +156,8 @@ const removeError = router.onError(stopLoading)
 onMounted(() => {
   // Off unless the app was built with Firebase (VITE_PUSH_ENABLED); see services/pushNotifications.js.
   startPushNotifications(router)
+  // Already signed in: this launch needs no fingerprint prompt, and a later sign-out should not pop one.
+  markBiometricAutoPromptUsed()
   // The page styles shared with the Website key off these classes.
   document.documentElement.classList.add('website-ui-2-client', 'website-academic-client', 'cdm-app-shell')
   window.addEventListener('keydown', handleEscape)

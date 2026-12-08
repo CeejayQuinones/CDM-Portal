@@ -35,6 +35,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(AdmissionApplicant::class, AdmissionApplicantPolicy::class);
         Gate::policy(AdmissionCycle::class, AdmissionCyclePolicy::class);
 
+        // Admission status changes and published exam results reach the applicant's phone.
+        \App\Services\Push\AdmissionPushes::register();
+
         // Runs before Sanctum records the token as used: an idle website token is refused and removed.
         Sanctum::authenticateAccessTokensUsing(function (PersonalAccessToken $token, bool $isValid): bool {
             if ($isValid && SanctumIdleTimeout::isIdle($token)) {

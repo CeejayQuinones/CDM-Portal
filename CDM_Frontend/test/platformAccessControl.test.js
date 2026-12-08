@@ -117,7 +117,7 @@ test('Android uses the responsive academic presentation without changing its mob
   assert.match(api, /'X-CDM-Client': clientPlatform/)
   const capacitor = await readFile(new URL('../capacitor.config.json', import.meta.url), 'utf8')
   assert.equal(JSON.parse(capacitor).webDir, 'dist-mobile')
-  assert.match(android, /versionCode 6/)
+  assert.match(android, /versionCode 8/)
 })
 
 test('the shared API client sends the build-owned platform header', async () => {

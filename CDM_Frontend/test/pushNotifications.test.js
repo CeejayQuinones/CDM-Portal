@@ -37,3 +37,10 @@ test('the app shell starts push and signing out removes this phone', () => {
   assert.doesNotMatch(read('../src/stores/authStore.js'), /pushNotifications/)
   assert.match(read('../src/services/pushNotifications.js'), /window\.addEventListener\(SIGNING_OUT_EVENT, event => stopPushNotificationsFor\(event\.detail\?\.sessionToken\)\)/)
 })
+
+test('admission and announcement pushes open the Admission page and the dashboard', () => {
+  for (const name of ['admission', 'student-dashboard', 'guest-dashboard']) {
+    assert.deepEqual(routeForPushData({ route: name }, { hasRoute: () => true }), { name })
+  }
+  assert.equal(routeForPushData({ route: 'admin-dashboard' }, { hasRoute: () => true }), null)
+})

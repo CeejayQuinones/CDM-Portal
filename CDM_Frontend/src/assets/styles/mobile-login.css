@@ -84,16 +84,12 @@
 .app-login-submit:disabled { opacity: .75; }
 .app-login-submit, .app-login-google { transition: transform 140ms ease, box-shadow 180ms ease, opacity 160ms ease; }
 .app-login-submit:active:not(:disabled), .app-login-google:active:not(:disabled) { transform: scale(.97); }
-
-/* Fingerprint sign-in: shown above the password form once this phone is trusted. */
-.app-login-biometric { display: grid; justify-items: center; gap: 8px; padding: 6px 0 2px; }
-.app-login-fingerprint { width: 84px; height: 84px; display: grid; place-items: center; border: 1.5px solid color-mix(in srgb, var(--app-green-2) 40%, var(--app-line)); border-radius: 50%; background: color-mix(in srgb, var(--app-green-2) 9%, var(--app-sheet)); color: var(--app-green-2); transition: transform 140ms ease, opacity 160ms ease; }
-.app-login-fingerprint:active:not(:disabled) { transform: scale(.94); }
-.app-login-fingerprint:disabled { opacity: .6; }
-.app-login-fingerprint svg { width: 44px; height: 44px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+/* Fingerprint sign-in: a pill under Sign in, the same size, once this phone is trusted. */
+.app-login-fingerprint { height: 54px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; border: 1.5px solid color-mix(in srgb, var(--app-green-2) 55%, var(--app-line)); border-radius: 999px; background: transparent; color: var(--app-ink); font: inherit; font-size: 1rem; font-weight: 800; transition: transform 140ms ease, opacity 160ms ease; }
+.app-login-fingerprint:active:not(:disabled) { transform: scale(.97); }
+.app-login-fingerprint:disabled { opacity: .65; }
+.app-login-fingerprint svg { width: 24px; height: 24px; flex: none; fill: none; stroke: var(--app-green-2); stroke-width: 1.7; stroke-linecap: round; }
 .app-login-fingerprint.busy svg { animation: app-login-pulse 1s ease-in-out infinite; }
-.app-login-biometric strong { color: var(--app-ink); font-size: .98rem; }
-.app-login-biometric span { color: var(--app-muted); font-size: .85rem; }
 @keyframes app-login-pulse { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .app-login-fingerprint.busy svg { animation: none; } }
 

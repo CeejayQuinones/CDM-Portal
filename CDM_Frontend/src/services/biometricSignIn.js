@@ -19,8 +19,10 @@ import {
 export {
   declineBiometricOffer,
   hasDeclinedBiometricOffer,
+  markBiometricAutoPromptUsed,
   markBiometricOffer,
   readRememberedDevice,
+  takeBiometricAutoPrompt,
   takeBiometricOffer,
 } from '../utils/biometricSignInRules'
 

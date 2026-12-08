@@ -7,8 +7,9 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Symfony\Component\Console\Command\Command;
 
+// Cancels requests whose appointment day has passed. Morning, not midnight: it also sends a phone notice.
 Schedule::command('document-requests:cancel-no-shows')
-    ->dailyAt('00:10')
+    ->dailyAt('07:30')
     ->timezone('Asia/Manila')
     ->withoutOverlapping();
 
@@ -16,6 +17,17 @@ Schedule::command('document-requests:cancel-no-shows')
 Schedule::command('push:send-reminders')
     ->dailyAt('17:00')
     ->timezone('Asia/Manila')
+    ->withoutOverlapping();
+
+// Morning-of reminders for today's document claims and hand-in sessions.
+Schedule::command('push:send-reminders --today')
+    ->dailyAt('07:00')
+    ->timezone('Asia/Manila')
+    ->withoutOverlapping();
+
+// Registrar announcements (class suspensions included) and enrollment openings, sent once each.
+Schedule::command('push:send-announcements')
+    ->everyMinute()
     ->withoutOverlapping();
 
 Artisan::command('inspire', function () {

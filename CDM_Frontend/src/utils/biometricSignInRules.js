@@ -47,3 +47,14 @@ export const hasDeclinedBiometricOffer = (username, storage = globalThis.localSt
   const declined = storage?.getItem(DECLINED_KEY)
   return Boolean(declined) && (declined === '1' || declined === username)
 }
+
+// The fingerprint prompt opens by itself once per app launch (sessionStorage lasts as long as the app
+// process). The signed-in app shell uses up that launch too, so signing out or an expired session
+// later shows the button without popping the prompt.
+const AUTO_PROMPT_KEY = 'cdm_biometric_auto_prompt_used'
+export const markBiometricAutoPromptUsed = (storage = globalThis.sessionStorage) => storage?.setItem(AUTO_PROMPT_KEY, '1')
+export const takeBiometricAutoPrompt = (storage = globalThis.sessionStorage) => {
+  if (!storage || storage.getItem(AUTO_PROMPT_KEY) === '1') return false
+  storage.setItem(AUTO_PROMPT_KEY, '1')
+  return true
+}

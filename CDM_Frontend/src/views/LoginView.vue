@@ -13,7 +13,7 @@ import { clientPlatform } from '../config/clientPlatform'
 import { portalSealUrl as logoUrl } from '../config/portalSeal'
 import { takeSignOutReason } from '../services/sessionActivity'
 import { forgetRememberedAccount, readRememberedAccount, rememberAccount } from '../utils/rememberedAccount'
-import { biometricStatus, forgetBiometricSignIn, markBiometricOffer, readRememberedDevice, unlockDeviceKey } from '../services/biometricSignIn'
+import { biometricStatus, forgetBiometricSignIn, markBiometricOffer, readRememberedDevice, takeBiometricAutoPrompt, unlockDeviceKey } from '../services/biometricSignIn'
 import desktopSealUrl from '../assets/styles/images/display/cdm_logo.webp'
 import desktopBuildingUrl from '../assets/styles/images/display/CDM-bdng.webp'
 
@@ -64,11 +64,18 @@ const setLoginLoading = (loading) => {
   if (viewActive) isLoading.value = loading
 }
 
-// Android: a phone trusted for fingerprint sign-in shows a fingerprint button above the form.
+// Android: a phone trusted for fingerprint sign-in shows a fingerprint button under Sign in, and
+// when the app is opened the fingerprint prompt appears by itself (once per launch).
 const biometricDevice = ref(clientPlatform === 'mobile' ? readRememberedDevice() : null)
 const biometricReady = ref(false)
 const biometricBusy = ref(false)
-if (biometricDevice.value) biometricStatus().then(({ available }) => { if (viewActive) biometricReady.value = available })
+if (biometricDevice.value) {
+  biometricStatus().then(({ available }) => {
+    if (!viewActive) return
+    biometricReady.value = available
+    if (available && takeBiometricAutoPrompt()) signInWithFingerprint()
+  })
+}
 
 const signInWithFingerprint = async () => {
   if (isLoading.value || biometricBusy.value) return
@@ -394,16 +401,6 @@ const registrationComplete = () => {
       <form v-else novalidate @submit.prevent="submit">
         <p v-if="signOutNotice && !formError" class="app-login-banner" role="status">{{ signOutNotice }}</p>
         <p v-if="formError" class="app-login-banner error" role="alert">{{ formError }}</p>
-        <template v-if="biometricReady && biometricDevice">
-          <div class="app-login-biometric">
-            <button type="button" class="app-login-fingerprint" :class="{ busy: biometricBusy }" :disabled="isLoading || biometricBusy" aria-label="Sign in with fingerprint" @click="signInWithFingerprint">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4M14 13.12c0 2.38 0 6.38-1 8.88M17.29 21.02c.12-.6.43-2.3.5-3.02M2 12a10 10 0 0 1 18-6M2 16h.01M21.8 16c.2-2 .131-5.354 0-6M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2M8.65 22c.21-.66.45-1.32.57-2M9 6.8a6 6 0 0 1 9 5.2v2" /></svg>
-            </button>
-            <strong>{{ biometricBusy ? 'Signing in…' : 'Sign in with fingerprint' }}</strong>
-            <span>as {{ biometricDevice.username }}</span>
-          </div>
-          <div class="app-login-or" aria-hidden="true"><span>or use your password</span></div>
-        </template>
         <p v-if="rememberedAccount" class="app-login-remembered">
           <span>Signing in as <strong>{{ rememberedAccount.username }}</strong></span>
           <button type="button" @click="useAnotherAccount">Not you?</button>
@@ -427,6 +424,10 @@ const registrationComplete = () => {
         </label>
         <button class="app-login-submit" type="submit" :disabled="isLoading">
           <span v-if="isLoading" class="app-login-spinner" aria-hidden="true"></span>{{ isLoading ? 'Signing in…' : 'Sign in' }}
+        </button>
+        <button v-if="biometricReady && biometricDevice" type="button" class="app-login-fingerprint" :class="{ busy: biometricBusy }" :disabled="isLoading || biometricBusy" :aria-label="`Sign in with fingerprint as ${biometricDevice.username}`" @click="signInWithFingerprint">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4M14 13.12c0 2.38 0 6.38-1 8.88M17.29 21.02c.12-.6.43-2.3.5-3.02M2 12a10 10 0 0 1 18-6M2 16h.01M21.8 16c.2-2 .131-5.354 0-6M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2M8.65 22c.21-.66.45-1.32.57-2M9 6.8a6 6 0 0 1 9 5.2v2" /></svg>
+          <span>{{ biometricBusy ? 'Waiting for fingerprint…' : 'Sign in with fingerprint' }}</span>
         </button>
         <div class="app-login-or" aria-hidden="true"><span>or</span></div>
         <button class="app-login-google" type="button" :disabled="isLoading || googleSigningIn" @click="googleSignIn">

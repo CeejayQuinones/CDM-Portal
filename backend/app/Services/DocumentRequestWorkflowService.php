@@ -203,6 +203,14 @@ class DocumentRequestWorkflowService
             $locked->update(['status' => $status, 'registrar_staff_id' => $staff->id, $status.'_at' => now(), 'cancellation_reason' => $status === 'cancelled' ? $reason : $locked->cancellation_reason, 'verification_code_lookup' => null, 'verification_code_hash' => null]);
             $appointment->update(['status' => $status, $status.'_at' => now(), 'remarks' => $reason ?: $appointment->remarks, 'active_slot_key' => null]);
             $this->audit($locked, $staff, 'approved', $status, $status, $reason);
+            $document = $locked->documentType()->value('document_name');
+            $this->push->toUser(
+                $locked->student()->value('user_id'),
+                $status === 'completed' ? $document.' released' : $document.' request cancelled',
+                $status === 'completed' ? 'You have claimed your document. Thank you!' : ($reason ?: 'The Registrar cancelled this request.'),
+                ['route' => 'student-document-requests'],
+                PushNotificationService::DOCUMENT_UPDATES,
+            );
 
             return $locked->fresh(['documentType', 'student.user.profile', 'latestAppointment']);
         });

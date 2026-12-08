@@ -3,7 +3,10 @@ export const PUSH_TOKEN_STORAGE_KEY = 'cdm_push_token'
 export const PUSH_CHANNEL_ID = 'cdm_updates'
 
 // Notifications may only open screens the server names from this list; anything else opens nothing.
-const ALLOWED_ROUTES = Object.freeze(['enrollment', 'student-document-requests', 'student-document-appointments'])
+const ALLOWED_ROUTES = Object.freeze([
+  'enrollment', 'student-document-requests', 'student-document-appointments',
+  'admission', 'student-dashboard', 'guest-dashboard',
+])
 
 export const routeForPushData = (data, router) => {
   const name = typeof data?.route === 'string' ? data.route : ''
