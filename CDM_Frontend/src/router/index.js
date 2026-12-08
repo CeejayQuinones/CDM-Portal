@@ -22,6 +22,7 @@ const EnrollmentAcademicView = () => import('../modules/enrollment/EnrollmentAca
 const EnrollmentSubjectManagement = () => import('../modules/enrollment/EnrollmentSubjectManagement.vue')
 const EnrollmentPetitionsView = () => import('../modules/enrollment/EnrollmentPetitionsView.vue')
 const EnrollmentView = () => import('../modules/enrollment/EnrollmentView.vue')
+const EnrollmentOriginalDocuments = () => import('../modules/enrollment/EnrollmentOriginalDocuments.vue')
 const EnrollmentCourses = () => import('../modules/enrollment/EnrollmentCourses.vue')
 const EnrollmentCurriculum = () => import('../modules/enrollment/EnrollmentCurriculum.vue')
 const EnrollmentSteps = () => import('../modules/enrollment/EnrollmentSteps.vue')
@@ -182,6 +183,7 @@ const routes = [
         component: EnrollmentView,
         meta: { title: 'Enrollment Applications', roles: ROUTE_ROLES['enrollment-applications'] },
       }),
+      protectedRoute({ path: 'enrollment/original-documents', name: 'enrollment-originals', component: EnrollmentOriginalDocuments, meta: { title: 'Original Documents', roles: ROUTE_ROLES['enrollment-originals'] } }),
       protectedRoute({
         path: 'enrollment/periods',
         name: 'enrollment-periods',

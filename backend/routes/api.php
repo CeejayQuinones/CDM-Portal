@@ -229,6 +229,17 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
         Route::patch('/{petition}/review', 'review')->whereNumber('petition')->middleware(['role.registrar-or-admin', 'throttle:20,1']);
         Route::patch('/{petition}/reopen', 'reopen')->whereNumber('petition')->middleware(['role.registrar-or-admin', 'throttle:20,1']);
     });
+    // First-time applicants hand in their original documents on a Registrar schedule before finalization.
+    Route::prefix('enrollment/physical-documents')->middleware([EnrollmentBoundary::class, 'professor.web', 'role.registrar-or-admin'])->controller(\App\Http\Controllers\Api\Enrollment\EnrollmentPhysicalDocumentController::class)->group(function (): void {
+        Route::get('/', 'index');
+        Route::post('/sessions', 'store')->middleware('throttle:30,1');
+        Route::put('/sessions/{id}', 'update')->whereNumber('id')->middleware('throttle:30,1');
+        Route::post('/sessions/{id}/cancel', 'cancel')->whereNumber('id')->middleware('throttle:20,1');
+        Route::get('/sessions/{id}', 'roster')->whereNumber('id');
+        Route::post('/sessions/{id}/assign', 'assign')->whereNumber('id')->middleware('throttle:30,1');
+        Route::delete('/applications/{application}', 'unassign')->whereNumber('application')->middleware('throttle:60,1');
+        Route::put('/applications/{application}', 'receive')->whereNumber('application')->middleware('throttle:120,1');
+    });
     Route::prefix('enrollment/academic/back-subjects')->middleware([EnrollmentBoundary::class, 'professor.web', 'role.registrar-or-admin'])->controller(\App\Http\Controllers\Api\Enrollment\EnrollmentBackSubjectController::class)->group(function (): void {
         Route::get('/', 'index');
         Route::get('/group', 'show');

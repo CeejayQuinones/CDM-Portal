@@ -191,6 +191,11 @@ class StudentLifecycleIntegrationTest extends TestCase
         $this->authenticateAs($this->registrar, 'desktop');
         $enrollmentApplication = $this->academicAction($enrollmentApplication, 'subjects', ['subject_ids' => []]);
         $enrollmentApplication = $this->academicAction($enrollmentApplication, 'assign', ['section_id' => $this->section->id]);
+        // The Registrar receives the original documents and files them before the Guest becomes a Student.
+        $this->postJson('/api/enrollment/academic/applications/'.$enrollmentApplication['id'].'/finalize', [
+            'version' => $enrollmentApplication['version'], 'confirmed' => true,
+        ])->assertUnprocessable()->assertJsonPath('message', fn ($message) => str_contains($message, 'original documents'));
+        \Tests\Support\OriginalDocumentHandIn::complete($this->registrar, $enrollmentApplication['id']);
         $finalized = $this->postJson('/api/enrollment/academic/applications/'.$enrollmentApplication['id'].'/finalize', [
             'version' => $enrollmentApplication['version'], 'confirmed' => true,
         ])->assertOk()->assertJsonPath('data.status', 'enrolled')->json('data');

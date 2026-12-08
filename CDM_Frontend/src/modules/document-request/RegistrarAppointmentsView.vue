@@ -36,6 +36,7 @@ const formatStatus = (value) => String(value || '').replaceAll('_', ' ').replace
 const profileOf = (item) => item?.student?.user?.profile || item?.student?.user_profile
 const studentName = (item) => [profileOf(item)?.first_name, profileOf(item)?.last_name].filter(Boolean).join(' ') || 'Student'
 const documentName = (item) => item?.document_request?.document_type?.document_name || item?.document_type?.document_name || 'Document'
+const verifiedToday = computed(() => appointments.value.filter((item) => item.document_request?.code_verified_at).length)
 const calendarDays = computed(() => calendar.value?.days || [])
 const defaultCapacity = computed(() => Number(calendar.value?.default_capacity || 5))
 const defaultWindowCapacity = computed(() => Number(calendar.value?.default_window_capacity || 100))
@@ -278,19 +279,64 @@ onMounted(refresh)
 </script>
 
 <template>
-  <DocumentRequestPageHeader eyebrow="Registrar Staff" title="Today's Appointments" description="Verify the student's claim code before completing or cancelling a document release." />
+  <div class="ta-page">
+  <DocumentRequestPageHeader eyebrow="Registrar Staff" title="Today's Appointments" description="Verify the student's claim code before completing or cancelling a document release.">
+    <template #actions><button type="button" class="ta-header-action" @click="openAvailability">Configure availability</button></template>
+  </DocumentRequestPageHeader>
   <StatusToast v-model="message" />
   <p v-if="error" class="notice error" role="alert">{{ error }}</p>
 
-  <section class="dr-panel appointment-filter-panel verification-panel" :class="{ 'is-verified': verifiedRequest }">
-    <header class="verification-copy"><p class="page-kicker">Verify request code</p><h2>Claim Verification</h2><p>Enter the six-digit code supplied to the student before releasing a document.</p></header>
-    <form class="toolbar verification-form" @submit.prevent="verify"><input v-model="code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" aria-label="Six-digit verification code" placeholder="6-digit code" /><button class="verification-submit" :disabled="verifying || !/^\d{6}$/.test(code)">{{ verifying ? 'Verifying…' : 'Verify' }}</button></form>
-    <Transition name="verified-details"><article v-if="verifiedRequest" class="request-detail-section verified-request-details">
-      <h3>{{ verifiedRequest.request_reference }} · {{ documentName(verifiedRequest) }}</h3><p>{{ studentName(verifiedRequest) }} · {{ formatDate(verifiedRequest.active_appointment?.appointment_date) }}</p>
-      <textarea v-model="cancellationReason" placeholder="Cancellation reason (required only for Cancel)"></textarea>
-      <div class="appointment-details-footer"><button class="danger-action" :disabled="finalizing" @click="finalize('cancel')">Cancel</button><button class="primary-action" :disabled="finalizing" @click="finalize('complete')">{{ finalizing ? 'Saving…' : 'Complete' }}</button></div>
+  <dl class="ta-stats" aria-label="Release summary">
+    <div><dt>Scheduled today</dt><dd>{{ loading ? '—' : appointments.length }}</dd></div>
+    <div class="is-good"><dt>Code verified</dt><dd>{{ loading ? '—' : verifiedToday }}</dd></div>
+    <div class="is-wait"><dt>Awaiting code</dt><dd>{{ loading ? '—' : appointments.length - verifiedToday }}</dd></div>
+    <div><dt>Upcoming</dt><dd>{{ loading ? '—' : upcomingTotal }}</dd></div>
+  </dl>
+
+  <div class="ta-workspace">
+  <section class="dr-panel verification-panel" :class="{ 'is-verified': verifiedRequest }" aria-labelledby="claim-title">
+    <header class="verification-copy"><p class="page-kicker">Release desk</p><h2 id="claim-title">Claim Verification</h2><p>Enter the six-digit code the student received before releasing a document.</p></header>
+    <form class="verification-form" @submit.prevent="verify"><input v-model="code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" aria-label="Six-digit verification code" placeholder="000000" /><button class="verification-submit" :disabled="verifying || !/^\d{6}$/.test(code)">{{ verifying ? 'Verifying…' : 'Verify code' }}</button></form>
+    <Transition name="verified-details"><article v-if="verifiedRequest" class="verified-request-details">
+      <p class="ta-verified-flag">Code verified</p>
+      <dl class="ta-verified-facts">
+        <div><dt>Student</dt><dd>{{ studentName(verifiedRequest) }}</dd></div>
+        <div><dt>Document</dt><dd>{{ documentName(verifiedRequest) }}</dd></div>
+        <div><dt>Reference</dt><dd>{{ verifiedRequest.request_reference }}</dd></div>
+        <div><dt>Appointment</dt><dd>{{ formatDate(verifiedRequest.active_appointment?.appointment_date) }}</dd></div>
+      </dl>
+      <label class="ta-reason">Cancellation reason <small>(only needed to cancel)</small><textarea v-model="cancellationReason" rows="2" placeholder="Why is this release being cancelled?"></textarea></label>
+      <div class="ta-verified-actions"><button type="button" class="danger-action" :disabled="finalizing" @click="finalize('cancel')">Cancel request</button><button type="button" class="primary-action" :disabled="finalizing" @click="finalize('complete')">{{ finalizing ? 'Saving…' : 'Complete release' }}</button></div>
     </article></Transition>
   </section>
+
+  <div class="ta-queues">
+  <section class="dr-panel appointment-main-table" aria-live="polite" aria-labelledby="today-title">
+    <header class="release-queue-header"><div><p class="page-kicker">{{ formatDateWithDay(today()) }}</p><h2 id="today-title">Scheduled Today</h2></div><strong class="work-queue-count" aria-label="Appointments today">{{ appointments.length }}</strong></header>
+    <DocumentRequestAppointmentSkeleton v-if="loading" :rows="4" />
+    <p v-else-if="!appointments.length" class="empty ta-empty">No approved appointments scheduled today. Approved requests appear here on their release date<template v-if="upcomingTotal">; {{ upcomingTotal }} {{ upcomingTotal === 1 ? 'is' : 'are' }} scheduled for later dates below</template>.</p>
+    <TransitionGroup v-else name="appointment-row" tag="div" class="work-queue-list"><article v-for="appointment in appointments" :key="appointment.id" class="release-request-row" :class="{ 'is-verified': appointment.document_request?.code_verified_at }">
+      <div class="release-request-schedule"><strong>{{ formatTime(appointment.appointment_time) }}</strong><span>{{ appointment.service_window || 'No window' }}</span></div>
+      <div class="release-request-summary"><strong>{{ studentName(appointment) }}</strong><span>{{ appointment.student?.student_number }}</span></div>
+      <div class="release-request-document"><small>Document</small><strong>{{ documentName(appointment) }}</strong></div>
+      <div class="release-request-actions"><span class="badge" :class="appointment.document_request?.code_verified_at ? 'approved' : appointment.status">{{ appointment.document_request?.code_verified_at ? 'Verified' : formatStatus(appointment.status) }}</span><button v-if="!appointment.document_request?.code_verified_at" type="button" class="secondary-action" :disabled="resendingId === appointment.document_request_id" @click="resend(appointment)">{{ resendingId === appointment.document_request_id ? 'Sending…' : 'Resend Claim Code' }}</button></div>
+    </article></TransitionGroup>
+  </section>
+
+  <section class="dr-panel appointment-main-table appointment-upcoming" aria-labelledby="upcoming-releases-title">
+    <header class="release-queue-header"><div><h2 id="upcoming-releases-title">Upcoming releases</h2><p class="appointment-upcoming-note">Approved requests booked after today, earliest first.</p></div><strong class="work-queue-count" aria-label="Upcoming releases">{{ upcomingTotal }}</strong></header>
+    <DocumentRequestAppointmentSkeleton v-if="loading" :rows="2" />
+    <p v-else-if="!upcoming.length" class="empty ta-empty">No approved releases are scheduled after today.</p>
+    <div v-else class="work-queue-list"><article v-for="appointment in upcoming" :key="appointment.id" class="release-request-row" :class="{ 'is-verified': appointment.document_request?.code_verified_at }">
+      <div class="release-request-schedule"><small>{{ formatDate(appointment.appointment_date) }}</small><strong>{{ formatTime(appointment.appointment_time) }}</strong><span>{{ appointment.service_window || 'No window' }}</span></div>
+      <div class="release-request-summary"><strong>{{ studentName(appointment) }}</strong><span>{{ appointment.student?.student_number }}</span></div>
+      <div class="release-request-document"><small>Document</small><strong>{{ documentName(appointment) }}</strong></div>
+      <div class="release-request-actions"><span class="badge" :class="appointment.document_request?.code_verified_at ? 'approved' : appointment.status">{{ appointment.document_request?.code_verified_at ? 'Verified' : formatStatus(appointment.status) }}</span><button v-if="!appointment.document_request?.code_verified_at" type="button" class="secondary-action" :disabled="resendingId === appointment.document_request_id" @click="resend(appointment)">{{ resendingId === appointment.document_request_id ? 'Sending…' : 'Resend Claim Code' }}</button></div>
+    </article></div>
+    <p v-if="!loading && upcomingTotal > upcoming.length" class="appointment-upcoming-note">Showing the first {{ upcoming.length }} of {{ upcomingTotal }}.</p>
+  </section>
+  </div>
+  </div>
 
   <DocumentRequestDialog v-if="earlyReleaseCandidate" labelledby="early-release-title" :busy="verifying" :close-on-backdrop="false" @cancel="closeEarlyRelease">
     <div class="early-release-confirmation">
@@ -307,31 +353,6 @@ onMounted(refresh)
       <small>Allowing this only verifies the claim code. Use Complete below after handing over the document.</small>
     </div>
   </DocumentRequestDialog>
-
-  <section class="dr-panel appointment-main-table" aria-live="polite">
-    <header class="release-queue-header"><div><p class="page-kicker">{{ formatDate(today()) }}</p><h2>Scheduled Today</h2></div><div class="appointment-heading-actions"><button type="button" class="secondary-action" @click="openAvailability">Configure availability</button><strong class="work-queue-count">{{ appointments.length }}</strong></div></header>
-    <DocumentRequestAppointmentSkeleton v-if="loading" :rows="4" />
-    <p v-else-if="!appointments.length" class="empty">No approved appointments scheduled today. Approved requests appear here on their release date<template v-if="upcomingTotal">; {{ upcomingTotal }} {{ upcomingTotal === 1 ? 'is' : 'are' }} scheduled for later dates below</template>.</p>
-    <TransitionGroup v-else name="appointment-row" tag="div" class="work-queue-list"><article v-for="appointment in appointments" :key="appointment.id" class="release-request-row">
-      <div class="release-request-summary"><strong>{{ studentName(appointment) }}</strong><span>{{ appointment.student?.student_number }}</span><span class="badge" :class="appointment.document_request?.code_verified_at ? 'approved' : appointment.status">{{ appointment.document_request?.code_verified_at ? 'Verified' : formatStatus(appointment.status) }}</span></div>
-      <div class="release-request-document"><small>Document</small><strong>{{ documentName(appointment) }}</strong></div>
-      <div class="release-request-schedule"><small>Appointment</small><strong>{{ formatDate(appointment.appointment_date) }}</strong><span>{{ appointment.service_window || 'Window not assigned' }} · {{ formatTime(appointment.appointment_time) }}</span></div>
-      <div class="release-request-actions"><button v-if="!appointment.document_request?.code_verified_at" class="secondary-action" :disabled="resendingId === appointment.document_request_id" @click="resend(appointment)">{{ resendingId === appointment.document_request_id ? 'Sending…' : 'Resend Claim Code' }}</button><span v-else class="release-verified-copy">Code verified</span></div>
-    </article></TransitionGroup>
-  </section>
-
-  <section class="dr-panel appointment-main-table appointment-upcoming" aria-labelledby="upcoming-releases-title">
-    <header class="release-queue-header"><div><h2 id="upcoming-releases-title">Upcoming releases</h2><p class="appointment-upcoming-note">Approved requests booked after today, earliest first.</p></div><strong class="work-queue-count">{{ upcomingTotal }}</strong></header>
-    <DocumentRequestAppointmentSkeleton v-if="loading" :rows="2" />
-    <p v-else-if="!upcoming.length" class="empty">No approved releases are scheduled after today.</p>
-    <div v-else class="work-queue-list"><article v-for="appointment in upcoming" :key="appointment.id" class="release-request-row">
-      <div class="release-request-summary"><strong>{{ studentName(appointment) }}</strong><span>{{ appointment.student?.student_number }}</span><span class="badge" :class="appointment.document_request?.code_verified_at ? 'approved' : appointment.status">{{ appointment.document_request?.code_verified_at ? 'Verified' : formatStatus(appointment.status) }}</span></div>
-      <div class="release-request-document"><small>Document</small><strong>{{ documentName(appointment) }}</strong></div>
-      <div class="release-request-schedule"><small>Appointment</small><strong>{{ formatDate(appointment.appointment_date) }}</strong><span>{{ appointment.service_window || 'Window not assigned' }} · {{ formatTime(appointment.appointment_time) }}</span></div>
-      <div class="release-request-actions"><button v-if="!appointment.document_request?.code_verified_at" class="secondary-action" :disabled="resendingId === appointment.document_request_id" @click="resend(appointment)">{{ resendingId === appointment.document_request_id ? 'Sending…' : 'Resend Claim Code' }}</button><span v-else class="release-verified-copy">Code verified</span></div>
-    </article></div>
-    <p v-if="!loading && upcomingTotal > upcoming.length" class="appointment-upcoming-note">Showing the first {{ upcoming.length }} of {{ upcomingTotal }}.</p>
-  </section>
 
   <DocumentRequestDialog v-if="availabilityOpen" labelledby="capacity-title" panel-class="capacity-planner-modal" wide :busy="savingCapacity" @cancel="closeAvailability">
     <header class="appointment-details-header"><div><p class="page-kicker">Availability</p><h2 id="capacity-title">Daily Appointment Capacity</h2></div><button class="capacity-close" aria-label="Close daily appointment capacity" @click="closeAvailability">&times;</button></header>
@@ -372,6 +393,7 @@ onMounted(refresh)
       <div v-else class="capacity-state">No appointment availability data for this month.</div>
     </div>
   </DocumentRequestDialog>
+  </div>
 </template>
 
 <style scoped src="./documentRequest.css"></style>
@@ -447,4 +469,85 @@ onMounted(refresh)
 .availability-closure-form input { background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 7px; color: var(--text-primary); font: inherit; min-height: 36px; padding: 6px 9px; }
 @media(max-width: 640px) { .availability-closure-form { grid-template-columns: 1fr; } .appointment-heading-actions { flex-wrap: wrap; justify-content: flex-end; } }
 .appointment-upcoming{margin-top:16px}.appointment-upcoming-note{margin:4px 0 0;color:var(--text-secondary);font-size:.84rem}
+</style>
+
+<style scoped>
+/* Today's Appointments layout. Sized from the content area (container queries), not the window,
+   so it never spills past the edge when the desktop app is narrowed beside the sidebar. */
+.ta-page{container-type:inline-size;display:grid;gap:16px;min-width:0}
+.ta-page > *{min-width:0}
+.ta-page .dr-panel{margin:0;max-width:100%;min-width:0}
+.ta-header-action{background:var(--surface-1);border:1px solid var(--border-strong);border-radius:8px;color:var(--text-primary);cursor:pointer;font:inherit;font-size:.82rem;font-weight:700;min-height:38px;padding:8px 14px;white-space:nowrap}
+.ta-header-action:hover{background:var(--bg-hover);border-color:var(--accent)}
+.ta-header-action:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 36%,transparent);outline-offset:2px}
+
+.ta-stats{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr));margin:0}
+.ta-stats div{background:var(--surface-1);border:1px solid var(--border-color);border-left:3px solid var(--border-strong);border-radius:10px;min-width:0;padding:11px 14px}
+.ta-stats .is-good{border-left-color:var(--success)}
+.ta-stats .is-wait{border-left-color:var(--warning)}
+.ta-stats dt{color:var(--text-muted);font-size:.68rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+.ta-stats dd{color:var(--text-primary);font-size:1.45rem;font-variant-numeric:tabular-nums;font-weight:800;line-height:1.15;margin:4px 0 0}
+
+.ta-workspace{align-items:start;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.ta-queues{display:grid;gap:16px;min-width:0}
+.ta-page .appointment-upcoming{margin-top:0}
+
+/* Claim verification card */
+.ta-page .verification-panel{align-items:stretch;display:grid;gap:14px;grid-template-columns:minmax(0,1fr);padding:18px}
+.ta-page .verification-copy h2{font-size:1.1rem}
+.ta-page .verification-form{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) auto}
+.ta-page .verification-form input{border:1px solid var(--border-strong);border-radius:8px;color:var(--text-primary);font:inherit;font-size:1.25rem;font-weight:800;letter-spacing:.32em;min-height:46px;min-width:0;padding:8px 12px;text-align:center;width:100%}
+.ta-page .verification-form input::placeholder{color:var(--text-muted);opacity:.45}
+.ta-page .verification-form input:focus-visible{border-color:var(--accent);outline:3px solid color-mix(in srgb,var(--accent) 24%,transparent)}
+.ta-page .dr-panel .verification-submit{border-radius:8px;min-height:46px;white-space:nowrap}
+.ta-page .verified-request-details{border-top:1px solid var(--border-color);display:grid;gap:12px;padding-top:14px}
+.ta-verified-flag{color:var(--success);font-size:.72rem;font-weight:800;letter-spacing:.05em;margin:0;text-transform:uppercase}
+.ta-verified-facts{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
+.ta-verified-facts div{background:var(--surface-2);border-radius:8px;min-width:0;padding:8px 10px}
+.ta-verified-facts dt{color:var(--text-muted);font-size:.66rem;font-weight:800;text-transform:uppercase}
+.ta-verified-facts dd{color:var(--text-primary);font-size:.84rem;font-weight:700;margin:3px 0 0;overflow-wrap:anywhere}
+.ta-page .ta-reason{color:var(--text-secondary);display:grid;font-size:.78rem;font-weight:700;gap:6px}
+.ta-reason small{color:var(--text-muted);font-weight:500}
+.ta-reason textarea{background:var(--bg-input);border:1px solid var(--border-color);border-radius:8px;color:var(--text-primary);font:inherit;min-height:60px;padding:8px 10px;resize:vertical;width:100%}
+.ta-verified-actions{display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+.ta-page .dr-panel .ta-verified-actions button{border-radius:8px;min-height:42px}
+.ta-page .dr-panel .ta-verified-actions .danger-action{background:var(--danger-bg);border:1px solid color-mix(in srgb,var(--danger) 40%,var(--border-color));color:var(--danger)}
+.ta-page .dr-panel .ta-verified-actions .primary-action{background:var(--accent);color:var(--text-on-accent)}
+
+/* Queue panels and rows */
+.ta-page .appointment-main-table{min-height:0;padding:18px}
+.ta-page .release-queue-header{align-items:center;background:transparent;margin:0}
+.ta-page .release-queue-header h2{font-size:1.05rem;margin:2px 0 0}
+.ta-page .appointment-main-table .work-queue-list{border-top:0;display:grid;gap:8px;margin:0;padding:12px 0 0}
+.ta-page .release-request-row{align-items:center;border-bottom-width:1px;display:grid;gap:14px;grid-template-columns:96px minmax(0,1.2fr) minmax(0,1fr) auto;min-height:0;padding:12px 14px}
+.ta-page .release-request-row.is-verified{border-left-color:var(--success)}
+.ta-page .release-request-schedule{border-right:1px solid var(--border-color);gap:2px;padding-right:12px}
+.ta-page .release-request-schedule > strong{font-size:.98rem;font-variant-numeric:tabular-nums}
+.ta-page .release-request-schedule > small{color:var(--text-secondary);font-size:.7rem;font-weight:700}
+.ta-page .release-request-summary{gap:2px}
+.ta-page .release-request-actions{align-items:center;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;min-width:0}
+.ta-page .release-request-actions .badge{margin:0}
+.ta-page .dr-panel .release-request-actions .secondary-action{border-radius:8px;font-size:.78rem;min-height:34px;padding:6px 11px}
+.ta-page .ta-empty{background:var(--surface-2);border:1px dashed var(--border-strong);border-radius:10px;line-height:1.5;margin:12px 0 0;padding:16px}
+
+/* Wide: verification card beside the queues. */
+@container (min-width: 1040px){
+  .ta-workspace{grid-template-columns:340px minmax(0,1fr)}
+  .ta-page .verification-panel{position:sticky;top:12px}
+  .ta-page .verification-form{grid-template-columns:minmax(0,1fr)}
+}
+/* Medium: rows drop the document into a second line. */
+@container (max-width: 760px){
+  .ta-page .release-request-row{grid-template-columns:88px minmax(0,1fr)}
+  .ta-page .release-request-document,.ta-page .release-request-actions{grid-column:2}
+  .ta-page .release-request-actions{justify-content:flex-start}
+  .ta-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* Narrow: everything stacks. */
+@container (max-width: 460px){
+  .ta-page .release-request-row{grid-template-columns:minmax(0,1fr)}
+  .ta-page .release-request-document,.ta-page .release-request-actions{grid-column:1}
+  .ta-page .release-request-schedule{border-bottom:1px solid var(--border-color);border-right:0;padding:0 0 8px}
+  .ta-page .verification-form,.ta-verified-facts,.ta-verified-actions{grid-template-columns:minmax(0,1fr)}
+}
 </style>

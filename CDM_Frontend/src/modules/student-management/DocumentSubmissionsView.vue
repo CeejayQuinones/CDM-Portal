@@ -372,5 +372,24 @@ onBeforeUnmount(() => {
   .submission-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .filter-search { grid-column: 1 / -1; }
 }
+/* Page-width breakpoints: the desktop sidebar makes the page far narrower than the window. */
+.submissions-page { container: submissions / inline-size; min-width: 0; }
+.submissions-header { flex-wrap: wrap; }
+.submission-table-wrap .cell-open { background: var(--ledger-sheet, #fffdf8); box-shadow: -10px 0 12px -12px rgb(0 0 0 / 40%); position: sticky; right: 0; }
+.submission-table thead th:last-child { background: var(--ledger-sheet, #fffdf8); position: sticky; right: 0; }
+@container submissions (max-width: 1240px) {
+  .submission-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .filter-search { grid-column: 1 / -1; }
+  .submissions-page .clear-filters { justify-self: start; }
+}
+@container submissions (max-width: 900px) {
+  .submission-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container submissions (max-width: 620px) {
+  .submission-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container submissions (max-width: 400px) {
+  .submission-tiles, .submission-filters { grid-template-columns: minmax(0, 1fr); }
+}
 @media (prefers-reduced-motion: reduce) { .submission-tile { transition: none; } }
 </style>

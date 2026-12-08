@@ -11,6 +11,7 @@ use App\Models\Enrollment\EnrollmentPeriod;
 use App\Models\Role;
 use App\Models\Semester;
 use App\Services\Enrollment\EnrollmentAccess;
+use App\Services\Enrollment\EnrollmentPhysicalDocumentService;
 use App\Services\Enrollment\EnrollmentWorkflowService;
 use App\Services\Enrollment\EnrollmentYearLevelReview;
 use Illuminate\Http\Request;
@@ -149,7 +150,12 @@ class EnrollmentWorkflowController extends Controller
             $a->setAttribute('personal_details', $this->workflow->personalDetailsFor($a));
         }
 
-        return $this->ok(['application' => $a, 'requirements' => $this->workflow->requirements($a), 'year_level_review' => $this->yearLevels->review($a)]);
+        // Applicants see their hand-in schedule and checklist; only staff see the filing location.
+        $physical = app(EnrollmentPhysicalDocumentService::class);
+        $staff = in_array($r->user()->fresh('role')->role?->role_name, [Role::ADMIN, Role::REGISTRAR_STAFF], true);
+
+        return $this->ok(['application' => $a, 'requirements' => $this->workflow->requirements($a), 'year_level_review' => $this->yearLevels->review($a),
+            'physical_documents' => $staff ? $physical->forStaff($a) : $physical->forApplicant($a)]);
     }
 
     public function action(Request $r, int $id, string $action)

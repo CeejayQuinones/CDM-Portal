@@ -90,6 +90,11 @@ const finalizationBlockers = computed(() => {
   else if (subjectLoadChanged.value) blockers.push('Save the changed subject load before finalization.')
   if (!application.section_id) blockers.push('Choose a section and click Assign section.')
   else if (sectionChanged.value) blockers.push('Click Assign section to save the selected section, or restore the assigned section.')
+  // First-time applicants become Students only after their original documents are received and filed.
+  const originals = data.value?.physical_documents
+  if (originals && originals.status !== 'completed') blockers.push(originals.status === 'scheduled'
+    ? 'Receive the original documents at the hand-in (Enrollment › Original Documents) and mark them complete.'
+    : 'Put the applicant on an original-document hand-in schedule (Enrollment › Original Documents).')
   return blockers
 })
 const canFinalize = computed(() => Boolean(staff.value && !busy.value && data.value?.application.status === 'approved' && finalizationBlockers.value.length === 0))

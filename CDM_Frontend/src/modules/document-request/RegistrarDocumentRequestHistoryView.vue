@@ -526,3 +526,26 @@ watch(
 </template>
 
 <style scoped src="./documentRequest.css"></style>
+<style scoped>
+/* Narrow windows: filters wrap to the panel width, and the View action stays pinned on the right. */
+.history-filter-panel{container-type:inline-size}
+.history-filter-panel .history-filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+.history-filter-panel .history-search-field{grid-column:1 / -1}
+.history-filter-panel .history-filter-row .history-apply-button,.history-filter-panel .history-filter-row .history-reset-button{justify-self:stretch}
+@container (min-width: 620px){
+  .history-filter-panel .history-filter-row{grid-template-columns:repeat(3,minmax(0,1fr)) auto auto}
+}
+@container (min-width: 1000px){
+  .history-filter-panel .history-filter-row{grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr)) auto auto}
+  .history-filter-panel .history-search-field{grid-column:auto}
+}
+@container (max-width: 380px){
+  .history-filter-panel .history-filter-row{grid-template-columns:minmax(0,1fr)}
+}
+.history-records-panel{min-width:0;overflow:hidden}
+.history-records-table{min-width:860px}
+.history-records-table th:last-child,.history-records-table td:last-child{background:inherit;box-shadow:-10px 0 12px -12px rgb(0 0 0 / 45%);position:sticky;right:0;z-index:1}
+.history-records-table th:last-child{background:var(--bg-surface-alt)}
+.history-records-table tbody tr td:last-child{background:var(--bg-surface)}
+.history-records-table tbody tr:hover td:last-child{background:var(--bg-hover)}
+</style>

@@ -31,6 +31,7 @@ class EnrollmentAcademicService
         private EnrollmentYearLevelReview $yearLevels,
         private StudentRecordAuditWriter $studentAudit,
         private EnrollmentTeachingPlacementService $placements,
+        private EnrollmentPhysicalDocumentService $physical,
     ) {}
 
     public function application(User $user, int $id): EnrollmentApplication
@@ -178,6 +179,8 @@ class EnrollmentAcademicService
                     (int) $subject->year_level === (int) $section->year_level
                         ? $assignments->get($subject->id)
                         : $crossYearAssignments->get((int) ($placements[$subject->id] ?? 0))));
+                // First-time applicants become Students only after handing in their original documents.
+                $physical = $student ? null : $this->physical->assertComplete($a);
                 if (! $student) {
                     abort_unless($owner->role?->role_name === Role::GUEST && $owner->profile, 409, 'The admitted Guest identity needs review.');
                     abort_if(Student::where('user_id', $owner->id)->orWhere('user_profile_id', $owner->profile->id)->lockForUpdate()->exists(), 409, 'A Student identity already exists for this account.');
@@ -199,6 +202,9 @@ class EnrollmentAcademicService
                         ->update(['superseded_at' => now()]);
                 }
                 $this->documentBoundary->verifyForStudentRecords($a, $student);
+                if ($physical) {
+                    $this->physical->applyToStudent($actor, $physical, $student);
+                }
                 $e = Enrollment::create(['student_id' => $student->id, 'section_id' => $section->id, 'academic_year_id' => $a->academic_year_id, 'semester_id' => $a->semester_id, 'enrollment_date' => now()->toDateString(), 'status' => 'enrolled']);
                 $rows = $load->map(function ($subject) use ($e, $section, $assignments, $crossYearAssignments, $placements): array {
                     $assignment = (int) $subject->year_level === (int) $section->year_level

@@ -19,6 +19,7 @@ use App\Services\AccountProvisioningService;
 use App\Services\Enrollment\EnrollmentAcademicService;
 use App\Services\Enrollment\EnrollmentAccess;
 use App\Services\Enrollment\EnrollmentOvrfService;
+use App\Services\Enrollment\EnrollmentPhysicalDocumentService;
 use App\Services\Enrollment\EnrollmentSchedulingService;
 use App\Services\Enrollment\BackSubjectRegistry;
 use App\Services\Enrollment\EnrollmentSchedulePublication;
@@ -431,7 +432,8 @@ class EnrollmentAcademicController extends Controller
             return $subject + ['schedule_status' => $scheduled ? 'scheduled' : 'pending'];
         })->all();
 
-        return $this->ok(['application' => $a, 'load' => $load, 'sections' => $sections, 'total_units' => $a->subjects->sum('units')]);
+        return $this->ok(['application' => $a, 'load' => $load, 'sections' => $sections, 'total_units' => $a->subjects->sum('units'),
+            'physical_documents' => $staffView ? app(EnrollmentPhysicalDocumentService::class)->forStaff($a) : app(EnrollmentPhysicalDocumentService::class)->forApplicant($a)]);
     }
 
     public function change(Request $r, int $id, string $action)

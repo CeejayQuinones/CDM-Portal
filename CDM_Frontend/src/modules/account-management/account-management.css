@@ -168,3 +168,41 @@
 @media (prefers-reduced-motion: reduce) {
   .account-table-wrap tbody tr { transition: none; }
 }
+
+/* Page-width breakpoints. The desktop sidebar makes the page much narrower than the window,
+   so the window-based rules above can leave the table clipped; these follow the page itself. */
+.account-management-page { container: accounts / inline-size; }
+.account-table-wrap { overflow-x: auto; }
+.account-table-wrap :is(th, td):last-child { position: sticky; right: 0; z-index: 1; background: var(--cdm-surface); box-shadow: -10px 0 12px -12px rgb(0 0 0 / 40%); }
+.account-table-wrap thead tr, .account-table-wrap thead :is(th):last-child { background: inherit; }
+@container accounts (max-width: 1000px) {
+  .account-filter { grid-template-columns: minmax(220px, 2fr) minmax(140px, 1fr) auto; }
+  .account-filter:not(.registrar-filter) .filter-actions { grid-column: 1 / -1; justify-content: flex-end; }
+  .account-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .account-table-wrap table { min-width: 860px; }
+}
+@container accounts (max-width: 720px) {
+  .account-filter, .account-filter.registrar-filter { grid-template-columns: 1fr 1fr; }
+  .account-search { grid-column: 1 / -1; }
+  .filter-actions { justify-content: flex-end; }
+  .account-table-wrap { overflow: visible; border: 0; background: transparent; box-shadow: none; }
+  .directory-heading { border: 1px solid var(--cdm-border); border-radius: 13px; background: var(--cdm-surface); }
+  .account-table-wrap table, .account-table-wrap tbody { display: block; min-width: 0; }
+  .account-table-wrap thead { display: none; }
+  .account-table-wrap tbody { display: grid; gap: 10px; margin-top: 10px; }
+  .account-table-wrap tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--cdm-border); border-radius: 13px; background: var(--cdm-surface); box-shadow: var(--cdm-shadow-sm); }
+  .account-table-wrap th, .account-table-wrap td { display: block; padding: 10px 12px; border-bottom: 0; }
+  .account-table-wrap :is(th, td):last-child { position: static; box-shadow: none; background: transparent; }
+  .account-table-wrap td::before { display: block; margin-bottom: 4px; color: var(--cdm-text-muted); content: attr(data-label); font-size: 11.5px; font-weight: 800; text-transform: uppercase; }
+  .account-table-wrap td:first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--cdm-border); }
+  .account-actions { justify-content: flex-start; flex-wrap: wrap; }
+  .account-pagination { margin-top: 10px; border: 1px solid var(--cdm-border); border-radius: 12px; }
+}
+@container accounts (max-width: 520px) {
+  .account-overview, .account-filter, .account-filter.registrar-filter { grid-template-columns: 1fr; }
+  .account-search { grid-column: auto; }
+  .filter-actions { justify-content: stretch; }
+  .account-table-wrap tr { grid-template-columns: 1fr; }
+  .account-table-wrap td:first-child { grid-column: auto; }
+  .directory-heading { align-items: flex-start; }
+}

@@ -97,6 +97,8 @@ class EnrollmentAcademicTest extends TestCase
                 ['version' => $application->version, 'notes' => 'First-time review.'],
             );
         }
+        // First-time applicants become Students only after handing in their original documents.
+        \Tests\Support\OriginalDocumentHandIn::complete($this->f['registrar'], $application->id);
 
         return [$case, $application];
     }
@@ -505,6 +507,8 @@ class EnrollmentAcademicTest extends TestCase
         $this->assertDatabaseCount('student_documents', 0);
         $this->assertSame($this->f['registrar']->id, $application->documents_verified_by);
         $this->assertNotNull($application->documents_verified_at);
+        // The originals of the same two documents are handed in and filed.
+        \Tests\Support\OriginalDocumentHandIn::complete($this->f['registrar'], $application->id, [$supported->id, $unsupported->id]);
 
         Sanctum::actingAs($this->f['registrar']);
         $this->prepareApplication($application->id);

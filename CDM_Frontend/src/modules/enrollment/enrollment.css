@@ -836,3 +836,14 @@ html.website-ui-2-client .enrollment-workspace .enrollment-reference-document > 
 /* Back subject (retake) marker shared by schedules, rosters and the Registrar workbench. */
 .en-back-tag { display:inline-flex; align-items:center; width:max-content; max-width:100%; margin:4px 0; padding:2px 9px; border:1px solid color-mix(in srgb, var(--warning,#765300) 45%, transparent); border-radius:999px; background:color-mix(in srgb, var(--warning,#765300) 12%, transparent); color:var(--warning,#765300); font-size:11px; font-weight:700; line-height:1.5; white-space:nowrap; }
 @media print { .en-back-tag { border-color:#777; background:none; color:#000; } }
+
+/* Original documents: first-time applicants see when and where to hand in their originals, and what was received. */
+.enrollment-originals { display: grid; gap: 10px; border-left: 4px solid var(--website-gold, #d4a017); }
+.enrollment-originals[data-status='completed'] { border-left-color: var(--website-emerald, #059669); }
+.enrollment-originals > small { color: var(--website-muted, #5d6f67); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.enrollment-originals h2 { margin: 0; }
+.enrollment-originals-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.enrollment-originals-list li { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--website-ink, #13231d) 5%, transparent); }
+.enrollment-originals-list li > span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: color-mix(in srgb, var(--website-gold, #d4a017) 25%, transparent); font-weight: 800; }
+.enrollment-originals-list li.received > span { background: var(--website-emerald, #059669); color: #fff; }
+.enrollment-originals-list small { color: var(--website-muted, #5d6f67); }
