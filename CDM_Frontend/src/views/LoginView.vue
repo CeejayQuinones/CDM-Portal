@@ -13,6 +13,7 @@ import { clientPlatform } from '../config/clientPlatform'
 import { portalSealUrl as logoUrl } from '../config/portalSeal'
 import { takeSignOutReason } from '../services/sessionActivity'
 import { forgetRememberedAccount, readRememberedAccount, rememberAccount } from '../utils/rememberedAccount'
+import { biometricStatus, forgetBiometricSignIn, markBiometricOffer, readRememberedDevice, unlockDeviceKey } from '../services/biometricSignIn'
 import desktopSealUrl from '../assets/styles/images/display/cdm_logo.webp'
 import desktopBuildingUrl from '../assets/styles/images/display/CDM-bdng.webp'
 
@@ -63,7 +64,38 @@ const setLoginLoading = (loading) => {
   if (viewActive) isLoading.value = loading
 }
 
+// Android: a phone trusted for fingerprint sign-in shows a fingerprint button above the form.
+const biometricDevice = ref(clientPlatform === 'mobile' ? readRememberedDevice() : null)
+const biometricReady = ref(false)
+const biometricBusy = ref(false)
+if (biometricDevice.value) biometricStatus().then(({ available }) => { if (viewActive) biometricReady.value = available })
+
+const signInWithFingerprint = async () => {
+  if (isLoading.value || biometricBusy.value) return
+  formError.value = ''
+  biometricBusy.value = true
+  try {
+    const deviceKey = await unlockDeviceKey()
+    await authStore.signInWithDevice(deviceKey)
+    await navigateAfterAuthentication()
+  } catch (error) {
+    if (!viewActive) return
+    // The server refused the key (phone removed, password changed, unused 90 days): stop offering it.
+    if (error.forgotten || error.response?.status === 401) {
+      await forgetBiometricSignIn()
+      biometricDevice.value = null
+    }
+    if (!error.cancelled) {
+      formError.value = error.response?.data?.message || error.message || 'Fingerprint sign-in failed. Sign in with your password.'
+    }
+  } finally {
+    if (viewActive) biometricBusy.value = false
+  }
+}
+
 const navigateAfterAuthentication = async () => {
+  // The app shell then offers fingerprint sign-in once, if this phone can use it.
+  if (clientPlatform === 'mobile') markBiometricOffer()
   if (viewActive && clientPlatform === 'web') showPostLoginLoading.value = true
   try {
     const destination = typeof route.query.redirect === 'string' ? route.query.redirect : dashboardForRole(authStore.currentRole)
@@ -362,6 +394,16 @@ const registrationComplete = () => {
       <form v-else novalidate @submit.prevent="submit">
         <p v-if="signOutNotice && !formError" class="app-login-banner" role="status">{{ signOutNotice }}</p>
         <p v-if="formError" class="app-login-banner error" role="alert">{{ formError }}</p>
+        <template v-if="biometricReady && biometricDevice">
+          <div class="app-login-biometric">
+            <button type="button" class="app-login-fingerprint" :class="{ busy: biometricBusy }" :disabled="isLoading || biometricBusy" aria-label="Sign in with fingerprint" @click="signInWithFingerprint">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4M14 13.12c0 2.38 0 6.38-1 8.88M17.29 21.02c.12-.6.43-2.3.5-3.02M2 12a10 10 0 0 1 18-6M2 16h.01M21.8 16c.2-2 .131-5.354 0-6M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2M8.65 22c.21-.66.45-1.32.57-2M9 6.8a6 6 0 0 1 9 5.2v2" /></svg>
+            </button>
+            <strong>{{ biometricBusy ? 'Signing in…' : 'Sign in with fingerprint' }}</strong>
+            <span>as {{ biometricDevice.username }}</span>
+          </div>
+          <div class="app-login-or" aria-hidden="true"><span>or use your password</span></div>
+        </template>
         <p v-if="rememberedAccount" class="app-login-remembered">
           <span>Signing in as <strong>{{ rememberedAccount.username }}</strong></span>
           <button type="button" @click="useAnotherAccount">Not you?</button>

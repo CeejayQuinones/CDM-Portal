@@ -544,8 +544,10 @@ watch(
 }
 .history-records-panel{min-width:0;overflow:hidden}
 .history-records-table{min-width:860px}
-.history-records-table th:last-child,.history-records-table td:last-child{background:inherit;box-shadow:-10px 0 12px -12px rgb(0 0 0 / 45%);position:sticky;right:0;z-index:1}
+.history-records-table th:last-child,.history-records-table td:last-child{background:inherit;position:sticky;right:0;z-index:1}
 .history-records-table th:last-child{background:var(--bg-surface-alt)}
 .history-records-table tbody tr td:last-child{background:var(--bg-surface)}
 .history-records-table tbody tr:hover td:last-child{background:var(--bg-hover)}
+html.cdm-desktop-client .history-records-table :is(th,td):last-child{background:var(--ledger-sheet)}
+html.cdm-desktop-client .history-records-table tbody tr:hover td:last-child{background:color-mix(in srgb,var(--ledger-green-soft) 45%,var(--ledger-sheet))}
 </style>

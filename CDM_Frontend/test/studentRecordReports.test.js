@@ -47,3 +47,17 @@ test('print, dark theme, and responsive rules keep reports usable in Electron si
   assert.match(view, /@media\(max-width:700px\)/)
   assert.match(view, /More filters/)
 })
+
+test('Document Request Summary has its own filters, columns, and labelled bar lists', () => {
+  assert.match(view, /'document-requests'/)
+  assert.match(view, /Document Request Summary/)
+  assert.match(view, /v-model="filters\.request_status"/)
+  assert.match(view, /v-model="filters\.document_type_id"/)
+  assert.match(view, /<label v-if="!usesDates"><span>Academic year<\/span>/)
+  assert.match(view, /<th>Days to release<\/th>/)
+  assert.match(view, /aria-label="Document request trends"/)
+  // Every bar also shows its value as text, so nothing relies on bar length alone.
+  assert.match(view, /<strong>\{\{ month\.total \}\}<\/strong>/)
+  assert.match(view, /<strong>\{\{ item\.total \}\}<\/strong>/)
+  assert.match(view, /completed: 'Released'/)
+})

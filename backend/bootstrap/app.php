@@ -10,6 +10,7 @@ use App\Http\Middleware\EnsureRegistrarOrAdminRole;
 use App\Http\Middleware\EnsureRegistrarStaffRole;
 use App\Http\Middleware\EnsureStudentRole;
 use App\Http\Middleware\RequireStepUpAuthentication;
+use App\Services\Monitoring\ErrorMonitor;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -47,6 +48,23 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Unexpected server errors also go to the Admin "System health" page. Laravel already skips
+        // expected ones (validation, 4xx, sign-in); normal logging still happens after this.
+        $exceptions->report(function (Throwable $exception): void {
+            if (! config('services.error_monitor.enabled')) {
+                return;
+            }
+            // Queue workers and scheduled commands have no routed request.
+            $request = app()->bound('request') && request()->route() !== null ? request() : null;
+            $userId = null;
+            try {
+                $userId = $request?->user()?->getAuthIdentifier();
+            } catch (Throwable) {
+                // The user lookup may be what failed.
+            }
+            app(ErrorMonitor::class)->recordServerException($exception, is_int($userId) ? $userId : null, $request ? '/'.ltrim($request->path(), '/') : 'console');
+        });
+
         $exceptions->render(function (ClientPlatformException $exception, Request $request) {
             if (! $request->is('api/*')) {
                 return null;

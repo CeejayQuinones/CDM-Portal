@@ -92,6 +92,15 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(3)->by($field($request, 'challenge_id')),
             Limit::perMinute(30)->by($ip($request)),
         ]);
+        // Device keys are 64 random characters, so guessing is hopeless; these limits only stop floods.
+        RateLimiter::for('device-sign-in', fn (Request $request) => [
+            Limit::perMinute(10)->by('device|'.strtok($field($request, 'device_key'), '.')),
+            Limit::perMinute(30)->by($ip($request)),
+        ]);
+        RateLimiter::for('client-errors', fn (Request $request) => [
+            Limit::perMinute(10)->by('client-errors|'.$ip($request)),
+            Limit::perHour(120)->by('client-errors-hour|'.$ip($request)),
+        ]);
         RateLimiter::for('google-exchange', fn (Request $request) => Limit::perMinute(30)->by($ip($request)));
         RateLimiter::for('register', fn (Request $request) => [
             Limit::perMinute(5)->by($field($request, 'email')),

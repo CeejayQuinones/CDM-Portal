@@ -14,6 +14,7 @@ import {
 
 const AUTH_STORAGE_KEY = 'cdm_portal_auth'
 const LOGIN_CHALLENGE_STORAGE_KEY = 'cdm_portal_login_challenge'
+export const SIGNING_OUT_EVENT = 'cdm:signing-out'
 
 // Website sign-ins expire after inactivity; the desktop app keeps only the server's token lifetime.
 const usesIdleTimeout = clientPlatform === 'web'
@@ -180,6 +181,15 @@ export const useAuthStore = defineStore('auth', () => {
     return data.data.user
   }
 
+  // Android fingerprint sign-in: the phone's device key (released by the fingerprint) replaces
+  // password + email code. See services/biometricSignIn.js.
+  const signInWithDevice = async (deviceKey) => {
+    setPendingLoginChallenge(null)
+    const { data } = await apiClient.post('/auth/devices/sign-in', { device_key: deviceKey })
+    startSession(data.data)
+    return data.data.user
+  }
+
   const verifyLoginOtp = async (code) => {
     if (!pendingLoginChallenge.value?.challenge_id) throw new Error('The login verification session has expired.')
     const { data } = await apiClient.post('/auth/login/otp/verify', {
@@ -247,6 +257,8 @@ export const useAuthStore = defineStore('auth', () => {
   const logout = async () => {
     const sessionToken = token.value
     clearAuth()
+    // Lets the Android push service remove this phone for the account that is signing out.
+    if (sessionToken && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(SIGNING_OUT_EVENT, { detail: { sessionToken } }))
     if (sessionToken) {
       apiClient.post('/logout', null, { headers: { Authorization: `Bearer ${sessionToken}` }, timeout: 8000 }).catch(() => {})
     }
@@ -292,6 +304,7 @@ export const useAuthStore = defineStore('auth', () => {
     pendingLoginChallenge,
     login,
     exchangeGoogleCode,
+    signInWithDevice,
     verifyLoginOtp,
     resendLoginOtp,
     cancelLoginOtp,

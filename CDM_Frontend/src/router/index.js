@@ -17,6 +17,7 @@ const RoleDashboardView = () => import('../views/RoleDashboardView.vue')
 const StudentDashboardView = () => import('../modules/dashboard/StudentDashboardView.vue')
 const ProfessorDashboardView = () => import('../modules/dashboard/ProfessorDashboardView.vue')
 const AdminDashboardView = () => import('../modules/dashboard/AdminDashboardView.vue')
+const AdminSystemHealthView = () => import('../modules/dashboard/AdminSystemHealthView.vue')
 const SettingsView = () => import('../views/SettingsView.vue')
 const EnrollmentAcademicView = () => import('../modules/enrollment/EnrollmentAcademicView.vue')
 const EnrollmentSubjectManagement = () => import('../modules/enrollment/EnrollmentSubjectManagement.vue')
@@ -160,6 +161,7 @@ const routes = [
           roles: ROUTE_ROLES['admin-dashboard'],
         },
       }),
+      protectedRoute({ path: 'admin/system-health', name: 'system-health', component: AdminSystemHealthView, meta: { title: 'System Health', roles: ROUTE_ROLES['system-health'], platforms: ['desktop'] } }),
       protectedRoute({ path: 'admin/registrars', name: 'registrar-management', component: AccountProvisioningView, meta: { title: 'Registrar Management', roles: ROUTE_ROLES['registrar-management'] } }),
       protectedRoute({ path: 'registrar/professors', name: 'professor-management', component: AccountProvisioningView, meta: { title: 'Professor Management', roles: ROUTE_ROLES['professor-management'] } }),
       protectedRoute({ path: 'campus-notices', name: 'campus-notices', component: CampusNoticesView, meta: { title: 'Campus Notices', roles: ROUTE_ROLES['campus-notices'] } }),

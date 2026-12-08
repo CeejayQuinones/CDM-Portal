@@ -10,11 +10,13 @@ import { performanceMonitor } from './services/performance/performanceMonitor'
 import { bootstrapPortalAppearance } from './composables/useStudentTheme'
 import { clientPlatform } from './config/clientPlatform'
 import { useAuthStore } from './stores/authStore'
+import { installErrorReporting } from './services/errorReporting'
 
 bootstrapPortalAppearance()
 document.documentElement.classList.toggle('cdm-desktop-client', clientPlatform === 'desktop')
 document.documentElement.classList.toggle('cdm-mobile-client', clientPlatform === 'mobile')
 const app = createApp(App)
+installErrorReporting(app)
 
 app.use(createPinia())
 app.use(router)

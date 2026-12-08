@@ -41,6 +41,10 @@ use App\Http\Controllers\Api\StudentRecordRequirementController;
 use App\Http\Controllers\Api\LegacyMigrationUploadController;
 use App\Http\Controllers\Api\StudentRosterImportController;
 use App\Http\Controllers\Api\StudentSettingsController;
+use App\Http\Controllers\Api\ClientErrorController;
+use App\Http\Controllers\Api\PushTokenController;
+use App\Http\Controllers\Api\SystemHealthController;
+use App\Http\Controllers\Api\TrustedDeviceController;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Middleware\EnrollmentBoundary;
 use Illuminate\Support\Facades\Route;
@@ -49,6 +53,8 @@ Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:lo
 Route::post('/auth/login/otp/verify', [AuthController::class, 'verifyLoginOtp'])->middleware('throttle:login-otp-verify');
 Route::post('/auth/login/otp/resend', [AuthController::class, 'resendLoginOtp'])->middleware('throttle:login-otp-resend');
 Route::post('/auth/google/exchange', [GoogleAuthController::class, 'exchange'])->middleware('throttle:google-exchange');
+Route::post('/auth/devices/sign-in', [TrustedDeviceController::class, 'signIn'])->middleware('throttle:device-sign-in');
+Route::post('/client-errors', [ClientErrorController::class, 'store'])->middleware('throttle:client-errors');
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register');
 Route::post('/registration/email-verification/send', [AuthController::class, 'sendEmailVerification'])
     ->middleware('throttle:email-verification-send');
@@ -66,6 +72,9 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
         Route::post('/registrars', [AccountProvisioningController::class, 'storeRegistrar']);
         Route::put('/registrars/{registrarStaff}', [AccountProvisioningController::class, 'updateRegistrar']);
         Route::patch('/registrars/{registrarStaff}/status', [AccountProvisioningController::class, 'registrarStatus']);
+        Route::get('/system-health/errors', [SystemHealthController::class, 'index']);
+        Route::patch('/system-health/errors/{event}/resolve', [SystemHealthController::class, 'resolve'])->whereNumber('event');
+        Route::patch('/system-health/errors/{event}/reopen', [SystemHealthController::class, 'reopen'])->whereNumber('event');
     });
     Route::prefix('registrar')->middleware('role.registrar-staff')->group(function (): void {
         Route::get('/legacy-migration/batches', [LegacyMigrationReviewController::class, 'index']);
@@ -251,6 +260,11 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/change-password', [AuthController::class, 'changePassword']);
+    Route::get('/auth/devices', [TrustedDeviceController::class, 'index']);
+    Route::post('/auth/devices', [TrustedDeviceController::class, 'store'])->middleware('throttle:10,1');
+    Route::delete('/auth/devices/{device}', [TrustedDeviceController::class, 'destroy'])->whereUuid('device');
+    Route::post('/push/tokens', [PushTokenController::class, 'store'])->middleware('throttle:20,1');
+    Route::delete('/push/tokens', [PushTokenController::class, 'destroy'])->middleware('throttle:20,1');
     Route::post('/step-up/verify', [StepUpAuthenticationController::class, 'verify'])
         ->middleware('throttle:5,1');
 

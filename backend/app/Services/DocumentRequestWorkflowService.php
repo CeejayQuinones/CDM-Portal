@@ -10,6 +10,7 @@ use App\Models\AppointmentWindowCapacity;
 use App\Models\AppointmentWindowDefault;
 use App\Models\DocumentRequest;
 use App\Models\RegistrarStaff;
+use App\Services\Push\PushNotificationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -28,6 +29,7 @@ class DocumentRequestWorkflowService
     public function __construct(
         private readonly AppointmentAvailabilityService $availability,
         private readonly RegistrarWindowService $windows,
+        private readonly PushNotificationService $push,
     ) {}
 
     public function assignDate(DocumentRequest $request, RegistrarStaff $staff, string $date, ?string $serviceWindow = null): DocumentRequest
@@ -114,6 +116,13 @@ class DocumentRequestWorkflowService
         } catch (\Throwable $exception) {
             Log::warning('Document approval email delivery failed.', ['document_request_id' => $approved->id, 'exception' => $exception::class]);
         }
+        $this->push->toUser(
+            $approved->student?->user_id,
+            $approved->documentType->document_name.' approved',
+            'Claim it on '.$approved->activeAppointment?->appointment_date?->format('l, F j').'. Open CDM Portal for the details.',
+            ['route' => 'student-document-requests'],
+            PushNotificationService::DOCUMENT_UPDATES,
+        );
 
         return ['request' => $approved, 'email_delivered' => $delivered];
     }
@@ -207,6 +216,7 @@ class DocumentRequestWorkflowService
             Appointment::query()->where('document_request_id', $locked->id)->whereIn('status', ['pending', 'confirmed'])->lockForUpdate()->get()->each->update(['status' => 'cancelled', 'cancelled_at' => now(), 'active_slot_key' => null, 'remarks' => $reason]);
             $locked->update(['status' => 'rejected', 'registrar_staff_id' => $staff->id, 'rejected_at' => now(), 'remarks' => $reason, 'verification_code_lookup' => null, 'verification_code_hash' => null]);
             $this->audit($locked, $staff, 'pending', 'rejected', 'rejected', $reason);
+            $this->push->toUser($locked->student()->value('user_id'), $locked->documentType()->value('document_name').' request not approved', $reason, ['route' => 'student-document-requests'], PushNotificationService::DOCUMENT_UPDATES);
 
             return $locked->fresh(['documentType', 'student.user.profile', 'latestAppointment']);
         });

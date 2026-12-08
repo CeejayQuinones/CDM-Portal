@@ -5,6 +5,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch } fro
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import CDMBuddy from '../components/CDMBuddy.vue'
 import StepUpAuthModal from '../components/StepUpAuthModal.vue'
+import BiometricOfferSheet from '../components/BiometricOfferSheet.vue'
+import { startPushNotifications } from '../services/pushNotifications'
 import WebsiteNotificationBell from '../components/website/WebsiteNotificationBell.vue'
 import WebsiteUserAvatar from '../components/website/WebsiteUserAvatar.vue'
 import { WEBSITE_NAVIGATION_LAYOUT_EVENT } from '../composables/useWebsiteNavigation'
@@ -151,6 +153,8 @@ const removeEnd = router.afterEach(stopLoading)
 const removeError = router.onError(stopLoading)
 
 onMounted(() => {
+  // Off unless the app was built with Firebase (VITE_PUSH_ENABLED); see services/pushNotifications.js.
+  startPushNotifications(router)
   // The page styles shared with the Website key off these classes.
   document.documentElement.classList.add('website-ui-2-client', 'website-academic-client', 'cdm-app-shell')
   window.addEventListener('keydown', handleEscape)
@@ -175,6 +179,7 @@ onBeforeUnmount(() => {
   <div class="website-ui-2-shell website-academic-shell app-shell-android">
     <div v-if="routeLoading" class="app-progress" role="progressbar" aria-label="Opening page"><span></span></div>
     <StepUpAuthModal />
+    <BiometricOfferSheet />
 
     <header class="app-bar" :class="{ scrolled }" data-website-topbar="true">
       <div class="app-bar-row">

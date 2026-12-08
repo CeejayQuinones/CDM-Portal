@@ -55,7 +55,8 @@ onlineApiClient.interceptors.response.use(
       error.response?.data,
     )
     // A background sign-out reporting an already-ended token must not end a newer session.
-    if (error.response?.status === 401 && !error.config?.url?.includes('/login') && !error.config?.url?.endsWith('/logout')) {
+    // A refused fingerprint device key is a failed sign-in, not an ended session.
+    if (error.response?.status === 401 && !error.config?.url?.includes('/login') && !error.config?.url?.endsWith('/logout') && !error.config?.url?.endsWith('/auth/devices/sign-in')) {
       if (localStorage.getItem(AUTH_STORAGE_KEY) && !hasSignOutReason()) rememberSignOutReason('expired')
       localStorage.removeItem(AUTH_STORAGE_KEY)
       window.dispatchEvent(new Event('cdm:auth-invalidated'))

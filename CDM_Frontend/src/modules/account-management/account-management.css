@@ -173,8 +173,12 @@
    so the window-based rules above can leave the table clipped; these follow the page itself. */
 .account-management-page { container: accounts / inline-size; }
 .account-table-wrap { overflow-x: auto; }
-.account-table-wrap :is(th, td):last-child { position: sticky; right: 0; z-index: 1; background: var(--cdm-surface); box-shadow: -10px 0 12px -12px rgb(0 0 0 / 40%); }
-.account-table-wrap thead tr, .account-table-wrap thead :is(th):last-child { background: inherit; }
+/* Pinned action column, no edge shadow. Its cell colours follow the row in both themes. */
+.account-table-wrap :is(th, td):last-child { position: sticky; right: 0; z-index: 1; background: var(--cdm-surface); }
+.account-table-wrap thead th:last-child { background: color-mix(in srgb, var(--cdm-primary) 5%, var(--cdm-surface-muted)); }
+.account-table-wrap tbody tr:hover td:last-child { background: color-mix(in srgb, var(--cdm-primary) 3.5%, var(--cdm-surface)); }
+html.cdm-desktop-client .account-table-wrap :is(th, td):last-child { background: var(--ledger-sheet); }
+html.cdm-desktop-client .account-table-wrap tbody tr:hover td:last-child { background: color-mix(in srgb, var(--ledger-green-soft) 45%, var(--ledger-sheet)); }
 @container accounts (max-width: 1000px) {
   .account-filter { grid-template-columns: minmax(220px, 2fr) minmax(140px, 1fr) auto; }
   .account-filter:not(.registrar-filter) .filter-actions { grid-column: 1 / -1; justify-content: flex-end; }
@@ -192,7 +196,8 @@
   .account-table-wrap tbody { display: grid; gap: 10px; margin-top: 10px; }
   .account-table-wrap tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--cdm-border); border-radius: 13px; background: var(--cdm-surface); box-shadow: var(--cdm-shadow-sm); }
   .account-table-wrap th, .account-table-wrap td { display: block; padding: 10px 12px; border-bottom: 0; }
-  .account-table-wrap :is(th, td):last-child { position: static; box-shadow: none; background: transparent; }
+  .account-table-wrap :is(th, td):last-child, html.cdm-desktop-client .account-table-wrap :is(th, td):last-child,
+  .account-table-wrap tbody tr:hover td:last-child, html.cdm-desktop-client .account-table-wrap tbody tr:hover td:last-child { position: static; box-shadow: none; background: transparent; }
   .account-table-wrap td::before { display: block; margin-bottom: 4px; color: var(--cdm-text-muted); content: attr(data-label); font-size: 11.5px; font-weight: 800; text-transform: uppercase; }
   .account-table-wrap td:first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--cdm-border); }
   .account-actions { justify-content: flex-start; flex-wrap: wrap; }

@@ -132,6 +132,7 @@ class AuthenticationService
                 'is_first_login' => false,
             ])->save();
             $lockedUser->tokens()->delete();
+            TrustedDeviceService::revokeAll($lockedUser);
             $lockedUser->loginOtpChallenges()
                 ->whereNull('consumed_at')
                 ->whereNull('superseded_at')

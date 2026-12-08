@@ -263,8 +263,10 @@ class AccountProvisioningService
         });
     }
 
+    // Also used on password resets and status changes, so trusted phones are dropped there too.
     private function invalidateLoginChallenges(User $user): void
     {
+        TrustedDeviceService::revokeAll($user);
         $user->loginOtpChallenges()
             ->whereNull('consumed_at')
             ->whereNull('superseded_at')

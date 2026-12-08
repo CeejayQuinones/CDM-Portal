@@ -98,6 +98,12 @@ class User extends Authenticatable
         return $this->hasMany(LoginOtpChallenge::class);
     }
 
+    /** Phones trusted for fingerprint sign-in. */
+    public function trustedDevices(): HasMany
+    {
+        return $this->hasMany(TrustedDevice::class);
+    }
+
     public function student(): HasOne
     {
         return $this->hasOne(Student::class);

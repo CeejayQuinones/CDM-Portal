@@ -12,6 +12,12 @@ Schedule::command('document-requests:cancel-no-shows')
     ->timezone('Asia/Manila')
     ->withoutOverlapping();
 
+// Evening phone reminders for tomorrow's document claims and hand-in sessions (no-op while push is off).
+Schedule::command('push:send-reminders')
+    ->dailyAt('17:00')
+    ->timezone('Asia/Manila')
+    ->withoutOverlapping();
+
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');

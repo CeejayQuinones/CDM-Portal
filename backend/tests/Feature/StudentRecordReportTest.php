@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Cabinet;
 use App\Models\Course;
 use App\Models\Curriculum;
+use App\Models\DocumentRequest;
+use App\Models\DocumentType;
 use App\Models\Role;
 use App\Models\Student;
 use App\Models\StudentRecordAuditEvent;
@@ -187,6 +189,66 @@ class StudentRecordReportTest extends TestCase
             ->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
         $this->assertStringContainsString('.pdf', $pdf->headers->get('content-disposition'));
+    }
+
+    public function test_document_request_summary_counts_outcomes_turnaround_and_months(): void
+    {
+        $ana = $this->student('26-40001', 'Ana', 'Reyes');
+        $ben = $this->student('26-40002', 'Ben', 'Cruz');
+        $tor = DocumentType::query()->create(['document_name' => 'Transcript of Records']);
+        $good = DocumentType::query()->create(['document_name' => 'Good Moral']);
+        $this->documentRequest($ana, $tor, 'completed', '2026-10-01 09:00:00', '2026-10-04 09:00:00');
+        $this->documentRequest($ana, $good, 'completed', '2026-11-02 09:00:00', '2026-11-03 09:00:00');
+        $this->documentRequest($ben, $tor, 'pending', '2026-11-10 09:00:00');
+        $this->documentRequest($ben, $tor, 'rejected', '2026-11-11 09:00:00');
+        Sanctum::actingAs($this->user(Role::REGISTRAR_STAFF));
+
+        $this->getJson('/api/student-record-reports/options')->assertOk()->assertJsonPath('data.document_types.0.document_name', 'Good Moral');
+        $this->getJson('/api/student-record-reports/document-requests')
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Document Request Summary')
+            ->assertJsonPath('data.summary.total_requests', 4)
+            ->assertJsonPath('data.summary.completed', 2)
+            ->assertJsonPath('data.summary.in_progress', 1)
+            ->assertJsonPath('data.summary.not_completed', 1)
+            ->assertJsonPath('data.summary.average_turnaround_days', 2)
+            ->assertJsonPath('data.summary.by_month.0', ['month' => '2026-10', 'total' => 1, 'completed' => 1])
+            ->assertJsonPath('data.summary.by_month.1', ['month' => '2026-11', 'total' => 3, 'completed' => 1])
+            ->assertJsonPath('data.summary.by_document.0', ['document' => 'Transcript of Records', 'total' => 3])
+            ->assertJsonPath('data.rows.0.student_number', '26-40002')
+            ->assertJsonPath('data.rows.3.turnaround_days', 3);
+
+        $this->getJson("/api/student-record-reports/document-requests?request_status=completed&document_type_id={$tor->id}&search=Ana")
+            ->assertOk()->assertJsonPath('data.summary.total_requests', 1)->assertJsonPath('data.rows.0.document', 'Transcript of Records')
+            ->assertJsonPath('data.applied_filters.document', 'Transcript of Records');
+        $this->getJson('/api/student-record-reports/document-requests?date_from=2026-11-01&date_to=2026-11-30')
+            ->assertOk()->assertJsonPath('data.summary.total_requests', 3);
+        $this->getJson('/api/student-record-reports/document-requests?request_status=lost')->assertUnprocessable();
+
+        $csv = $this->get('/api/student-record-reports/document-requests/export?request_status=completed')->assertOk()->streamedContent();
+        $this->assertStringContainsString('Requested,"Student Number","Student Name",Program,Document,Copies,Status,Appointment,Approved,Released,"Turnaround (days)"', $csv);
+        // The header and the two completed requests.
+        $this->assertSame(2, substr_count(trim($csv), "\n"));
+        $this->get('/api/student-record-reports/document-requests/export/excel')->assertOk();
+    }
+
+    public function test_students_and_professors_cannot_see_document_request_reports(): void
+    {
+        foreach ([Role::STUDENT, Role::PROFESSOR, Role::GUEST] as $role) {
+            Sanctum::actingAs($this->user($role));
+            $this->getJson('/api/student-record-reports/document-requests')->assertForbidden();
+        }
+    }
+
+    private function documentRequest(Student $student, DocumentType $type, string $status, string $requestedAt, ?string $completedAt = null): DocumentRequest
+    {
+        $request = DocumentRequest::query()->create([
+            'student_id' => $student->id, 'document_type_id' => $type->id, 'quantity' => 1, 'purpose' => 'Employment',
+            'status' => $status, 'request_date' => substr($requestedAt, 0, 10), 'completed_at' => $completedAt,
+        ]);
+        $request->forceFill(['created_at' => $requestedAt])->saveQuietly();
+
+        return $request;
     }
 
     private function student(string $number, string $first, string $last): Student

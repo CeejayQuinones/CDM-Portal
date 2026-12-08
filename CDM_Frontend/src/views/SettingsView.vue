@@ -11,6 +11,7 @@ import { useAuthStore } from '../stores/authStore'
 import { getProfessorDashboard } from '../modules/dashboard/dashboardService'
 import AcademicPageHeader from '../components/AcademicPageHeader.vue'
 import WebsiteModuleHeader from '../components/website/WebsiteModuleHeader.vue'
+import TrustedDevicesPanel from '../components/TrustedDevicesPanel.vue'
 const isWebsitePresentation=clientPlatform==='web'||clientPlatform==='mobile'
 
 const props = defineProps({ staffMode: { type: Boolean, default: false } })
@@ -404,6 +405,7 @@ onMounted(() => { openLinkedSection(route.query.section); load() })
         <template v-else-if="active === 'Document Status'"><progress :value="data.document_status.complete" :max="data.document_status.total || 1" /><p>{{ data.document_status.complete }} of {{ data.document_status.total }} documents verified</p><ul><li v-for="item in data.document_status.items" :key="item.name">{{ item.name }}: {{ item.status }}</li></ul><RouterLink to="/student-management">View documents</RouterLink></template>
         <template v-else-if="active === 'Security'">
           <div class="security-panel"><div class="security-guidance"><strong>Choose a strong password</strong><p>Use a password unique to CDM Portal. Existing authentication policies and validation still apply.</p></div><div class="security-fields"><label>Current password<input v-model="form.current_password" type="password" autocomplete="current-password" /></label><label>New password<input v-model="form.password" type="password" autocomplete="new-password" /></label><label>Confirm new password<input v-model="form.password_confirmation" type="password" autocomplete="new-password" /></label></div><button type="button" :disabled="saving" @click="changePassword">{{ saving ? 'Saving...' : 'Change password' }}</button></div>
+          <TrustedDevicesPanel v-if="!staffMode" />
         </template>
         <dl v-else class="summary-info"><div v-for="([key, value]) in active === 'Account' ? accountEntries : statusEntries" :key="key"><dt>{{ key.replaceAll('_', ' ') }}</dt><dd>{{ value }}</dd></div></dl>
         </article>

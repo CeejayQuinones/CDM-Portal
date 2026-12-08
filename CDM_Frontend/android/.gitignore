@@ -63,8 +63,8 @@ signing.properties
 .externalNativeBuild
 .cxx/
 
-# Google Services (e.g. APIs or Firebase)
-# google-services.json
+# Google Services (e.g. APIs or Firebase). The repository is public: keep the Firebase file local.
+google-services.json
 
 # Freeline
 freeline.py

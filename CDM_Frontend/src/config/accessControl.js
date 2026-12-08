@@ -24,6 +24,7 @@ export const ROUTE_ROLES = Object.freeze({
   'registrar-dashboard': [ROLES.REGISTRAR_STAFF],
   'admin-dashboard': [ROLES.ADMIN],
   'registrar-management': [ROLES.ADMIN],
+  'system-health': [ROLES.ADMIN],
   'professor-management': [ROLES.REGISTRAR_STAFF],
   'campus-notices': [ROLES.REGISTRAR_STAFF, ROLES.ADMIN],
   'student-document-requests': [ROLES.STUDENT],
@@ -160,6 +161,13 @@ export const NAVIGATION_ITEMS = Object.freeze([
       { name: 'registrar-management', label: 'Registrar Management', path: '/admin/registrars', roles: ROUTE_ROLES['registrar-management'] },
       { name: 'professor-management', label: 'Professor Management', path: '/registrar/professors', roles: ROUTE_ROLES['professor-management'] },
     ],
+  },
+  {
+    name: 'system-health',
+    label: 'System Health',
+    path: '/admin/system-health',
+    icon: 'SH',
+    roles: ROUTE_ROLES['system-health'],
   },
   {
     name: 'campus-notices',

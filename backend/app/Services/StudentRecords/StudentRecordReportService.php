@@ -5,6 +5,8 @@ namespace App\Services\StudentRecords;
 use App\Models\AcademicYear;
 use App\Models\Cabinet;
 use App\Models\Course;
+use App\Models\DocumentRequest;
+use App\Models\DocumentType;
 use App\Models\Enrollment;
 use App\Models\Role;
 use App\Models\Section;
@@ -15,6 +17,7 @@ use App\Services\StudentService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -26,6 +29,7 @@ class StudentRecordReportService
         'academic-summary' => 'Student Academic Summary',
         'physical-records' => 'Physical Records Status',
         'activity-summary' => 'Student Record Activity Summary',
+        'document-requests' => 'Document Request Summary',
     ];
 
     public function __construct(private readonly StudentService $students) {}
@@ -49,6 +53,7 @@ class StudentRecordReportService
                     'role' => $user->role?->role_name,
                 ])->values(),
             'action_types' => $this->activityActionTypes(),
+            'document_types' => DocumentType::query()->orderBy('document_name')->get(['id', 'document_name']),
         ];
     }
 
@@ -57,18 +62,18 @@ class StudentRecordReportService
     {
         $perPage = (int) ($filters['per_page'] ?? 25);
         $page = (int) ($filters['page'] ?? 1);
-        $paginator = $type === 'activity-summary'
-            ? $this->activityReport($filters, $perPage, $page)
-            : $this->studentReport($type, $filters, $perPage, $page);
+        $paginator = $this->paginate($type, $filters, $perPage, $page);
 
         return [
             'report_type' => $type,
             'title' => self::TITLES[$type],
             'generated_at' => now()->toIso8601String(),
             'applied_filters' => $this->filterLabels($filters),
-            'summary' => $type === 'activity-summary'
-                ? ['total_activities' => $paginator->total()]
-                : $this->studentSummary($filters),
+            'summary' => match ($type) {
+                'activity-summary' => ['total_activities' => $paginator->total()],
+                'document-requests' => $this->documentRequestSummary($filters),
+                default => $this->studentSummary($filters),
+            },
             'rows' => $paginator->items(),
             'pagination' => [
                 'current_page' => $paginator->currentPage(),
@@ -87,9 +92,7 @@ class StudentRecordReportService
         $page = 1;
 
         do {
-            $paginator = $type === 'activity-summary'
-                ? $this->activityReport($filters, 500, $page)
-                : $this->studentReport($type, $filters, 500, $page);
+            $paginator = $this->paginate($type, $filters, 500, $page);
 
             foreach ($paginator->items() as $row) {
                 yield $this->csvRow($type, $row);
@@ -107,6 +110,7 @@ class StudentRecordReportService
             'academic-summary' => ['Student Number', 'Student Name', 'Program', 'Academic Year', 'Semester', 'Section', 'Enrollment Status', 'Enrolled Subjects', 'Published Subject Results'],
             'physical-records' => ['Student Number', 'Student Name', 'Program', 'Physical Record Status', 'Cabinet', 'Location', 'Document Count', 'Missing/Unavailable Documents'],
             'activity-summary' => ['Date/Time', 'Student Number', 'Student Name', 'Action', 'Source', 'Staff User', 'Staff Role'],
+            'document-requests' => ['Requested', 'Student Number', 'Student Name', 'Program', 'Document', 'Copies', 'Status', 'Appointment', 'Approved', 'Released', 'Turnaround (days)'],
         };
     }
 
@@ -126,6 +130,102 @@ class StudentRecordReportService
     public function title(string $type): string
     {
         return self::TITLES[$type];
+    }
+
+    /** @param array<string, mixed> $filters */
+    private function paginate(string $type, array $filters, int $perPage, int $page): LengthAwarePaginator
+    {
+        return match ($type) {
+            'activity-summary' => $this->activityReport($filters, $perPage, $page),
+            'document-requests' => $this->documentRequestReport($filters, $perPage, $page),
+            default => $this->studentReport($type, $filters, $perPage, $page),
+        };
+    }
+
+    /**
+     * Document requests by the date they were made. Turnaround is request to release (completed),
+     * in calendar days.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    private function documentRequestQuery(array $filters): Builder
+    {
+        return DocumentRequest::query()
+            ->when($filters['request_status'] ?? null, fn (Builder $q, string $status) => $q->where('status', $status))
+            ->when($filters['document_type_id'] ?? null, fn (Builder $q, int $id) => $q->where('document_type_id', $id))
+            ->when($filters['date_from'] ?? null, fn (Builder $q, string $date) => $q->whereDate('created_at', '>=', $date))
+            ->when($filters['date_to'] ?? null, fn (Builder $q, string $date) => $q->whereDate('created_at', '<=', $date))
+            ->when(filled($filters['search'] ?? null) || isset($filters['course_id']) || filled($filters['student_number'] ?? null), function (Builder $q) use ($filters): void {
+                $q->whereHas('student', fn (Builder $student) => $this->applyStudentFilters($student, array_intersect_key($filters, array_flip(['search', 'student_number', 'course_id']))));
+            });
+    }
+
+    /** @param array<string, mixed> $filters */
+    private function documentRequestReport(array $filters, int $perPage, int $page): LengthAwarePaginator
+    {
+        return $this->documentRequestQuery($filters)
+            ->with([
+                'student:id,user_profile_id,course_id,student_number',
+                'student.userProfile:id,first_name,middle_name,last_name,suffix',
+                'student.course:id,course_code',
+                'documentType:id,document_name',
+                'latestAppointment',
+            ])
+            ->orderByDesc('created_at')->orderByDesc('id')
+            ->paginate($perPage, ['*'], 'page', $page)
+            ->through(function (DocumentRequest $request): array {
+                $profile = $request->student?->userProfile;
+
+                return [
+                    'document_request_id' => $request->id,
+                    'requested_at' => $request->created_at?->toDateString(),
+                    'student_id' => $request->student_id,
+                    'student_number' => $request->student?->student_number,
+                    'student_name' => trim(implode(' ', array_filter([$profile?->first_name, $profile?->middle_name, $profile?->last_name, $profile?->suffix]))),
+                    'program' => $request->student?->course?->course_code,
+                    'document' => $request->documentType?->document_name,
+                    'quantity' => (int) $request->quantity,
+                    'status' => $request->status,
+                    'appointment_date' => $request->latestAppointment?->appointment_date?->toDateString(),
+                    'approved_at' => $request->approved_at?->toDateString(),
+                    'completed_at' => $request->completed_at?->toDateString(),
+                    'turnaround_days' => $this->turnaroundDays($request->created_at, $request->completed_at),
+                ];
+            });
+    }
+
+    /** @param array<string, mixed> $filters */
+    private function documentRequestSummary(array $filters): array
+    {
+        $rows = $this->documentRequestQuery($filters)
+            ->with('documentType:id,document_name')
+            ->get(['id', 'document_type_id', 'status', 'created_at', 'completed_at']);
+        $completed = $rows->where('status', 'completed');
+        $turnarounds = $completed->map(fn (DocumentRequest $request) => $this->turnaroundDays($request->created_at, $request->completed_at))->filter(fn ($days) => $days !== null);
+
+        return [
+            'total_requests' => $rows->count(),
+            'completed' => $completed->count(),
+            'in_progress' => $rows->whereIn('status', ['pending', 'approved'])->count(),
+            'not_completed' => $rows->whereIn('status', ['rejected', 'cancelled'])->count(),
+            'average_turnaround_days' => $turnarounds->isEmpty() ? null : round($turnarounds->avg(), 1),
+            'by_month' => $rows->groupBy(fn (DocumentRequest $request) => $request->created_at?->format('Y-m'))
+                ->sortKeys()->take(-12)
+                ->map(fn (Collection $month, string $key) => ['month' => $key, 'total' => $month->count(), 'completed' => $month->where('status', 'completed')->count()])
+                ->values(),
+            'by_document' => $rows->groupBy(fn (DocumentRequest $request) => $request->documentType?->document_name ?? 'Unknown')
+                ->map(fn (Collection $group, string $name) => ['document' => $name, 'total' => $group->count()])
+                ->sortByDesc('total')->take(8)->values(),
+        ];
+    }
+
+    private function turnaroundDays(?\DateTimeInterface $requested, ?\DateTimeInterface $released): ?float
+    {
+        if ($requested === null || $released === null) {
+            return null;
+        }
+
+        return round(max(0, CarbonImmutable::instance($released)->diffInMinutes(CarbonImmutable::instance($requested), true)) / 1440, 1);
     }
 
     /** @param array<string, mixed> $filters */
@@ -381,7 +481,7 @@ class StudentRecordReportService
     public function filterLabels(array $filters): array
     {
         $labels = [];
-        foreach (['search', 'student_number', 'year_level', 'enrollment_status', 'availability', 'action_type', 'date_from', 'date_to'] as $key) {
+        foreach (['search', 'student_number', 'year_level', 'enrollment_status', 'availability', 'action_type', 'date_from', 'date_to', 'request_status'] as $key) {
             if (isset($filters[$key]) && $filters[$key] !== '') {
                 $labels[$key] = (string) $filters[$key];
             }
@@ -401,6 +501,9 @@ class StudentRecordReportService
         if (isset($filters['cabinet_id'])) {
             $labels['cabinet'] = Cabinet::find($filters['cabinet_id'])?->cabinet_code ?? (string) $filters['cabinet_id'];
         }
+        if (isset($filters['document_type_id'])) {
+            $labels['document'] = DocumentType::find($filters['document_type_id'])?->document_name ?? (string) $filters['document_type_id'];
+        }
 
         return $labels;
     }
@@ -413,6 +516,7 @@ class StudentRecordReportService
             'academic-summary' => [$row['student_number'], $row['student_name'], $row['program'], $row['academic_year'], $row['semester'], $row['section'], $row['enrollment_status'] ?? $row['enrollment_note'], $row['enrolled_subject_count'], $row['published_subject_count']],
             'physical-records' => [$row['student_number'], $row['student_name'], $row['program'], $row['physical_record_status'], $row['cabinet'], $row['location'], $row['document_count'], $row['unavailable_document_count']],
             'activity-summary' => [$row['activity_at'], $row['student_number'], $row['student_name'], $row['action_type'], $row['source'], $row['staff_name'], $row['staff_role']],
+            'document-requests' => [$row['requested_at'], $row['student_number'], $row['student_name'], $row['program'], $row['document'], $row['quantity'], $row['status'], $row['appointment_date'], $row['approved_at'], $row['completed_at'], $row['turnaround_days']],
         };
 
         return array_map(fn (mixed $value): string|int => is_string($value) && preg_match('/^[=+\-@]/', $value)

@@ -52,4 +52,19 @@ return [
         'timeout' => (int) env('CAMPUS_WEATHER_TIMEOUT', 3),
     ],
 
+    // Built-in error monitoring (Services/Monitoring/ErrorMonitor): Admin "System health" page and
+    // e-mail alerts. On by default; the test suite turns it off.
+    'error_monitor' => [
+        'enabled' => filter_var(env('ERROR_MONITOR_ENABLED', true), FILTER_VALIDATE_BOOL),
+    ],
+
+    // Android push notifications (Firebase Cloud Messaging HTTP v1). Off until both are set:
+    // FCM_PROJECT_ID is the Firebase project id; FCM_CREDENTIALS is the path to its service-account
+    // JSON key, kept outside the app folder (for example /etc/cdm-portal/firebase-service-account.json).
+    'fcm' => [
+        'project_id' => env('FCM_PROJECT_ID'),
+        'credentials' => env('FCM_CREDENTIALS'),
+        'timeout' => (int) env('FCM_TIMEOUT', 10),
+    ],
+
 ];

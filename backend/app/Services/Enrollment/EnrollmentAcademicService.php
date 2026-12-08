@@ -196,6 +196,7 @@ class EnrollmentAcademicService
                     $owner->role_id = $studentRole->id;
                     $owner->save();
                     $owner->tokens()->delete();
+                    \App\Services\TrustedDeviceService::revokeAll($owner);
                     $owner->loginOtpChallenges()
                         ->whereNull('consumed_at')
                         ->whereNull('superseded_at')

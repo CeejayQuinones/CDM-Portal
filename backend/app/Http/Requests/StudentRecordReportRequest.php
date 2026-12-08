@@ -7,7 +7,7 @@ use Illuminate\Validation\Rule;
 
 class StudentRecordReportRequest extends FormRequest
 {
-    public const TYPES = ['master-list', 'academic-summary', 'physical-records', 'activity-summary'];
+    public const TYPES = ['master-list', 'academic-summary', 'physical-records', 'activity-summary', 'document-requests'];
 
     public function authorize(): bool
     {
@@ -37,6 +37,8 @@ class StudentRecordReportRequest extends FormRequest
             'action_type' => ['nullable', 'string', 'max:80'],
             'staff_user_id' => ['nullable', 'integer', 'exists:users,id'],
             'student_id' => ['nullable', 'integer', 'exists:students,id'],
+            'request_status' => ['nullable', Rule::in(['pending', 'approved', 'completed', 'rejected', 'cancelled'])],
+            'document_type_id' => ['nullable', 'integer', 'exists:document_types,id'],
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
             'page' => ['nullable', 'integer', 'min:1'],
