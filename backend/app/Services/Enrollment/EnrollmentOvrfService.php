@@ -160,7 +160,8 @@ class EnrollmentOvrfService
 
     private function sealDataUri(): ?string
     {
-        $path = realpath(resource_path('images/cdm-seal.png'));
+        // White-centre school logo, sized for print (360 px is sharp at the 1-inch size it is printed).
+        $path = realpath(resource_path('images/cdm-logo.png'));
         if (! $path || ! is_readable($path)) {
             return null;
         }

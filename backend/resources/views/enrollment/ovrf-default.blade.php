@@ -4,78 +4,84 @@
     <meta charset="UTF-8">
     <title>Official Registration Form</title>
     <style>
+        /* US Letter is 612 x 792 pt. The sheet is 540 pt wide and centred: 36 pt margin on each side. */
         @page { margin: 0; }
-        body { margin: 0; color: #26382e; font-family: DejaVu Sans, sans-serif; font-size: 6.5pt; line-height: 1.25; }
-        .sheet { width: 488pt; min-height: 704pt; margin: 32pt 0 0 50pt; border: .8pt solid #26382e; padding: 11pt; }
-        .header { position: relative; height: 78pt; }
-        .seal { position: absolute; top: 21pt; left: 8pt; width: 54pt; height: 54pt; }
-        .school { margin-left: 76pt; padding-top: 13pt; width: 296pt; }
-        .school-name { margin: 0 0 3pt; font-size: 13pt; font-weight: bold; letter-spacing: .3pt; }
-        .school-place { margin: 0 0 6pt; color: #53665b; font-size: 7pt; }
-        .school-office { margin: 0; font-size: 9pt; font-weight: bold; letter-spacing: .3pt; text-transform: uppercase; }
-        .form-title { position: absolute; top: 20pt; right: 0; width: 91pt; font-size: 8pt; font-weight: bold; line-height: 1.35; text-align: right; text-transform: uppercase; }
-        .term { height: 15pt; border: .5pt solid #6caa8c; background: #f4f8f5; padding: 5pt 7pt 0; font-size: 7.5pt; font-weight: bold; }
-        .term-value { display: inline-block; min-width: 165pt; margin-left: 12pt; border-bottom: .5pt solid #8a9e91; font-weight: normal; text-align: center; }
+        body { margin: 0; color: #1f3128; font-family: DejaVu Sans, sans-serif; font-size: 8pt; line-height: 1.3; }
+        .sheet { width: 516pt; min-height: 714pt; margin: 26pt 36pt 0; border: .9pt solid #1f3128; padding: 11pt; }
+        .header { width: 100%; border-collapse: collapse; border-bottom: 1.6pt solid #1d6b4f; }
+        .header { table-layout: fixed; }
+        .header td { padding: 0 0 7pt; vertical-align: middle; }
+        .brand-cell { width: 364pt; }
+        .brand { position: relative; height: 60pt; }
+        .school { margin-left: 66pt; padding-top: 5pt; }
+        .seal { position: absolute; top: 3pt; left: 0; width: 54pt; height: 54pt; }
+        .school-name { margin: 0 0 2pt; font-size: 15pt; font-weight: bold; letter-spacing: .5pt; white-space: nowrap; }
+        .school-place { margin: 0 0 3pt; color: #4d6157; font-size: 8.5pt; }
+        .school-office { margin: 0; color: #1d6b4f; font-size: 9.5pt; font-weight: bold; letter-spacing: .5pt; text-transform: uppercase; }
+        .form-title { width: 148pt; font-size: 10pt; font-weight: bold; line-height: 1.3; text-align: right; text-transform: uppercase; }
+        .form-title span { display: block; margin-top: 4pt; color: #4d6157; font-size: 7pt; font-weight: normal; letter-spacing: .3pt; text-transform: none; }
+        .term { margin-top: 8pt; border: .6pt solid #7fae97; background: #f2f7f4; padding: 4pt 8pt; font-size: 8.5pt; font-weight: bold; }
+        .term-value { margin-left: 10pt; font-weight: normal; }
         table { border-collapse: collapse; table-layout: fixed; width: 100%; }
-        .section-heading { height: 14pt; border: .5pt solid #80ad98; background: #edf4f0; color: #277a5e; font-size: 8pt; font-weight: bold; letter-spacing: .2pt; text-align: left; text-transform: uppercase; padding: 4pt 7pt 0; }
-        .student-heading { margin-top: 13pt; }
-        .student-info td { height: 18pt; border: .5pt solid #a0c1ae; padding: 2pt 5pt 1pt; vertical-align: top; }
-        .student-info .field-name { display: block; color: #59695f; font-size: 6pt; font-weight: bold; }
-        .student-info .field-value { display: block; overflow-wrap: anywhere; font-size: 6.9pt; }
-        .courses-heading { height: 16pt; margin-top: 13pt; padding-top: 5pt; text-align: center; }
-        .courses th, .courses td { border: .5pt solid #a0c1ae; }
-        .courses .column-head th { height: 21pt; background: #e3efe8; font-size: 6.5pt; line-height: 1.1; text-align: center; }
-        .courses tbody td { height: 14pt; padding: 1.5pt 3pt; overflow-wrap: anywhere; vertical-align: middle; }
-        .courses tbody tr:nth-child(even) td { background: #fbfdfb; }
+        .section-heading { border: .6pt solid #7fae97; background: #e8f2ec; color: #1d6b4f; font-size: 8.5pt; font-weight: bold; letter-spacing: .4pt; padding: 3pt 8pt; text-transform: uppercase; }
+        .student-heading, .courses-heading { margin-top: 8pt; }
+        .student-info td { border: .6pt solid #a6c5b4; border-top: 0; padding: 2.5pt 6pt 3pt; vertical-align: top; }
+        .student-info .field-name { display: block; color: #55685e; font-size: 6.8pt; font-weight: bold; letter-spacing: .2pt; text-transform: uppercase; }
+        .student-info .field-value { display: block; margin-top: 1pt; overflow-wrap: anywhere; font-size: 8.5pt; }
+        .courses th, .courses td { border: .6pt solid #a6c5b4; }
+        .courses .column-head th { height: 17pt; background: #dcebe2; font-size: 7.3pt; line-height: 1.15; text-align: center; }
+        .courses tbody td { height: 10pt; padding: 1.5pt 4pt; overflow-wrap: anywhere; font-size: 7.8pt; line-height: 1.1; vertical-align: middle; }
+        .courses tbody tr:nth-child(even) td { background: #f8fbf9; }
         .courses .center { text-align: center; }
-        .courses .total td { height: 16pt; background: #f4f8f5; font-size: 7pt; font-weight: bold; text-align: right; }
-        .lower { margin-top: 13pt; page-break-inside: avoid; }
-        .lower.continued { page-break-before: always; padding-top: 32pt; }
-        .left-column { float: left; width: 235pt; }
-        .right-column { float: right; width: 240pt; }
-        .fees th, .payment th, .pledge-title { height: 16pt; border: .5pt solid #80ad98; background: #edf4f0; color: #277a5e; font-size: 7.5pt; font-weight: bold; text-align: left; text-transform: uppercase; }
-        .fees th, .payment th { padding-left: 6pt; }
-        .fees td { height: 9pt; border: .5pt solid #a0c1ae; padding: 1pt 5pt; font-size: 6pt; }
-        .fees .fees-total td { border-top: .7pt solid #277a5e; font-weight: bold; }
-        .fees .fees-total span { float: right; color: #59695f; font-weight: normal; }
-        .pledge-title { padding: 4pt 6pt 0; }
-        .pledge-body { height: 69pt; border: .5pt solid #a0c1ae; border-top: 0; }
-        .pledge-copy { padding: 5pt 7pt; font-size: 5.8pt; line-height: 1.35; }
-        .pledge-copy strong { display: block; margin-bottom: 4pt; color: #795b19; font-size: 5.7pt; }
+        .courses .total td { height: 12pt; padding: 2pt 6pt; background: #f2f7f4; font-size: 8.5pt; font-weight: bold; text-align: right; }
+        .lower { margin-top: 8pt; page-break-inside: avoid; }
+        .lower.continued { page-break-before: always; padding-top: 30pt; }
+        .left-column { float: left; width: 250pt; }
+        .right-column { float: right; width: 250pt; }
+        .fees th, .payment th, .pledge-title { border: .6pt solid #7fae97; background: #e8f2ec; color: #1d6b4f; font-size: 8pt; font-weight: bold; padding: 3pt 7pt; text-align: left; text-transform: uppercase; }
+        .fees td { height: 8pt; border: .6pt solid #a6c5b4; padding: 1pt 6pt; font-size: 7pt; line-height: 1.1; }
+        .fees .fees-total td { border-top: .9pt solid #1d6b4f; font-weight: bold; }
+        .fees .fees-total span { float: right; color: #55685e; font-weight: normal; }
+        .pledge-body { border: .6pt solid #a6c5b4; border-top: 0; }
+        .pledge-copy { padding: 5pt 8pt 6pt; font-size: 7.2pt; line-height: 1.4; }
+        .pledge-copy strong { display: block; margin-bottom: 4pt; color: #7a5a12; font-size: 6.8pt; }
         .pledge-copy p { margin: 0; }
-        .signature { margin: 48pt 23pt 0; text-align: center; }
-        .signature-line { border-top: .5pt solid #26382e; padding-top: 5pt; font-size: 6.5pt; }
-        .signature.registrar { margin-top: 45pt; }
-        .stamp { margin: 12pt 23pt 0; color: #68776d; font-size: 6pt; text-align: center; }
-        .payment { margin-top: 14pt; }
-        .payment td { height: 12pt; border: .5pt solid #a0c1ae; padding: 2pt 5pt; font-size: 6.5pt; }
-        .footer { clear: both; padding-top: 5pt; font-size: 5.8pt; }
-        .footer strong { color: #277a5e; }
-        .footer .generated { float: right; }
-        .validation { clear: both; margin-top: 5pt; color: #53665b; font-size: 5.3pt; }
+        .signature { margin: 30pt 18pt 0; text-align: center; }
+        .signature-line { border-top: .6pt solid #1f3128; padding-top: 4pt; font-size: 7.5pt; }
+        .stamp { margin: 12pt 18pt 0; border: .6pt dashed #8fa79a; padding: 12pt 0; color: #5d6f65; font-size: 7pt; text-align: center; }
+        .payment { margin-top: 8pt; }
+        .payment td { height: 10pt; border: .6pt solid #a6c5b4; padding: 1.5pt 6pt; font-size: 7.3pt; line-height: 1.1; }
+        .footer { clear: both; margin-top: 8pt; border-top: .6pt solid #a6c5b4; padding-top: 6pt; font-size: 7.3pt; }
+        .footer strong { color: #1d6b4f; }
+        .footer .generated { float: right; color: #55685e; }
+        .validation { clear: both; margin-top: 4pt; color: #4d6157; font-size: 6.6pt; line-height: 1.4; }
     </style>
 </head>
 <body>
 <main class="sheet">
-    <header class="header">
-        @if ($seal)<img class="seal" src="{{ $seal }}" alt="Colegio de Montalban seal">@endif
-        <div class="school">
-            <p class="school-name">COLEGIO DE MONTALBAN</p>
-            <p class="school-place">Rodriguez, Rizal</p>
-            <p class="school-office">Office of the Registrar</p>
-        </div>
-        <div class="form-title">Official<br>Registration<br>Form</div>
-    </header>
+    <table class="header" role="presentation">
+        <tr>
+            <td class="brand-cell" style="width:364pt"><div class="brand">
+                @if ($seal)<img class="seal" src="{{ $seal }}" alt="Colegio de Montalban seal">@endif
+                <div class="school">
+                <p class="school-name">COLEGIO DE MONTALBAN</p>
+                <p class="school-place">Rodriguez, Rizal</p>
+                <p class="school-office">Office of the Registrar</p>
+                </div></div>
+            </td>
+            <td class="form-title" style="width:152pt">Official Registration Form<span>Record no. {{ $document['record_id'] }}</span></td>
+        </tr>
+    </table>
 
-    <div class="term">Academic Year / Term:<span class="term-value">{{ $document['academic_year'] }} · {{ $document['semester'] }}</span></div>
+    <div class="term">Academic Year / Term:<span class="term-value">{{ $document['academic_year'] }} · {{ $document['semester'] }} · Section {{ $document['section'] }}</span></div>
 
     <div class="section-heading student-heading">Student General Information</div>
     <table class="student-info">
         <tbody>
             <tr>
-                <td style="width:39%"><span class="field-name">Student ID</span><span class="field-value">{{ $document['student_number'] }}</span></td>
-                <td style="width:38%"><span class="field-name">Program</span><span class="field-value">{{ $document['program_code'] }}{{ $document['program'] ? ' — '.$document['program'] : '' }}</span></td>
-                <td style="width:23%"><span class="field-name">Student Type</span><span class="field-value">{{ $document['classification'] ? ucfirst($document['classification']) : '' }}</span></td>
+                <td style="width:30%"><span class="field-name">Student ID</span><span class="field-value">{{ $document['student_number'] }}</span></td>
+                <td style="width:48%"><span class="field-name">Program</span><span class="field-value">{{ $document['program_code'] }}{{ $document['program'] ? ' — '.$document['program'] : '' }}</span></td>
+                <td style="width:22%"><span class="field-name">Student Type</span><span class="field-value">{{ $document['classification'] ? ucfirst($document['classification']) : '' }}</span></td>
             </tr>
             <tr>
                 <td><span class="field-name">Student Name</span><span class="field-value">{{ $document['student_name'] }}</span></td>

@@ -840,8 +840,8 @@ class EnrollmentAcademicTest extends TestCase
         $this->assertStringContainsString('VIEWING PURPOSES ONLY', $pdfStreams($studentResponse->getContent()));
         $this->assertMatchesRegularExpression('/\/Subtype\s*\/Image\b/', $studentResponse->getContent());
         $this->assertSame(
-            '117da29e58dc7cdcb7054072b4b09f8781ea3e99d3ccec235fa6e1f4e83d4097',
-            hash_file('sha256', resource_path('images/cdm-seal.png')),
+            '9953b3e3301b462dadca2d1e670c0e180f9694cf89e0e21ccd91a83ce5ebd89f',
+            hash_file('sha256', resource_path('images/cdm-logo.png')),
         );
         $studentDownload = $this->withHeader('X-CDM-Client', 'mobile')
             ->get($this->base().'/records/'.$enrollmentId.'/ovrf?disposition=attachment')
@@ -891,7 +891,7 @@ class EnrollmentAcademicTest extends TestCase
         $this->assertStringContainsString('Official school stamp / seal', $template);
         $this->assertStringContainsString('Generating, downloading, or printing this form does not constitute Registrar approval', $template);
         $this->assertStringContainsString('no verified fee assessment or payment record', file_get_contents(app_path('Services/Enrollment/EnrollmentOvrfService.php')));
-        $this->assertFileExists(resource_path('images/cdm-seal.png'));
+        $this->assertFileExists(resource_path('images/cdm-logo.png'));
         $this->assertStringNotContainsString('CDM_Frontend', file_get_contents(app_path('Services/Enrollment/EnrollmentOvrfService.php')));
     }
 
