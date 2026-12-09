@@ -174,6 +174,7 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
             Route::get('/sheets/{gradeSheet}/workbook', [GradingController::class, 'exportWorkbook'])->middleware('throttle:20,1');
             Route::get('/sheets/{gradeSheet}/pdf', [GradingController::class, 'exportPdf'])->middleware('throttle:20,1');
             Route::get('/pdf-bundle', [GradingController::class, 'exportPdfBundle'])->middleware('throttle:10,1');
+            Route::get('/submissions', [GradingController::class, 'submissions']);
             Route::post('/sheets/{gradeSheet}/workbook/preview', [GradingController::class, 'previewWorkbook'])->middleware('throttle:20,1');
             Route::post('/sheets/{gradeSheet}/workbook/apply', [GradingController::class, 'applyWorkbook'])->middleware('throttle:10,1');
             Route::put('/sheets/{gradeSheet}/weights/{period}', [GradingController::class, 'weights']);

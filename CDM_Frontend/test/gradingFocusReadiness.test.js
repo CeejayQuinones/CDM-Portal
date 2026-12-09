@@ -29,7 +29,7 @@ test('score inputs defer all visible focus styling to one stable cell wrapper', 
   assert.match(styles, /\.website-professor-grading \.registrar-inspired-grid \.grade-score-cell\.is-active \{[\s\S]*inset 0 0 0 2px var\(--accent\);[\s\S]*z-index: 6;/)
 })
 
-test('submission readiness is a distinct Professor grading route', async () => {
+test('Grade Submission is a distinct, read-only Professor list', async () => {
   const [view, submission, router] = await Promise.all([
     read('src/modules/grading/GradingView.vue'),
     read('src/modules/grading/ProfessorGradeSubmissionView.vue'),
@@ -39,18 +39,18 @@ test('submission readiness is a distinct Professor grading route', async () => {
   assert.match(view, /openSubmissionPage/)
   assert.match(view, /name:'grading-submission'/)
   assert.match(submission, /GRADE SUBMISSION/)
-  assert.match(submission, /class="submission-readiness-panel expanded"/)
+  assert.match(submission, /gradingService\.submissions\(\)/)
+  assert.match(submission, /class="submission-list"/)
+  assert.doesNotMatch(submission, /gradingService\.submit\(|saveFinalWeights/)
   assert.match(router, /path: 'grading\/submission'/)
   assert.match(router, /platforms: \['web'\]/)
 })
 
-test('submission page retains authoritative details and submission controls', async () => {
-  const view = await read('src/modules/grading/ProfessorGradeSubmissionView.vue')
+test('Grade Entry keeps the authoritative readiness and submit rules for final grades', async () => {
+  const view = await read('src/modules/grading/GradingView.vue')
 
-  assert.match(view, /class="submission-status-overview"/)
-  assert.match(view, /issueGroups\.filter/)
-  assert.match(view, /@click="saveFinalWeights"/)
-  assert.match(view, /:disabled="saving\|\|!canSubmit"/)
+  assert.match(view, /finalIssueGroups=computed\(\(\)=>groupReadinessIssues\(readiness\.value\?\.errors/)
+  assert.match(view, /@submit\.prevent="saveFinalWeights"/)
   assert.match(view, /@click="submitSheet"/)
   assert.match(view, /canSubmit=computed\(\(\)=>readiness\.value\?\.ready&&\['Open','Late access'\]\.includes\(submissionWindow\.value\)/)
 })
@@ -70,7 +70,7 @@ test('focus and readiness refinements remain website-only and use semantic theme
   ])
 
   assert.match(view, /website-professor-grading/)
-  assert.match(view, /submission-readiness-panel expanded/)
+  assert.match(view, /class="submission-card"/)
   assert.match(styles, /\.website-professor-grading \.grade-score-cell/)
   assert.match(styles, /var\(--bg-surface\)/)
   assert.match(styles, /var\(--warning-bg\)/)

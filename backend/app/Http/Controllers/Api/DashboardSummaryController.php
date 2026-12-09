@@ -84,6 +84,7 @@ class DashboardSummaryController extends Controller
             ->where('professor_id', $professor->id)
             ->whereIn('section_subject_id', $assignmentIds);
         $profile = $actor->profile;
+        $classes = $this->professorClasses($assignmentIds->all());
 
         return $this->ok([
             'identity' => [
@@ -114,8 +115,55 @@ class DashboardSummaryController extends Controller
                 ->sortBy(fn (array $sheet) => sprintf('%d:%s:%s', $sheet['status'] === 'returned' || $sheet['midterm_status'] === 'returned' ? 0 : 1, $sheet['subject_code'], $sheet['section']))
                 ->values()
                 ->all(),
+            // The subjects and sections this Professor handles this term, and their institutes, shown under the name.
+            'classes' => $classes,
+            'institutes' => collect($classes)->pluck('institute')->filter()->unique()->values()->all(),
             'has_assignments' => $assignmentIds->isNotEmpty(),
         ]);
+    }
+
+    /**
+     * One row per assigned class (active term): subject, section, program, institute, enrolled students and
+     * where its grade sheet stands. The student count uses the same roster rule as Grading.
+     *
+     * @param  array<int, int>  $assignmentIds
+     * @return array<int, array<string, mixed>>
+     */
+    private function professorClasses(array $assignmentIds): array
+    {
+        if ($assignmentIds === []) {
+            return [];
+        }
+
+        return SectionSubject::query()
+            ->whereIn('section_subjects.id', $assignmentIds)
+            ->with(['section.course.department', 'subject', 'gradeSheet'])
+            ->select('section_subjects.*')
+            ->selectSub(function ($query): void {
+                $query->from('enrollment_subjects as es')->join('enrollments as e', 'e.id', '=', 'es.enrollment_id')
+                    ->whereColumn('es.subject_id', 'section_subjects.subject_id')
+                    ->where(fn ($roster) => $roster->whereColumn('es.section_subject_id', 'section_subjects.id')
+                        ->orWhere(fn ($home) => $home->whereNull('es.section_subject_id')
+                            ->whereColumn('e.section_id', 'section_subjects.section_id')))
+                    ->whereIn('e.status', ['enrolled', 'completed'])->whereIn('es.subject_status', ['enrolled', 'completed'])
+                    ->selectRaw('count(*)');
+            }, 'student_count')
+            ->get()
+            ->map(fn (SectionSubject $assignment) => [
+                'id' => $assignment->id,
+                'subject_code' => $assignment->subject?->subject_code,
+                'subject_name' => $assignment->subject?->subject_name,
+                'section' => $assignment->section?->section_name,
+                'year_level' => $assignment->section?->year_level,
+                'program' => $assignment->section?->course?->course_code ?? $assignment->section?->course?->course_name,
+                'institute' => $assignment->section?->course?->department?->department_name,
+                'student_count' => (int) $assignment->student_count,
+                'sheet_status' => $assignment->gradeSheet?->status,
+                'midterm_status' => $assignment->gradeSheet?->midterm_status,
+            ])
+            ->sortBy(fn (array $class) => sprintf('%s:%s:%s', $class['subject_code'], $class['year_level'], $class['section']))
+            ->values()
+            ->all();
     }
 
     private function ok(array $data): JsonResponse

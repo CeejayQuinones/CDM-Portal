@@ -132,6 +132,16 @@ class DashboardSummaryTest extends TestCase
             ->assertJsonPath('data.grade_sheets.0.subject_code', $this->fixture['subjects'][0]->subject_code)
             ->assertJsonPath('data.grade_sheets.1.status', 'submitted');
 
+        // The subjects and sections handled (shown under the name), never another professor's class.
+        $dashboardClasses = collect($this->getJson('/api/professor/dashboard', $this->web)->json('data.classes'))->keyBy('id');
+        $this->assertEqualsCanonicalizing([$first->id, $second->id], $dashboardClasses->keys()->all());
+        $this->assertSame($this->fixture['subjects'][0]->subject_code, $dashboardClasses[$first->id]['subject_code']);
+        $this->assertSame($this->fixture['section']->section_name, $dashboardClasses[$first->id]['section']);
+        $this->assertSame(1, $dashboardClasses[$first->id]['student_count']);
+        $this->assertSame('returned', $dashboardClasses[$first->id]['sheet_status']);
+        $institute = $this->fixture['section']->course?->department?->department_name;
+        $this->assertSame($institute ? [$institute] : [], $this->getJson('/api/professor/dashboard', $this->web)->json('data.institutes'));
+
         $classes = collect($this->getJson('/api/grading/classes', $this->web)->assertOk()->json('data.data'))->keyBy('id');
         $this->assertSame('returned', $classes[$first->id]['sheet_status']);
         $this->assertSame('submitted', $classes[$second->id]['sheet_status']);
@@ -167,6 +177,8 @@ class DashboardSummaryTest extends TestCase
             ->assertJsonPath('data.summary.students', 0)
             ->assertJsonPath('data.summary.grade_sheets_needing_work', 0)
             ->assertJsonPath('data.summary.submitted_grade_sheets', 0)
+            ->assertJsonPath('data.classes', [])
+            ->assertJsonPath('data.institutes', [])
             ->assertJsonPath('data.has_assignments', false);
     }
 }

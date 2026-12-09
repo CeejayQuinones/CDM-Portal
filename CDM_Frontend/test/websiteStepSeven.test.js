@@ -11,8 +11,14 @@ test('role dashboards compile with the same authorized data and a bento command 
     const { descriptor, errors } = parse(text)
     assert.deepEqual(errors, [])
     assert.doesNotThrow(() => compileScript(descriptor, { id: `${role}-step7`, inlineTemplate: true }))
-    assert.match(text, /class="[^"]*dashboard-command-grid[^"]*"/)
-    assert.match(text, /WebsiteStatCard/)
+    if (role === 'Professor') {
+      // Fresh professor layout: teaching strip under the name, own stat row, classes by institute.
+      assert.match(text, /class="professor-teaching"/)
+      assert.match(text, /class="professor-stat-row"/)
+    } else {
+      assert.match(text, /class="[^"]*dashboard-command-grid[^"]*"/)
+      assert.match(text, /WebsiteStatCard/)
+    }
     assert.match(text, /WebsiteQuickAction/)
     assert.match(text, /WebsiteActivityPanel/)
   }

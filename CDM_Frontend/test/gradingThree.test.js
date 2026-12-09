@@ -53,23 +53,26 @@ test('Grade Submission is website-only and Professor-only', async () => {
   assert.match(access, /activeRoutes: \['grading-submission'\]/)
 })
 
-test('Grade Submission uses existing readiness, weights, and submit APIs with confirmation', async () => {
-  const [submission, service] = await Promise.all([
+test('Final grades use the existing readiness, weights and submit APIs with confirmation, from Grade Entry', async () => {
+  const [view, submission, service] = await Promise.all([
+    read('src/modules/grading/GradingView.vue'),
     read('src/modules/grading/ProfessorGradeSubmissionView.vue'),
     read('src/modules/grading/gradingService.js'),
   ])
 
-  assert.match(submission, /gradingService\.readiness/)
-  assert.match(submission, /gradingService\.saveFinalWeights/)
-  assert.match(submission, /gradingService\.submit/)
-  assert.match(submission, /window\.confirm/)
-  assert.match(submission, /Missing requirements/)
-  assert.match(submission, /Final grade weights/)
+  assert.match(view, /gradingService\.readiness/)
+  assert.match(view, /gradingService\.saveFinalWeights/)
+  assert.match(view, /gradingService\.submit\(/)
+  assert.match(view, /window\.confirm/)
+  assert.match(view, /Show what is missing/)
+  assert.match(view, /Final Grade =/)
   assert.match(service, /saveFinalWeights: \(sheet, payload\) => apiClient\.put/)
   assert.match(service, /submit: \(sheet, version\) => apiClient\.post/)
-  assert.match(submission, /late_submission_extension\?\.is_active/)
-  assert.match(submission, /Registrar-authorized late access/)
-  assert.match(submission, /\['Open','Late access'\]\.includes\(submissionWindow\.value\)/)
+  assert.match(service, /submissions: \(\) => apiClient\.get\('\/grading\/submissions'\)/)
+  assert.match(view, /late_submission_extension\?\.is_active/)
+  assert.match(view, /Registrar-authorized late access/)
+  assert.match(view, /\['Open','Late access'\]\.includes\(submissionWindow\.value\)/)
+  assert.match(submission, /Registrar's reason/)
 })
 
 test('Grading 3.0 uses semantic tokens and contained responsive overflow', async () => {

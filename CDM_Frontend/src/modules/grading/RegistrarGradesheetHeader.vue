@@ -65,6 +65,6 @@ const scaleRows = computed(() => gradeScaleRows(props.gradeScales))
       </aside>
     </div>
 
-    <p class="registrar-sheet-note"><strong>Entry note:</strong> Scores remain draft changes until Save changes succeeds. Official submission is completed from the separate Grade Submission page.</p>
+    <p class="registrar-sheet-note"><strong>Entry note:</strong> Scores remain draft changes until Save changes succeeds. Submit Midterm and Final grades to the Registrar with the buttons below; Grade Submission lists what you sent.</p>
   </section>
 </template>

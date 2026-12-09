@@ -4634,3 +4634,65 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
   .professor-bundle-caret { margin-left: auto; }
   .professor-bundle-options { left: 0; right: 0; }
 }
+
+/* Final grades bar (submit to the Registrar from Grade Entry), under the Midterm bar. */
+.website-professor-grading .grade-entry-midterm > div > span.grade-entry-midterm-blocked { color: var(--warning); font-weight: 700; }
+.website-professor-grading .grade-entry-final-submit > div { flex: 1 1 420px; }
+.grade-entry-final-issues { flex-basis: 100%; font-size: .84rem; }
+.grade-entry-final-issues summary { color: var(--accent); cursor: pointer; font-weight: 750; width: fit-content; }
+.grade-entry-final-issues > div { margin-top: .35rem; }
+.grade-entry-final-issues strong { font-size: .8rem; }
+.grade-entry-final-issues ul { color: var(--text-secondary); margin: .15rem 0 .35rem; padding-left: 1.15rem; }
+
+/* "Final Grade = Midterm __% + Finals __%" on the Final Grade tab (moved here from Grade Submission). */
+.grade-final-actions { align-items: center; flex-wrap: wrap; gap: .6rem; justify-content: space-between; }
+.grade-final-weights { align-items: center; display: flex; flex-wrap: wrap; gap: .45rem .6rem; font-size: .88rem; font-weight: 750; }
+.grading-page .grade-final-weights label { align-items: center; display: inline-flex; gap: .35rem; font-size: .85rem; }
+.grading-page .grade-final-weights label span { color: var(--text-secondary); }
+.grading-page .grade-final-weights input { padding: .4rem .45rem; text-align: right; width: 4.4rem; }
+.grade-final-weights em { color: var(--text-secondary); font-style: normal; }
+.grade-final-weights .grading-button { min-height: 36px; padding: .45rem .85rem; }
+.grade-final-weights small.grade-entry-midterm-blocked { color: var(--warning); font-weight: 700; }
+
+/* Grade Submission: read-only list of what the Professor sent to the Registrar. */
+.grade-submission-list-page .grade-entry-header { align-items: flex-end; display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; }
+.submission-empty-action { display: inline-block; justify-self: center; margin-top: .6rem; text-decoration: none; }
+.submission-list-toolbar { align-items: center; display: flex; flex-wrap: wrap; gap: .75rem; justify-content: space-between; margin: .25rem 0 1rem; }
+.submission-filter-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.grading-page .submission-filter-chips button { align-items: center; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 999px; color: var(--text-secondary); display: inline-flex; font-size: .84rem; font-weight: 750; gap: .4rem; padding: .42rem .8rem; }
+.grading-page .submission-filter-chips button span { background: var(--bg-surface-alt); border-radius: 999px; color: var(--text-primary); font-size: .74rem; padding: .05rem .45rem; }
+.grading-page .submission-filter-chips button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--text-on-accent); }
+.grading-page .submission-filter-chips button[aria-pressed='true'] span { background: color-mix(in srgb, var(--text-on-accent) 22%, transparent); color: var(--text-on-accent); }
+.grading-page .submission-filter-chips button[data-filter='rejected']:not([aria-pressed='true']) span { background: var(--danger-bg); color: var(--danger); }
+.submission-list-toolbar label { flex: 0 1 320px; }
+.submission-list-toolbar input { width: 100%; }
+.submission-list-empty { color: var(--text-secondary); padding: 2rem; text-align: center; }
+.submission-list { display: grid; gap: .8rem; list-style: none; margin: 0; padding: 0; }
+.submission-card { --bucket: var(--border-strong); align-items: stretch; background: var(--bg-surface); border: 1px solid var(--border-color); border-left: 5px solid var(--bucket); border-radius: 14px; box-shadow: var(--shadow-soft); display: grid; gap: .9rem 1.2rem; grid-template-columns: minmax(200px, 1fr) minmax(0, 2fr) auto; padding: 1rem 1.1rem; }
+.submission-card[data-bucket='rejected'] { --bucket: var(--danger); }
+.submission-card[data-bucket='waiting'] { --bucket: var(--warning); }
+.submission-card[data-bucket='approved'] { --bucket: var(--info); }
+.submission-card[data-bucket='released'] { --bucket: var(--success); }
+.submission-card-class { display: grid; align-content: start; gap: .2rem; min-width: 0; }
+.submission-card-class p { color: var(--accent); font-size: .78rem; font-weight: 850; letter-spacing: .04em; margin: 0; text-transform: uppercase; }
+.submission-card-class h2 { font-size: 1.05rem; line-height: 1.3; margin: 0; }
+.submission-card-class span { color: var(--text-secondary); font-size: .8rem; }
+.submission-card-tracks { display: grid; gap: .7rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.submission-track { --tone: var(--text-secondary); background: var(--bg-surface-alt); border: 1px solid var(--border-color); border-radius: 10px; display: grid; align-content: start; gap: .35rem; padding: .6rem .75rem; }
+.submission-track[data-tone='pending'] { --tone: var(--warning); }
+.submission-track[data-tone='info'] { --tone: var(--info); }
+.submission-track[data-tone='success'] { --tone: var(--success); }
+.submission-track[data-tone='danger'] { --tone: var(--danger); }
+.submission-track-head { align-items: center; display: flex; gap: .5rem; justify-content: space-between; }
+.submission-track-head strong { font-size: .86rem; }
+.submission-track-badge { background: color-mix(in srgb, var(--tone) 15%, var(--bg-surface)); border-radius: 999px; color: var(--tone); font-size: .72rem; font-weight: 850; padding: .15rem .6rem; white-space: nowrap; }
+.submission-track dl { display: grid; gap: .1rem; margin: 0; }
+.submission-track dl div { display: flex; font-size: .78rem; gap: .4rem; justify-content: space-between; }
+.submission-track dt { color: var(--text-secondary); }
+.submission-track dd { font-weight: 700; margin: 0; text-align: right; }
+.submission-track-none { color: var(--text-secondary); font-size: .78rem; margin: 0; }
+.submission-track-reason { background: var(--danger-bg); border-radius: 8px; color: var(--danger); font-size: .78rem; margin: .1rem 0 0; padding: .35rem .5rem; }
+.submission-card-open { align-self: center; color: var(--accent); font-size: .86rem; font-weight: 800; text-decoration: none; white-space: nowrap; }
+.submission-card-open:hover { text-decoration: underline; }
+@media (max-width: 1100px) { .submission-card { grid-template-columns: minmax(0, 1fr); } .submission-card-open { justify-self: start; } }
+@media (max-width: 620px) { .submission-card-tracks { grid-template-columns: minmax(0, 1fr); } .submission-list-toolbar label { flex-basis: 100%; } }

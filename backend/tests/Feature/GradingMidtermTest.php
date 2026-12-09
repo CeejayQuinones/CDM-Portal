@@ -10,7 +10,10 @@ use App\Models\GradeAuditEvent;
 use App\Models\GradePeriodSchedule;
 use App\Models\GradeScore;
 use App\Models\GradeSheet;
+use App\Models\Professor;
+use App\Models\Role;
 use App\Models\SectionSubject;
+use App\Models\User;
 use App\Services\Grading\GradingMidtermService;
 use App\Services\Grading\GradingScaleService;
 use App\Services\Push\PushNotificationService;
@@ -167,6 +170,34 @@ class GradingMidtermTest extends TestCase
         $this->assertStringContainsString('Midterm grades', $notice->data['message']);
         Mail::assertSent(GradeSheetReturnedMail::class, fn (GradeSheetReturnedMail $mail) => $mail->hasTo('returned-midterm@example.test')
             && $mail->reason === 'Recheck the major exam.' && str_contains($mail->link, '/#/grading?class='.$this->sheet->section_subject_id));
+    }
+
+    public function test_grade_submission_lists_only_what_this_professor_sent_with_dates_and_reasons(): void
+    {
+        $this->professor();
+        $this->withHeader('X-CDM-Client', 'web')->getJson('/api/grading/submissions')->assertOk()->assertJsonCount(0, 'data');
+
+        $this->submitMidterm();
+        $this->registrar();
+        $this->postJson('/api/grading/midterms/'.$this->sheet->id.'/return', ['version' => $this->sheet->fresh()->version, 'reason' => 'Recheck the major exam.'])->assertOk();
+
+        $this->professor();
+        $row = $this->withHeader('X-CDM-Client', 'web')->getJson('/api/grading/submissions')->assertOk()->assertJsonCount(1, 'data')->json('data.0');
+        $this->assertSame($this->sheet->id, $row['id']);
+        $this->assertSame($this->sheet->section_subject_id, $row['class_id']);
+        $this->assertSame('returned', $row['midterm']['status']);
+        $this->assertNotNull($row['midterm']['submitted_at']);
+        $this->assertSame('Recheck the major exam.', $row['midterm']['return_reason']);
+        $this->assertNull($row['final']['submitted_at']);
+
+        // Another professor sees none of it, and the Registrar cannot use this Professor list.
+        $other = User::factory()->create(['role_id' => Role::where('role_name', Role::PROFESSOR)->value('id')]);
+        $profile = $other->profile()->create(['first_name' => 'Other', 'last_name' => 'Professor', 'gender' => 'Prefer not to say']);
+        Professor::create(['user_id' => $other->id, 'user_profile_id' => $profile->id, 'department_id' => $this->f['department']->id, 'employee_number' => 'OTHER-SUBMISSIONS', 'status' => 'active']);
+        Sanctum::actingAs($other);
+        $this->withHeader('X-CDM-Client', 'web')->getJson('/api/grading/submissions')->assertOk()->assertJsonCount(0, 'data');
+        Sanctum::actingAs($this->f['registrar']);
+        $this->withHeader('X-CDM-Client', 'web')->getJson('/api/grading/submissions')->assertForbidden();
     }
 
     public function test_a_scheduled_midterm_release_is_published_when_due(): void

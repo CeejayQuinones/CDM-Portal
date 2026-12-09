@@ -156,6 +156,59 @@ class GradingController extends Controller
         return $this->ok($this->grading->lateExtensionData($extension));
     }
 
+    /**
+     * The Professor's submission history for the Grade Submission page: every grade sheet whose Midterm or
+     * Final grades were sent to the Registrar at least once, newest first, with each step's date and status.
+     * Read-only; submitting happens on Grade Entry.
+     */
+    public function submissions(Request $request)
+    {
+        $professor = $this->grading->professor($request->user());
+        $date = fn ($value) => $value?->toIso8601String();
+        $sheets = GradeSheet::query()
+            ->where('professor_id', $professor->id)
+            ->where(fn ($query) => $query->whereNotNull('submitted_at')->orWhereNotNull('midterm_submitted_at'))
+            ->with(['sectionSubject.subject', 'sectionSubject.section.course.department', 'sectionSubject.section.academicYear', 'sectionSubject.section.semester'])
+            ->get()
+            ->map(function (GradeSheet $sheet) use ($date) {
+                $section = $sheet->sectionSubject?->section;
+                $latest = collect([$sheet->submitted_at, $sheet->midterm_submitted_at, $sheet->reviewed_at, $sheet->returned_at, $sheet->midterm_reviewed_at, $sheet->published_at, $sheet->midterm_published_at])->filter()->max();
+
+                return [
+                    'id' => $sheet->id,
+                    'class_id' => $sheet->section_subject_id,
+                    'subject_code' => $sheet->sectionSubject?->subject?->subject_code,
+                    'subject_name' => $sheet->sectionSubject?->subject?->subject_name,
+                    'section' => $section?->section_name,
+                    'year_level' => $section?->year_level,
+                    'program' => $section?->course?->course_code ?? $section?->course?->course_name,
+                    'institute' => $section?->course?->department?->department_name,
+                    'academic_year' => $section?->academicYear?->school_year,
+                    'semester' => $section?->semester?->semester_name,
+                    'midterm' => [
+                        'status' => $sheet->midterm_status,
+                        'submitted_at' => $date($sheet->midterm_submitted_at),
+                        'reviewed_at' => $date($sheet->midterm_reviewed_at),
+                        'published_at' => $date($sheet->midterm_published_at),
+                        'return_reason' => $sheet->midterm_status === 'returned' ? $sheet->midterm_return_reason : null,
+                    ],
+                    'final' => [
+                        'status' => $sheet->status,
+                        'submitted_at' => $date($sheet->submitted_at),
+                        'reviewed_at' => $date($sheet->reviewed_at),
+                        'returned_at' => $date($sheet->returned_at),
+                        'published_at' => $date($sheet->published_at),
+                        'return_reason' => $sheet->status === 'returned' ? $sheet->return_reason : null,
+                    ],
+                    'updated_at' => $date($latest),
+                ];
+            })
+            ->sortByDesc('updated_at')
+            ->values();
+
+        return $this->ok($sheets);
+    }
+
     public function classes(Request $request)
     {
         $input = $request->validate(['search' => 'nullable|string|max:100', 'academic_year_id' => 'nullable|integer', 'semester_id' => 'nullable|integer']);

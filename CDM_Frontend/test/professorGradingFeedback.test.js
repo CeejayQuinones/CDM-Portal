@@ -156,3 +156,39 @@ test('a returned grade sheet in the bell opens that class in Grading', async () 
   const view = await read('src/modules/grading/GradingView.vue')
   assert.ok(view.includes("watch(()=>route.query.class"))
 })
+
+test('the dashboard lists each subject once with all its sections, under the professor name', async () => {
+  const { professorTeachingLoad } = await import('../src/modules/dashboard/professorTeachingLoad.js')
+  const load = professorTeachingLoad([
+    { subject_code: 'IT102', subject_name: 'Programming', section: 'BSIT-2B' },
+    { subject_code: 'IT101', subject_name: 'Computing', section: 'BSIT-1M' },
+    { subject_code: 'IT102', subject_name: 'Programming', section: 'BSIT-2A' },
+    { subject_code: 'IT102', subject_name: 'Programming', section: 'BSIT-2A' },
+  ])
+  assert.deepEqual(load.subjects.map(subject => subject.code), ['IT101', 'IT102'])
+  assert.deepEqual(load.subjects[1].sections, ['BSIT-2A', 'BSIT-2B'])
+  assert.equal(load.sections, 3)
+  assert.deepEqual(professorTeachingLoadEmpty(professorTeachingLoad), { subjects: [], sections: 0 })
+  const view = await read('src/modules/dashboard/ProfessorWebsiteDashboard.vue')
+  assert.ok(view.indexOf('class="professor-teaching"') > view.indexOf('<WebsitePageHeading'), 'the teaching strip sits right after the name')
+  assert.ok(view.includes('professor-institute-chip'))
+  assert.ok(view.includes("query: { class: item.id }"), 'each class opens in Grade Entry')
+})
+
+function professorTeachingLoadEmpty(fn) { return fn(undefined) }
+
+test('Grade Submission reads each track and files rejected rows first', async () => {
+  const { submissionTrack, submissionBucket } = await import('../src/modules/grading/gradeSubmissionList.js')
+  const rejected = submissionTrack({ status: 'returned', submitted_at: '2026-12-01T01:00:00Z', reviewed_at: '2026-12-02T01:00:00Z', return_reason: 'Recheck Quiz 2' }, 'Midterm')
+  assert.equal(rejected.label, 'Rejected')
+  assert.equal(rejected.tone, 'danger')
+  assert.equal(rejected.reason, 'Recheck Quiz 2')
+  assert.deepEqual(rejected.steps.map(step => step.label), ['Submitted', 'Rejected'])
+  const notYet = submissionTrack({ status: 'draft', submitted_at: null }, 'Final grades')
+  assert.equal(notYet.label, 'Not submitted')
+  assert.equal(notYet.steps.length, 0)
+  assert.equal(submissionTrack({ status: 'published', submitted_at: 'x', reviewed_at: 'y', published_at: 'z' }).label, 'Released to students')
+  assert.equal(submissionBucket({ midterm: { status: 'published' }, final: { status: 'returned' } }), 'rejected')
+  assert.equal(submissionBucket({ midterm: { status: 'published' }, final: { status: 'submitted' } }), 'waiting')
+  assert.equal(submissionBucket({ midterm: { status: 'published' }, final: { status: 'draft' } }), 'released')
+})

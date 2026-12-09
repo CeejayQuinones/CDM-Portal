@@ -21,6 +21,7 @@ export const gradingService = {
   scaleOptions: () => apiClient.get('/grading/scales/options').then(data),
   replaceScale: (rows) => apiClient.put('/grading/scales', { rows }).then(data),
   classes: (params = {}) => apiClient.get('/grading/classes', { params }).then(data),
+  submissions: () => apiClient.get('/grading/submissions').then(data),
   workspace: (id) => apiClient.post(`/grading/classes/${id}/workspace`).then(data),
   addAssessment: (sheet, payload) => apiClient.post(`/grading/sheets/${sheet}/assessments`, payload).then(data),
   addAssessmentsBulk: (sheet, payload) => apiClient.post(`/grading/sheets/${sheet}/assessments/bulk`, payload).then(data),
