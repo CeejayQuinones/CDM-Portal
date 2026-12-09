@@ -1,11 +1,13 @@
+// Relative column widths. The Grade Entry table is drawn at 100% of the page width and each
+// column gets its share of the total, so every assessment fits without scrolling sideways.
 export const GRADE_COLUMN_WIDTHS = Object.freeze({
-  sequence: 48,
-  studentNumber: 124,
-  studentName: 200,
-  assessment: 116,
-  rawTotal: 104,
-  result: 116,
-  remarks: 128,
+  sequence: 34,
+  studentNumber: 92,
+  studentName: 164,
+  assessment: 80,
+  rawTotal: 80,
+  result: 86,
+  remarks: 104,
 })
 
 const identityDefinitions = Object.freeze([
@@ -17,8 +19,8 @@ const identityDefinitions = Object.freeze([
 export const GRADE_ASSESSMENT_CATEGORIES = Object.freeze(['Quiz', 'Activity', 'Recitation', 'Major Exam'])
 
 const resultDefinitions = Object.freeze([
-  { key: 'midterm', label: 'Midterm', field: 'midterm_grade', width: GRADE_COLUMN_WIDTHS.result },
-  { key: 'finals', label: 'Finals', field: 'finals_grade', width: GRADE_COLUMN_WIDTHS.result },
+  { key: 'midterm', label: 'Midterm Grade', field: 'midterm_grade', width: GRADE_COLUMN_WIDTHS.result },
+  { key: 'finals', label: 'Finals Grade', field: 'finals_grade', width: GRADE_COLUMN_WIDTHS.result },
   { key: 'final-grade', label: 'Final Grade', field: 'final_grade', width: GRADE_COLUMN_WIDTHS.result },
   { key: 'grade-point', label: 'Grade Point', field: 'grade_point', width: GRADE_COLUMN_WIDTHS.result },
   { key: 'remarks', label: 'Remarks', field: 'remarks', width: GRADE_COLUMN_WIDTHS.remarks, className: 'grade-sheet-remarks' },

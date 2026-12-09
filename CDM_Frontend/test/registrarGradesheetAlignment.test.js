@@ -28,12 +28,12 @@ test('Registrar-inspired spreadsheet has the requested identity, period, and ass
 
   assert.match(view, /class="professor-grade-sheet grouped-grade-sheet registrar-inspired-grid"/)
   assert.match(view, /scope="colgroup">Student Information/)
-  assert.match(view, /scope="colgroup"><span>\{\{group\.label\}\}<\/span>/)
+  assert.match(view, /scope="colgroup"><span :title="group\.label">\{\{group\.label\}\}<\/span>/)
   assert.match(view, /gradeTableModel\.periodResultColumn\.label/)
   assert.match(view, /gradeTableModel\.studentInformationColumns/)
   assert.match(model, /label: 'Student No\.'/)
   assert.match(model, /label: 'Student Name'/)
-  for (const field of ['Quiz', 'Activity', 'Recitation', 'Major Exam', 'Midterm', 'Finals', 'Final Grade', 'Grade Point', 'Remarks']) assert.match(model, new RegExp(`['\"]${field}['\"]|label: '${field}'`))
+  for (const field of ['Quiz', 'Activity', 'Recitation', 'Major Exam', 'Midterm Grade', 'Finals Grade', 'Final Grade', 'Grade Point', 'Remarks']) assert.match(model, new RegExp(`['\"]${field}['\"]|label: '${field}'`))
 })
 
 test('assessment groups and score columns remain generated from real workspace records', async () => {

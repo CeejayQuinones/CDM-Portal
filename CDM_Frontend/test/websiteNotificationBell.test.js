@@ -25,6 +25,10 @@ test('each notification opens the page that shows it, for Students and Professor
     assert.equal(notificationMeta({ data: { event: 'petition_reviewed' } }, 'Student').link, '/enrollment/my-petitions')
     assert.equal(notificationMeta({ data: { event: 'schedule_published' } }, 'Professor').link, '/enrollment/teaching')
     assert.equal(notificationMeta({ data: { event: 'back_subject_roster_changed' } }, 'Professor').title, 'Class list changed')
+    // A returned (rejected) grade sheet opens that class in Grading.
+    assert.deepEqual(notificationMeta({ data: { event: 'grade_sheet_returned', reference_id: 9 } }, 'Professor'), { title: 'Final grades returned', link: '/grading?class=9', tone: 'warn' })
+    assert.equal(notificationMeta({ data: { event: 'midterm_returned', reference_id: 9 } }, 'Professor').title, 'Midterm grades returned')
+    assert.equal(notificationMeta({ data: { event: 'midterm_returned' } }, 'Professor').link, '/grading')
     assert.equal(notificationMeta({ data: { event: 'something_new' } }, 'Student').link, '/enrollment/status')
     const now = Date.parse('2026-12-06T12:00:00Z')
     assert.equal(notificationAge('2026-12-06T11:59:40Z', now), 'Just now')

@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import DocumentRequestDialog from './DocumentRequestDialog.vue'
 import DocumentRequestEmptyState from './DocumentRequestEmptyState.vue'
 import DocumentRequestPageHeader from './DocumentRequestPageHeader.vue'
+import DocumentRequestPurposesEditor from './DocumentRequestPurposesEditor.vue'
 import DocumentRequestTableSkeleton from './DocumentRequestTableSkeleton.vue'
 import { documentRequestService as api } from './documentRequestService'
 
@@ -60,6 +61,8 @@ function showMessage(value) {
     messageTimer = null
   }, 4000)
 }
+
+const showErrorText = (text) => showError({ response: { data: { message: text } } })
 
 function clearError() {
   if (errorTimer) window.clearTimeout(errorTimer)
@@ -256,7 +259,7 @@ onBeforeUnmount(() => {
   <DocumentRequestPageHeader
     eyebrow="Registrar Staff"
     title="Document Types"
-    description="Manage the documents students can request. Disabling a type preserves historical requests."
+    description="Manage the documents students can request and the purposes they choose from. Disabling a type preserves historical requests."
   >
     <template #actions>
       <button type="button" class="dr-button dr-button--primary" @click="openCreate">Add Document Type</button>
@@ -308,6 +311,8 @@ onBeforeUnmount(() => {
       </table>
     </div>
   </section>
+
+  <DocumentRequestPurposesEditor @message="showMessage" @error="showErrorText" />
 
   <DocumentRequestDialog v-if="modalOpen" labelledby="document-type-dialog-title" :busy="saving" @cancel="closeModal">
     <header class="dr-dialog-header">

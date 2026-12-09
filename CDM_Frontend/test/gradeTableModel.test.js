@@ -19,7 +19,7 @@ test('empty period gradesheets retain the requested four category placeholders',
   assert.equal(model.assessmentColumns.length, 0)
   assert.equal(model.periodColumns.length, 4)
   assert.ok(model.periodColumns.every(column => column.kind === 'assessment-placeholder'))
-  assert.equal(model.periodResultColumn.label, 'Midterm')
+  assert.equal(model.periodResultColumn.label, 'Midterm Grade')
   assert.equal(model.columnCount, 8)
   assert.equal(model.columns.length, model.columnCount)
 })
@@ -78,7 +78,7 @@ test('all identity columns share one non-sticky Student Information group', () =
   const model = buildGradeTableModel([])
 
   assert.deepEqual(model.studentInformationColumns.map(column => column.key), ['sequence', 'student-number', 'student-name'])
-  assert.equal(model.studentInformationGroup.width, 372)
+  assert.equal(model.studentInformationGroup.width, 290)
   assert.ok(model.identityColumns.every(column => !Object.hasOwn(column, 'sticky') && !Object.hasOwn(column, 'stickyLeft')))
 })
 
@@ -93,7 +93,7 @@ test('period sheets expose only the active period result while Final Grade keeps
   assert.equal(buildGradeTableModel([], 'finals').periodResultColumn.field, 'finals_grade')
   assert.match(view, /gradeTableModel\.periodResultColumn\.label/)
   assert.match(view, /displayLiveGrade\(periodPreviewFor\(s\)\)/)
-  assert.match(view, /<th>No\.<\/th><th>Student No\.<\/th><th>Student Name<\/th><th>Midterm<\/th><th>Finals<\/th><th>Final Grade<\/th><th>Grade Point<\/th><th>Remarks<\/th>/)
+  assert.match(view, /<th>No\.<\/th><th>Student No\.<\/th><th>Student Name<\/th><th data-grade-kind="midterm">Midterm Grade<\/th><th data-grade-kind="final-grade">Final Grade<\/th><th>Grade Point<\/th><th>Remarks<\/th>/)
 })
 
 test('the rendered table uses one colgroup model for header, body, and width styles', async () => {

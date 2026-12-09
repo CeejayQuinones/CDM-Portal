@@ -123,8 +123,18 @@ class DashboardSummaryTest extends TestCase
             ->assertJsonPath('data.summary.students', 1)
             ->assertJsonPath('data.summary.grade_sheets_needing_work', 1)
             ->assertJsonPath('data.summary.submitted_grade_sheets', 1)
+            ->assertJsonPath('data.summary.rejected_grade_sheets', 1)
             ->assertJsonMissingPath('data.summary.monitoring_alerts')
-            ->assertJsonPath('data.has_assignments', true);
+            ->assertJsonPath('data.has_assignments', true)
+            // Only this professor's two sheets, the rejected (returned) one first.
+            ->assertJsonCount(2, 'data.grade_sheets')
+            ->assertJsonPath('data.grade_sheets.0.status', 'returned')
+            ->assertJsonPath('data.grade_sheets.0.subject_code', $this->fixture['subjects'][0]->subject_code)
+            ->assertJsonPath('data.grade_sheets.1.status', 'submitted');
+
+        $classes = collect($this->getJson('/api/grading/classes', $this->web)->assertOk()->json('data.data'))->keyBy('id');
+        $this->assertSame('returned', $classes[$first->id]['sheet_status']);
+        $this->assertSame('submitted', $classes[$second->id]['sheet_status']);
     }
 
     public function test_dashboard_role_and_professor_platform_boundaries_are_enforced(): void

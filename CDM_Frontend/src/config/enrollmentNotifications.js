@@ -23,6 +23,9 @@ const PROFESSOR = {
   schedule_published: { title: 'Class schedule published', link: '/enrollment/teaching', tone: 'info' },
   teaching_assignment_reassigned: { title: 'Teaching assignment transferred', link: '/enrollment/teaching', tone: 'warn' },
   back_subject_roster_changed: { title: 'Class list changed', link: '/enrollment/teaching', tone: 'info' },
+  // The Registrar returned (rejected) grades; the notice opens that class in Grading.
+  grade_sheet_returned: { title: 'Final grades returned', link: '/grading', tone: 'warn' },
+  midterm_returned: { title: 'Midterm grades returned', link: '/grading', tone: 'warn' },
 }
 
 export function notificationMeta(notification, role) {
@@ -32,7 +35,9 @@ export function notificationMeta(notification, role) {
   // A back subject notice names the Student's enrollment, so My Schedule can open that term directly.
   const reference = Number(notification?.data?.reference_id)
   const link = role === ROLES.STUDENT && ['back_subject_add', 'back_subject_drop'].includes(event) && reference > 0
-    ? `${meta.link}?record=${reference}` : meta.link
+    ? `${meta.link}?record=${reference}`
+    : role === ROLES.PROFESSOR && ['grade_sheet_returned', 'midterm_returned'].includes(event) && reference > 0
+      ? `${meta.link}?class=${reference}` : meta.link
   return { ...meta, link }
 }
 

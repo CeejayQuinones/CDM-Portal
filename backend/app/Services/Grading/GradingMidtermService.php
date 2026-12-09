@@ -24,6 +24,7 @@ class GradingMidtermService
     public function __construct(
         private readonly GradingService $grading,
         private readonly GradingWorkflowService $workflow,
+        private readonly GradeSheetReturnNotifier $returnNotifier,
     ) {}
 
     public function submit(User $actor, GradeSheet $sheet, int $version): GradeSheet
@@ -43,7 +44,7 @@ class GradingMidtermService
                 abort_if($this->grading->periodState($schedule, 'midterm')['state'] === 'Upcoming', 409, 'Midterm grade entry has not opened yet.');
             }
             $computed = $this->workflow->compute($locked, ['midterm']);
-            abort_unless($computed['ready'], 422, implode(' ', $computed['errors']));
+            abort_unless($computed['ready'], 422, $this->workflow->refusalMessage($computed['errors']));
             $attemptNumber = (int) GradeMidtermSubmission::where('grade_sheet_id', $locked->id)->lockForUpdate()->max('attempt_number') + 1;
             $submission = GradeMidtermSubmission::create([
                 'grade_sheet_id' => $locked->id, 'attempt_number' => $attemptNumber, 'submitted_by' => $actor->id,
@@ -68,7 +69,7 @@ class GradingMidtermService
 
     public function review(User $actor, GradeSheet $sheet, string $action, int $version, ?string $reason = null): GradeSheet
     {
-        return DB::transaction(function () use ($actor, $sheet, $action, $version, $reason): GradeSheet {
+        $reviewed = DB::transaction(function () use ($actor, $sheet, $action, $version, $reason): GradeSheet {
             $locked = GradeSheet::lockForUpdate()->findOrFail($sheet->id);
             abort_unless($locked->version === $version, 409, 'This grade sheet changed. Reload before reviewing.');
             abort_unless(in_array($locked->status, ['draft', 'returned'], true), 409, 'The final grades were already submitted; review those instead.');
@@ -88,6 +89,12 @@ class GradingMidtermService
 
             return $locked->fresh(['latestMidtermSubmission.results']);
         });
+        // The Professor hears about a returned Midterm in the bell, on their phone and by email (after the commit).
+        if ($action !== 'approve') {
+            $this->returnNotifier->returned($reviewed, 'midterm', (string) $reason);
+        }
+
+        return $reviewed;
     }
 
     /** Publish an approved Midterm now, or schedule it for a later date and time. */

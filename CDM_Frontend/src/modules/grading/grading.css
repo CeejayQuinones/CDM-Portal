@@ -2467,25 +2467,35 @@
   margin: 0;
 }
 
+/* Class details: 5 columns x 3 rows that stretch to the Grading System's height (1px gaps draw the lines). */
 .registrar-sheet-academic-fields {
+  background: var(--border-color);
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  grid-auto-rows: minmax(0, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   margin: 0;
 }
 
 .registrar-sheet-academic-fields > div {
-  border-bottom: 1px solid var(--border-color);
-  border-right: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   min-width: 0;
-  padding: .48rem .62rem;
-}
-
-.registrar-sheet-academic-fields > div:nth-child(4n) {
-  border-right: 0;
+  padding: .5rem .7rem;
 }
 
 .registrar-sheet-academic-fields .registrar-sheet-field-wide {
-  grid-column: span 2;
+  grid-column: span 3;
+}
+
+.registrar-sheet-academic-fields .registrar-sheet-status-field {
+  background: color-mix(in srgb, var(--accent) 5%, var(--bg-surface));
+}
+
+.registrar-sheet-academic-fields .registrar-sheet-status-field dd {
+  text-transform: capitalize;
 }
 
 .registrar-sheet-academic-fields dt,
@@ -2508,22 +2518,16 @@
 }
 
 .registrar-sheet-note {
-  align-items: center;
   background: color-mix(in srgb, var(--warning-bg) 54%, var(--bg-surface));
-  display: grid;
-  gap: .75rem;
-  grid-template-columns: minmax(250px, 1.25fr) minmax(0, 2fr);
-  padding: .48rem .62rem;
-}
-
-.registrar-sheet-note > p {
+  border-top: 1px solid var(--border-color);
   color: var(--text-secondary);
   font-size: .66rem;
   line-height: 1.4;
   margin: 0;
+  padding: .42rem .7rem;
 }
 
-.registrar-sheet-note > p strong {
+.registrar-sheet-note strong {
   color: var(--warning);
 }
 
@@ -2630,12 +2634,8 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .registrar-sheet-academic-fields > div:nth-child(odd) {
-    border-right: 1px solid var(--border-color);
-  }
-
-  .registrar-sheet-academic-fields > div:nth-child(even) {
-    border-right: 0;
+  .registrar-sheet-academic-fields .registrar-sheet-field-wide {
+    grid-column: span 2;
   }
 
   .registrar-sheet-note {
@@ -2830,10 +2830,17 @@
   border-collapse: separate;
   border-spacing: 0;
   box-sizing: border-box;
-  min-width: var(--grade-table-width);
+  min-width: 0;
   table-layout: fixed;
-  /* Fill the available space when there are few assessments; keep the model width (and scroll) when there are many. */
-  width: max(100%, var(--grade-table-width));
+  /* Always fit the page width: columns take percentage shares (gradeColumnStyle), so no sideways scrolling. */
+  width: 100%;
+}
+
+/* Phones are too narrow for a whole class sheet; there the model width and sideways scroll come back. */
+@media (max-width: 760px) {
+  .website-professor-grading .registrar-inspired-grid {
+    min-width: var(--grade-table-width);
+  }
 }
 
 .website-professor-grading .registrar-inspired-grid :is(col, th, td) {
@@ -2844,12 +2851,12 @@
 .website-professor-grading .registrar-inspired-grid td {
   border-bottom-color: var(--border-strong);
   border-right-color: var(--border-strong);
-  font-size: .72rem;
-  height: 46px;
-  line-height: 1.3;
+  font-size: .68rem;
+  height: 40px;
+  line-height: 1.25;
   min-width: 0;
   overflow: hidden;
-  padding: .38rem .48rem;
+  padding: .3rem .32rem;
   position: static;
 }
 
@@ -2862,8 +2869,8 @@
 
 .website-professor-grading .registrar-inspired-grid thead tr:nth-child(2) th {
   background: color-mix(in srgb, var(--accent-soft) 48%, var(--bg-surface));
-  height: 64px;
-  padding: .48rem .5rem;
+  height: 54px;
+  padding: .36rem .28rem;
 }
 
 .website-professor-grading .registrar-inspired-grid .student-information-heading {
@@ -2879,16 +2886,24 @@
 .website-professor-grading .registrar-inspired-grid .grade-category-heading,
 .website-professor-grading .registrar-inspired-grid .grade-results-heading {
   min-width: 0;
-  padding-inline: .75rem;
-  overflow-wrap: anywhere;
+  padding-inline: .3rem;
+  letter-spacing: .02em;
   white-space: normal;
   width: auto;
 }
 
+/* The fitted columns are narrow: a category name wraps between words (two lines at most) and is never split
+   mid-letter; on a very narrow window a long single word is cut at the edge and the tooltip has the full name. */
 .website-professor-grading .registrar-inspired-grid .grade-category-heading > span {
-  display: block;
-  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  display: -webkit-box;
+  font-size: .64rem;
+  line-height: 1.2;
+  overflow: hidden;
+  overflow-wrap: normal;
   white-space: normal;
+  word-break: normal;
 }
 
 .website-professor-grading .registrar-inspired-grid [data-group-start='true'],
@@ -2906,22 +2921,23 @@
 
 .website-professor-grading .registrar-inspired-grid .grade-sheet-assessment > span {
   display: block;
-  font-size: .75rem;
+  font-size: .68rem;
   line-height: 1.25;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
   white-space: normal;
+  word-break: normal;
 }
 
 .website-professor-grading .registrar-inspired-grid .grade-sheet-assessment > small {
-  font-size: .64rem;
+  font-size: .58rem;
   line-height: 1.2;
 }
 
 .website-professor-grading .registrar-inspired-grid .grade-score-cell input {
   font-variant-numeric: tabular-nums;
   font-weight: 700;
-  min-height: 46px;
-  padding: .42rem .5rem;
+  min-height: 40px;
+  padding: .3rem .2rem;
   text-align: center;
 }
 
@@ -4363,4 +4379,258 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
 @media (max-width: 640px) {
   .grade-zero-policy { position: static; box-shadow: none; margin: 2px 0 2px 1.5rem; }
   .grade-zero-policy::after { display: none; }
+}
+
+/* Computed grades have their own colours (Midterm amber, Finals blue, Final Grade maroon) so they are
+   never mistaken for quiz or activity scores. The PDF gradesheet uses the same colours. */
+.grading-page { --grade-kind-midterm: #b7791f; --grade-kind-finals: #1d5fa8; --grade-kind-final-grade: #7a1f3d; }
+/* --grade-kind-ink is the header text on the solid colour: dark on amber, white on blue and maroon (each at least 4.5:1).
+   The fills are the same in light and dark mode, so their text colour is fixed too (this is ink, not a page surface). */
+:is(.registrar-inspired-grid, .grade-final-live-table) [data-grade-kind='midterm'] { --grade-kind: var(--grade-kind-midterm); --grade-kind-ink: #1f1404; }
+:is(.registrar-inspired-grid, .grade-final-live-table) [data-grade-kind='finals'] { --grade-kind: var(--grade-kind-finals); --grade-kind-ink: rgb(255 255 255); }
+:is(.registrar-inspired-grid, .grade-final-live-table) [data-grade-kind='final-grade'] { --grade-kind: var(--grade-kind-final-grade); --grade-kind-ink: rgb(255 255 255); }
+.website-professor-grading .registrar-inspired-grid thead th[data-grade-kind],
+.grade-final-live-table thead th[data-grade-kind] {
+  background: var(--grade-kind) !important;
+  color: var(--grade-kind-ink) !important;
+  font-weight: 850;
+  letter-spacing: .03em;
+  text-align: center;
+}
+.registrar-inspired-grid tbody td[data-grade-kind],
+.grade-final-live-table tbody td[data-grade-kind] {
+  background: color-mix(in srgb, var(--grade-kind) 13%, var(--bg-surface));
+  border-left: 2px solid var(--grade-kind);
+  /* Mixed with the theme's text colour so the number stays readable on both light and dark surfaces. */
+  color: color-mix(in srgb, var(--grade-kind) 38%, var(--text-primary));
+  font-weight: 800;
+  text-align: center;
+}
+.registrar-inspired-grid tbody td[data-grade-kind] small { color: inherit; opacity: .8; }
+.grade-final-actions { display: flex; justify-content: flex-end; margin-bottom: .6rem; }
+.website-professor-grading .grade-pdf-action {
+  align-items: center;
+  display: inline-flex;
+  gap: .65rem;
+  text-align: left;
+}
+.website-professor-grading .grade-sheet-toolbar .grade-pdf-action {
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--border-color);
+  border-radius: 0;
+  color: var(--text-primary);
+  min-height: 58px;
+  padding: .4rem .9rem;
+}
+.website-professor-grading .grade-sheet-toolbar .grade-pdf-action:hover:not(:disabled) { background: var(--bg-hover); }
+.website-professor-grading .grade-sheet-toolbar .grade-pdf-action:disabled { opacity: .5; }
+.website-professor-grading .grade-sheet-toolbar .grade-pdf-action:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.website-professor-grading .grade-pdf-action svg { fill: none; height: 17px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; width: 17px; }
+.website-professor-grading .grade-pdf-action .grade-command-icon { background: color-mix(in srgb, var(--danger) 14%, var(--bg-surface)); color: var(--danger); }
+.website-professor-grading .grade-final-actions .grade-pdf-action small { color: inherit; opacity: .8; }
+@media (max-width: 620px) {
+  .website-professor-grading .grade-sheet-toolbar .grade-pdf-action { flex: 1 1 auto; padding-inline: .55rem; }
+}
+
+/* Professor class list: institute cards like the Registrar's Grade Management, then one institute's classes,
+   and where each class's grades stand. */
+/* Card size follows how many institutes the Professor teaches in, always centred: one wide card, two
+   side by side, three or more in Registrar-style thirds. */
+.professor-institute-grid { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; }
+.professor-institute-grid > .professor-institute-card { flex: 0 1 calc((100% - 2rem) / 3); min-width: 0; }
+.professor-institute-grid[data-count="1"] > .professor-institute-card { flex-basis: min(600px, 100%); }
+.professor-institute-grid[data-count="2"] > .professor-institute-card { flex-basis: min(440px, calc((100% - 1rem) / 2)); }
+@media (max-width: 1100px) {
+  .professor-institute-grid[data-count="3"] > .professor-institute-card { flex-basis: calc((100% - 1rem) / 2); }
+}
+@media (max-width: 640px) {
+  .professor-institute-grid > .professor-institute-card,
+  .professor-institute-grid[data-count] > .professor-institute-card { flex-basis: 100%; }
+}
+/* Each institute has its own card colour: ICS orange, ITE blue, IBE yellow. The colour marks the top band,
+   logo ring, tint and button; the text stays in the theme colours so it is readable on every card. */
+.professor-institute-card { --institute-card: var(--accent); }
+.professor-institute-card[data-institute="ICS"] { --institute-card: #e8741c; }
+.professor-institute-card[data-institute="ITE"] { --institute-card: #1f63c6; }
+.professor-institute-card[data-institute="IBE"] { --institute-card: #e2b100; }
+.professor-institute-card {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--institute-card) 14%, var(--bg-surface)) 0, var(--bg-surface) 55%);
+  border: 1px solid color-mix(in srgb, var(--institute-card) 35%, var(--border-color));
+  border-radius: 14px;
+  border-top: 6px solid var(--institute-card);
+  box-shadow: var(--shadow-soft);
+  display: grid;
+  gap: .75rem;
+  grid-template-rows: auto auto 1fr auto;
+  min-height: 340px;
+  padding: 2rem 1.4rem 1.4rem;
+  text-align: center;
+}
+.professor-institute-mark {
+  align-items: center;
+  background: color-mix(in srgb, var(--institute-accent, var(--accent)) 6%, var(--bg-surface));
+  border: 3px solid var(--institute-card, var(--institute-accent, var(--accent)));
+  border-radius: 50%;
+  box-sizing: border-box;
+  color: var(--institute-accent, var(--accent));
+  display: flex;
+  font-size: .85rem;
+  font-weight: 850;
+  height: 104px;
+  justify-content: center;
+  margin: 0 auto;
+  overflow: hidden;
+  padding: 6px;
+  width: 104px;
+}
+.professor-institute-mark img { border-radius: 50%; display: block; height: 100%; object-fit: contain; width: 100%; }
+.professor-institute-mark[data-institute="IBE"] { padding: 2px; }
+.professor-institute-card h2 { color: var(--text-primary); font-family: var(--ledger-serif, Georgia, serif); font-size: 1.2rem; font-weight: 650; line-height: 1.3; margin: 0; }
+.professor-institute-card p { color: var(--text-secondary); font-size: .82rem; line-height: 1.45; margin: 0; }
+.professor-institute-card .professor-institute-alert { align-self: start; color: var(--danger); font-weight: 750; }
+.professor-institute-card button {
+  align-items: center;
+  align-self: end;
+  background: color-mix(in srgb, var(--institute-card) 20%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, var(--institute-card) 55%, transparent);
+  border-radius: 9px;
+  color: var(--text-primary);
+  cursor: pointer;
+  display: flex;
+  font-weight: 750;
+  gap: .35rem;
+  justify-content: center;
+  min-height: 46px;
+}
+/* Outranks the website theme button rule so the institute colour shows. */
+.grading-page .professor-institute-grid .professor-institute-card button.professor-institute-open {
+  background: color-mix(in srgb, var(--institute-card) 20%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, var(--institute-card) 55%, transparent);
+  color: var(--text-primary);
+}
+.grading-page .professor-institute-grid .professor-institute-card button.professor-institute-open:hover { background: color-mix(in srgb, var(--institute-card) 34%, var(--bg-surface)); }
+.professor-institute-card button:focus-visible,
+.professor-institute-back button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.professor-institute-back button {
+  background: transparent;
+  border: 0;
+  color: var(--accent-strong, var(--accent));
+  cursor: pointer;
+  font-size: .88rem;
+  font-weight: 750;
+  padding: .2rem 0;
+}
+.grading-class-card .grading-sheet-status {
+  --sheet-tone: var(--text-secondary);
+  align-self: flex-start;
+  background: color-mix(in srgb, var(--sheet-tone) 13%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, var(--sheet-tone) 40%, transparent);
+  border-radius: 999px;
+  color: var(--sheet-tone);
+  font-size: .68rem;
+  font-weight: 850;
+  justify-self: start;
+  letter-spacing: .03em;
+  padding: .12rem .6rem;
+  text-transform: uppercase;
+  width: fit-content;
+}
+.grading-class-card .grading-sheet-status[data-tone='danger'] { --sheet-tone: var(--danger); }
+.grading-class-card .grading-sheet-status[data-tone='pending'] { --sheet-tone: var(--warning); }
+.grading-class-card .grading-sheet-status[data-tone='success'] { --sheet-tone: var(--success); }
+.professor-class-group .grading-class-card[data-sheet-status='rejected'],
+.professor-class-group .grading-class-card[data-sheet-status='midterm-rejected'] { border-color: color-mix(in srgb, var(--danger) 55%, var(--border-color)) !important; }
+
+/* Vertical "Grading System" table beside the class details (the PDF has the same table). */
+.registrar-sheet-body.has-grade-scale { align-items: stretch; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.registrar-sheet-scale { background: var(--bg-surface); border-left: 1px solid var(--border-strong); padding: .45rem .6rem .55rem; }
+.registrar-sheet-scale h3 { color: var(--accent); font-size: .62rem; font-weight: 900; letter-spacing: .09em; margin: 0 0 .35rem; text-align: center; text-transform: uppercase; }
+.registrar-sheet-scale table { border-collapse: collapse; font-size: .63rem; font-variant-numeric: tabular-nums; margin: 0 auto; }
+.registrar-sheet-scale th,
+.registrar-sheet-scale td { border: 1px solid var(--border-color); line-height: 1.2; padding: .1rem .5rem; text-align: center; white-space: nowrap; }
+.registrar-sheet-scale th { background: var(--bg-surface-alt); color: var(--text-secondary); font-size: .56rem; font-weight: 850; letter-spacing: .05em; text-transform: uppercase; }
+.registrar-sheet-scale td { color: var(--text-primary); }
+.registrar-sheet-scale tr[data-tone='passed'] td { background: color-mix(in srgb, var(--success) 5%, var(--bg-surface)); }
+.registrar-sheet-scale tr[data-tone='inc'] td { background: color-mix(in srgb, var(--warning) 9%, var(--bg-surface)); }
+.registrar-sheet-scale tr[data-tone='failed'] td { background: color-mix(in srgb, var(--danger) 7%, var(--bg-surface)); }
+.registrar-sheet-scale .registrar-sheet-scale-grade { font-weight: 850; }
+.registrar-sheet-scale .registrar-sheet-scale-remark { font-size: .58rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
+.registrar-sheet-scale .registrar-sheet-scale-remark[data-tone='passed'] { background: color-mix(in srgb, var(--success) 20%, var(--bg-surface)); color: color-mix(in srgb, var(--success) 70%, var(--text-primary)); }
+.registrar-sheet-scale .registrar-sheet-scale-remark[data-tone='inc'] { background: color-mix(in srgb, var(--warning) 26%, var(--bg-surface)); color: color-mix(in srgb, var(--warning) 60%, var(--text-primary)); }
+.registrar-sheet-scale .registrar-sheet-scale-remark[data-tone='failed'] { background: color-mix(in srgb, var(--danger) 20%, var(--bg-surface)); color: color-mix(in srgb, var(--danger) 70%, var(--text-primary)); }
+@media (max-width: 900px) {
+  .registrar-sheet-body.has-grade-scale { grid-template-columns: minmax(0, 1fr); }
+  .registrar-sheet-scale { border-left: 0; border-top: 1px solid var(--border-strong); }
+}
+
+/* Why Submit Midterm is disabled (blank Midterm scores). */
+.grade-entry-midterm .grade-entry-midterm-blocked { color: var(--warning); font-weight: 700; }
+
+/* Search classes + "Download PDF" menu in one toolbar. The menu lists the three grading periods;
+   choosing one downloads every class (or the opened institute's classes) as one PDF right away. */
+.professor-class-toolbar { align-items: end; }
+.professor-bundle-menu { flex: 0 0 auto; position: relative; }
+.grading-page .professor-bundle-menu .professor-bundle-toggle {
+  align-items: center;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  color: var(--text-primary);
+  display: inline-flex;
+  gap: .65rem;
+  min-height: 46px;
+  padding: .35rem .75rem .35rem .5rem;
+  text-align: left;
+}
+.grading-page .professor-bundle-menu .professor-bundle-toggle:hover:not(:disabled),
+.grading-page .professor-bundle-menu .professor-bundle-toggle[aria-expanded='true'] { background: var(--bg-hover); border-color: var(--border-strong); }
+.grading-page .professor-bundle-menu .professor-bundle-toggle:disabled { cursor: not-allowed; opacity: .55; }
+.grading-page .professor-bundle-menu .professor-bundle-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.professor-bundle-menu .grade-command-icon { align-items: center; background: color-mix(in srgb, var(--danger) 14%, var(--bg-surface)); border-radius: 8px; color: var(--danger); display: inline-flex; height: 32px; justify-content: center; width: 32px; }
+.professor-bundle-menu .grade-command-icon svg,
+.professor-bundle-caret { fill: none; height: 17px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; width: 17px; }
+.professor-bundle-menu .grade-command-copy { display: grid; gap: .05rem; }
+.professor-bundle-menu .grade-command-copy strong { font-size: .86rem; }
+.professor-bundle-menu .grade-command-copy small { font-size: .7rem; }
+.professor-bundle-caret { color: var(--text-secondary); transition: transform .15s ease; }
+.professor-bundle-toggle[aria-expanded='true'] .professor-bundle-caret { transform: rotate(180deg); }
+.professor-bundle-options {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow-raised);
+  display: grid;
+  gap: .15rem;
+  min-width: 250px;
+  padding: .4rem;
+  position: absolute;
+  right: 0;
+  top: calc(100% + .4rem);
+  z-index: 30;
+}
+.professor-bundle-options > p { color: var(--text-secondary); font-size: .66rem; font-weight: 850; letter-spacing: .06em; margin: .2rem .55rem .3rem; text-transform: uppercase; }
+.grading-page .professor-bundle-options button {
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: var(--text-primary);
+  display: grid;
+  gap: .1rem;
+  padding: .55rem .65rem;
+  text-align: left;
+}
+.grading-page .professor-bundle-options button:hover,
+.grading-page .professor-bundle-options button:focus-visible { background: color-mix(in srgb, var(--accent) 10%, var(--bg-surface)); outline: none; }
+.professor-bundle-options button strong { font-size: .86rem; }
+.professor-bundle-options button small { font-size: .72rem; }
+@media (max-width: 768px) {
+  .grading-page .grading-toolbar.professor-class-toolbar { align-items: stretch; flex-direction: column; }
+  .grading-page .professor-class-toolbar > label,
+  .grading-page .professor-class-toolbar > label input,
+  .grading-page .professor-class-toolbar .professor-bundle-menu { text-align: left; width: 100%; }
+  .grading-page .professor-bundle-menu .grade-command-copy small { display: block; }
+  .grading-page .professor-bundle-menu .professor-bundle-toggle { justify-content: flex-start; width: 100%; }
+  .professor-bundle-caret { margin-left: auto; }
+  .professor-bundle-options { left: 0; right: 0; }
 }

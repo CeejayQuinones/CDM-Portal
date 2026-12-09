@@ -53,3 +53,35 @@ export function groupProfessorClasses(classItems, search = '') {
         || naturalOrder.compare(String(a.subject_code || ''), String(b.subject_code || ''))),
     }))
 }
+
+/** Counts for one institute card: classes, students, and how many sheets the Registrar rejected. */
+export function professorInstituteSummary(group) {
+  const classes = group?.classes || []
+  return {
+    classes: classes.length,
+    students: classes.reduce((sum, item) => sum + Number(item.student_count || 0), 0),
+    rejected: classes.filter(item => item.sheet_status === 'returned' || (item.midterm_status === 'returned' && !['submitted', 'approved', 'published'].includes(item.sheet_status))).length,
+  }
+}
+
+/** Most classes one bundle PDF may hold; the backend refuses more (ProfessorGradesheetPdfService::BUNDLE_LIMIT). */
+export const PDF_BUNDLE_LIMIT = 40
+
+/**
+ * Which classes go into a "download all" PDF: every class, or one institute's. Classes never opened have no
+ * grade sheet yet, so they are counted as skipped instead of sent. The label names the file (ICS, ALL…).
+ */
+export function professorPdfBundle(classItems, instituteCode = '') {
+  const groups = groupProfessorClasses(classItems || [], '')
+  const chosen = instituteCode ? groups.filter(group => group.code === instituteCode) : groups
+  const classes = chosen.flatMap(group => group.classes)
+  const sheetIds = classes.map(item => item.sheet_id).filter(id => Number.isInteger(Number(id)) && Number(id) > 0).map(Number)
+  return {
+    label: instituteCode || 'ALL',
+    title: instituteCode ? `${chosen[0]?.name || instituteCode} classes` : 'All of my classes',
+    classes: classes.length,
+    sheetIds,
+    skipped: classes.length - sheetIds.length,
+    tooMany: sheetIds.length > PDF_BUNDLE_LIMIT,
+  }
+}

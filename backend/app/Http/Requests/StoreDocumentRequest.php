@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\DocumentRequestPurpose;
 use Illuminate\Validation\Rule;
 
 class StoreDocumentRequest extends ApiFormRequest
@@ -27,7 +28,7 @@ class StoreDocumentRequest extends ApiFormRequest
         return [
             'document_type_id' => ['required', 'integer', 'exists:document_types,id'],
             'quantity' => ['nullable', 'integer', 'min:1', 'max:10'],
-            'purpose_category' => ['bail', 'required', 'string', Rule::in(['Scholarship', 'Evaluation', 'Others'])],
+            'purpose_category' => ['bail', 'required', 'string', Rule::in(DocumentRequestPurpose::choices())],
             'purpose_details' => ['bail', 'nullable', 'required_if:purpose_category,Others', 'string', 'max:500'],
         ];
     }

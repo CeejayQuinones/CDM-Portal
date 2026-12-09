@@ -16,6 +16,7 @@ use App\Models\Professor;
 use App\Models\Role;
 use App\Models\SectionSubject;
 use App\Models\Student;
+use App\Models\StudentRecordAuditEvent;
 use App\Models\User;
 use App\Services\Enrollment\EnrollmentSubjectPolicy;
 use App\Services\Grading\GradingWorkflowService;
@@ -118,7 +119,7 @@ class GradingPhaseTwoTest extends TestCase
         $this->assertSame('Failed', $this->enrollmentSubject->fresh()->remarks);
         $this->assertSame('irregular', $student->student_status);
         $this->assertSame('back_subjects', $student->status_source);
-        $event = \App\Models\StudentRecordAuditEvent::where('student_id', $student->id)->where('action', 'student_status_auto_changed')->sole();
+        $event = StudentRecordAuditEvent::where('student_id', $student->id)->where('action', 'student_status_auto_changed')->sole();
         $this->assertSame(['regular', 'irregular', 'grade_sheet_published', [$this->f['subjects'][0]->id]],
             [$event->metadata['from'], $event->metadata['to'], $event->metadata['trigger'], $event->metadata['back_subject_ids']]);
         $this->assertTrue($this->f['user']->notifications()->get()->contains(fn ($notice) => $notice->data['event'] === 'academic_standing_changed'));
@@ -408,6 +409,9 @@ class GradingPhaseTwoTest extends TestCase
         $this->assertSame('returned', $returned['status']);
         $this->assertSame('Please verify the activity score.', $returned['return_reason']);
         $this->assertDatabaseHas('grade_audit_events', ['action' => 'grade_sheet.returned']);
+        $notice = $this->f['professorUser']->notifications()->firstOrFail();
+        $this->assertSame('grade_sheet_returned', $notice->data['event']);
+        $this->assertStringContainsString('Please verify the activity score.', $notice->data['message']);
         Sanctum::actingAs($this->f['professorUser']);
         $this->withHeader('X-CDM-Client', 'web');
         $assessment = GradeAssessment::where('period', 'midterm')->first();

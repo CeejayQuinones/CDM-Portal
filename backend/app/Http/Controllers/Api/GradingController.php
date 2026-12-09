@@ -19,6 +19,7 @@ use App\Models\Subject;
 use App\Services\Grading\GradingService;
 use App\Services\Grading\GradingWorkflowService;
 use App\Services\Grading\ProfessorGradesheetImportService;
+use App\Services\Grading\ProfessorGradesheetPdfService;
 use App\Services\Grading\ProfessorGradesheetWorkbookService;
 use App\Support\ClientPlatform;
 use Illuminate\Http\Request;
@@ -233,6 +234,44 @@ class GradingController extends Controller
             $export['workbook']->disconnectWorksheets();
         }, $export['filename'], [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /** The class gradesheet as a PDF with the Grade Entry header, named PROFESSORNAME_COURSE_YEARSECTION.pdf. */
+    public function exportPdf(Request $request, GradeSheet $gradeSheet, ProfessorGradesheetPdfService $pdfs)
+    {
+        $input = $request->validate(['period' => ['required', Rule::in(ProfessorGradesheetPdfService::PERIODS)]]);
+        $export = $pdfs->export($request->user(), $gradeSheet, $input['period']);
+
+        return response()->streamDownload(function () use ($export): void {
+            echo $export['content'];
+        }, $export['filename'], [
+            'Content-Type' => 'application/pdf',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /** Several of the Professor's classes in one PDF: every class, or one institute's (label ALL or the institute code). */
+    public function exportPdfBundle(Request $request, ProfessorGradesheetPdfService $pdfs)
+    {
+        $input = $request->validate([
+            'period' => ['required', Rule::in(ProfessorGradesheetPdfService::PERIODS)],
+            'sheets' => ['required', 'array', 'min:1', 'max:'.ProfessorGradesheetPdfService::BUNDLE_LIMIT],
+            'sheets.*' => ['integer', 'min:1'],
+            'label' => ['required', 'string', 'regex:/^[A-Za-z][A-Za-z0-9]{1,11}$/'],
+        ], [
+            'sheets.max' => 'Download at most '.ProfessorGradesheetPdfService::BUNDLE_LIMIT.' classes at a time.',
+        ]);
+        $label = strtoupper($input['label']) === 'ALL' ? 'All classes' : strtoupper($input['label']);
+        $export = $pdfs->exportBundle($request->user(), $input['sheets'], $input['period'], $label);
+
+        return response()->streamDownload(function () use ($export): void {
+            echo $export['content'];
+        }, $export['filename'], [
+            'Content-Type' => 'application/pdf',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);

@@ -25,8 +25,10 @@ return new class extends Migration
             $table->unsignedInteger('occurrences')->default(1);
             $table->unsignedInteger('affected_users')->default(0);
             $table->json('recent_user_ids')->nullable();
-            $table->timestamp('first_seen_at');
-            $table->timestamp('last_seen_at');
+            // A default is required on MySQL set up without explicit_defaults_for_timestamp
+            // (e.g. Laragon), which rejects a second NOT NULL timestamp that has none.
+            $table->timestamp('first_seen_at')->useCurrent();
+            $table->timestamp('last_seen_at')->useCurrent();
             $table->timestamp('resolved_at')->nullable();
             $table->foreignId('resolved_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();

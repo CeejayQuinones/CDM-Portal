@@ -42,15 +42,19 @@ test('website gradesheet renders aligned two-row headers without sticky column m
   assert.doesNotMatch(view.slice(view.indexOf('class="professor-grade-sheet grouped-grade-sheet registrar-inspired-grid"'), view.indexOf('</table>', view.indexOf('class="professor-grade-sheet grouped-grade-sheet registrar-inspired-grid"'))), /class="[^"]*sticky/)
 })
 
-test('website gradesheet scrolls as one fixed-layout table and wraps essential labels', async () => {
+test('website gradesheet fits the page width as one fixed-layout table and wraps essential labels', async () => {
   const css = await read('src/modules/grading/grading.css')
   const canonicalStart = css.indexOf('/* The colgroup and gradeTableModel are the sole source')
   const canonical = css.slice(canonicalStart, css.indexOf('.grade-entry-criteria {', canonicalStart))
 
-  assert.match(canonical, /\.registrar-inspired-grid \{[\s\S]*min-width: var\(--grade-table-width\);[\s\S]*table-layout: fixed;[\s\S]*width: max\(100%, var\(--grade-table-width\)\);/)
+  assert.match(canonical, /\.registrar-inspired-grid \{[\s\S]*min-width: 0;[\s\S]*table-layout: fixed;[\s\S]*width: 100%;/)
+  // Only phones fall back to the model width and sideways scrolling.
+  assert.match(canonical, /@media \(max-width: 760px\) \{[\s\S]*min-width: var\(--grade-table-width\);/)
   assert.match(css, /\.grade-entry-sheet \.grade-sheet-scroll \{[\s\S]*scrollbar-gutter: stable;/)
-  assert.match(canonical, /\.grade-category-heading,[\s\S]*overflow-wrap: anywhere;[\s\S]*white-space: normal;/)
-  assert.match(canonical, /\.grade-sheet-assessment > span \{[\s\S]*overflow-wrap: anywhere;[\s\S]*white-space: normal;/)
+  // Headings wrap between words only: a word is never split mid-letter in the narrower fitted columns.
+  assert.match(canonical, /\.grade-category-heading > span \{[\s\S]*-webkit-line-clamp: 2;[\s\S]*overflow-wrap: normal;[\s\S]*white-space: normal;[\s\S]*word-break: normal;/)
+  assert.match(canonical, /\.grade-sheet-assessment > span \{[\s\S]*overflow-wrap: normal;[\s\S]*white-space: normal;[\s\S]*word-break: normal;/)
+  assert.doesNotMatch(canonical, /overflow-wrap: anywhere/)
   assert.doesNotMatch(canonical, /--grade-sticky-left|position: sticky|text-overflow: ellipsis/)
 })
 

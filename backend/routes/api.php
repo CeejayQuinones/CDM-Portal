@@ -7,9 +7,15 @@ use App\Http\Controllers\Api\Admission\AdmissionIdentityController;
 use App\Http\Controllers\Api\AppointmentAvailabilityController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CampusNoticeController;
+use App\Http\Controllers\Api\ClientErrorController;
 use App\Http\Controllers\Api\DashboardSummaryController;
+use App\Http\Controllers\Api\DocumentRequestPurposeController;
+use App\Http\Controllers\Api\DocumentSubmissionLogController;
 use App\Http\Controllers\Api\Enrollment\EnrollmentAcademicController;
+use App\Http\Controllers\Api\Enrollment\EnrollmentBackSubjectController;
+use App\Http\Controllers\Api\Enrollment\EnrollmentPhysicalDocumentController;
 use App\Http\Controllers\Api\Enrollment\EnrollmentStatusController;
+use App\Http\Controllers\Api\Enrollment\EnrollmentSubjectPetitionController;
 use App\Http\Controllers\Api\Enrollment\EnrollmentWorkflowController;
 use App\Http\Controllers\Api\Enrollment\OvrfTemplateDraftController;
 use App\Http\Controllers\Api\GradingController;
@@ -19,7 +25,9 @@ use App\Http\Controllers\Api\GradingScaleController;
 use App\Http\Controllers\Api\HistoricalGradeController;
 use App\Http\Controllers\Api\HolidayController;
 use App\Http\Controllers\Api\LegacyMigrationReviewController;
+use App\Http\Controllers\Api\LegacyMigrationUploadController;
 use App\Http\Controllers\Api\PortalNoticeController;
+use App\Http\Controllers\Api\PushTokenController;
 use App\Http\Controllers\Api\RegistrarAppointmentBlockedDateController;
 use App\Http\Controllers\Api\RegistrarCabinetController;
 use App\Http\Controllers\Api\RegistrarDashboardController;
@@ -38,11 +46,8 @@ use App\Http\Controllers\Api\StudentDocumentRequestController;
 use App\Http\Controllers\Api\StudentRecordProductivityController;
 use App\Http\Controllers\Api\StudentRecordReportController;
 use App\Http\Controllers\Api\StudentRecordRequirementController;
-use App\Http\Controllers\Api\LegacyMigrationUploadController;
 use App\Http\Controllers\Api\StudentRosterImportController;
 use App\Http\Controllers\Api\StudentSettingsController;
-use App\Http\Controllers\Api\ClientErrorController;
-use App\Http\Controllers\Api\PushTokenController;
 use App\Http\Controllers\Api\SystemHealthController;
 use App\Http\Controllers\Api\TrustedDeviceController;
 use App\Http\Controllers\GoogleAuthController;
@@ -167,6 +172,8 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
             Route::get('/sheets/{gradeSheet}/score-history', [GradingController::class, 'scoreHistory']);
             Route::post('/sheets/{gradeSheet}/score-history/{save}/restore', [GradingController::class, 'restoreScores'])->middleware('throttle:10,1');
             Route::get('/sheets/{gradeSheet}/workbook', [GradingController::class, 'exportWorkbook'])->middleware('throttle:20,1');
+            Route::get('/sheets/{gradeSheet}/pdf', [GradingController::class, 'exportPdf'])->middleware('throttle:20,1');
+            Route::get('/pdf-bundle', [GradingController::class, 'exportPdfBundle'])->middleware('throttle:10,1');
             Route::post('/sheets/{gradeSheet}/workbook/preview', [GradingController::class, 'previewWorkbook'])->middleware('throttle:20,1');
             Route::post('/sheets/{gradeSheet}/workbook/apply', [GradingController::class, 'applyWorkbook'])->middleware('throttle:10,1');
             Route::put('/sheets/{gradeSheet}/weights/{period}', [GradingController::class, 'weights']);
@@ -228,7 +235,7 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
         Route::patch('/notifications/read-all', 'readAllNotices')->middleware('throttle:30,1');
         Route::patch('/notifications/{id}/read', 'readNotice');
     });
-    Route::prefix('enrollment/academic/petitions')->middleware([EnrollmentBoundary::class, 'professor.web'])->controller(\App\Http\Controllers\Api\Enrollment\EnrollmentSubjectPetitionController::class)->group(function (): void {
+    Route::prefix('enrollment/academic/petitions')->middleware([EnrollmentBoundary::class, 'professor.web'])->controller(EnrollmentSubjectPetitionController::class)->group(function (): void {
         Route::get('/mine', 'studentIndex')->middleware('role.student');
         Route::post('/mine', 'store')->middleware(['role.student', 'throttle:10,1']);
         Route::patch('/mine/{petition}/withdraw', 'withdraw')->whereNumber('petition')->middleware(['role.student', 'throttle:10,1']);
@@ -239,7 +246,7 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
         Route::patch('/{petition}/reopen', 'reopen')->whereNumber('petition')->middleware(['role.registrar-or-admin', 'throttle:20,1']);
     });
     // First-time applicants hand in their original documents on a Registrar schedule before finalization.
-    Route::prefix('enrollment/physical-documents')->middleware([EnrollmentBoundary::class, 'professor.web', 'role.registrar-or-admin'])->controller(\App\Http\Controllers\Api\Enrollment\EnrollmentPhysicalDocumentController::class)->group(function (): void {
+    Route::prefix('enrollment/physical-documents')->middleware([EnrollmentBoundary::class, 'professor.web', 'role.registrar-or-admin'])->controller(EnrollmentPhysicalDocumentController::class)->group(function (): void {
         Route::get('/', 'index');
         Route::post('/sessions', 'store')->middleware('throttle:30,1');
         Route::put('/sessions/{id}', 'update')->whereNumber('id')->middleware('throttle:30,1');
@@ -249,7 +256,7 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
         Route::delete('/applications/{application}', 'unassign')->whereNumber('application')->middleware('throttle:60,1');
         Route::put('/applications/{application}', 'receive')->whereNumber('application')->middleware('throttle:120,1');
     });
-    Route::prefix('enrollment/academic/back-subjects')->middleware([EnrollmentBoundary::class, 'professor.web', 'role.registrar-or-admin'])->controller(\App\Http\Controllers\Api\Enrollment\EnrollmentBackSubjectController::class)->group(function (): void {
+    Route::prefix('enrollment/academic/back-subjects')->middleware([EnrollmentBoundary::class, 'professor.web', 'role.registrar-or-admin'])->controller(EnrollmentBackSubjectController::class)->group(function (): void {
         Route::get('/', 'index');
         Route::get('/group', 'show');
         Route::post('/petitions/{petition}/amend', 'amend')->whereNumber('petition')->middleware('throttle:20,1');
@@ -298,8 +305,8 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
         Route::get('/students/{student}/history', [StudentController::class, 'history']);
         Route::get('/students/{student}/history/export', [StudentController::class, 'historyExport'])->middleware('throttle:20,1');
         Route::get('/students/{student}/documents', [StudentController::class, 'documents']);
-        Route::get('/registrar/document-submissions', [\App\Http\Controllers\Api\DocumentSubmissionLogController::class, 'index']);
-        Route::get('/registrar/document-submissions/export', [\App\Http\Controllers\Api\DocumentSubmissionLogController::class, 'export'])->middleware('throttle:10,1');
+        Route::get('/registrar/document-submissions', [DocumentSubmissionLogController::class, 'index']);
+        Route::get('/registrar/document-submissions/export', [DocumentSubmissionLogController::class, 'export'])->middleware('throttle:10,1');
         Route::get('/registrar/student-documents/{studentDocument}/view', [RegistrarStudentDocumentController::class, 'view']);
         Route::get('/registrar/student-documents/{studentDocument}/download', [RegistrarStudentDocumentController::class, 'download']);
         Route::patch('/student-documents/{studentDocument}/{action}', [StudentRecordRequirementController::class, 'review'])
@@ -327,6 +334,7 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
         Route::get('/student/settings/student-documents/{studentDocument}/download', [StudentRecordRequirementController::class, 'studentDownload']);
         Route::get('/holidays', HolidayController::class);
         Route::get('/document-types', [StudentDocumentRequestController::class, 'documentTypes']);
+        Route::get('/document-request-purposes', [DocumentRequestPurposeController::class, 'choices']);
         Route::get('/document-requests', [StudentDocumentRequestController::class, 'index']);
         Route::post('/document-request-batches', [StudentDocumentRequestController::class, 'storeBatch']);
         Route::post('/document-requests', [StudentDocumentRequestController::class, 'store']);
@@ -356,6 +364,10 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
         Route::post('/document-types', [RegistrarDocumentTypeController::class, 'store']);
         Route::patch('/document-types/{documentType}', [RegistrarDocumentTypeController::class, 'update']);
         Route::delete('/document-types/{documentType}', [RegistrarDocumentTypeController::class, 'destroy']);
+        Route::get('/document-request-purposes', [DocumentRequestPurposeController::class, 'index']);
+        Route::post('/document-request-purposes', [DocumentRequestPurposeController::class, 'store']);
+        Route::patch('/document-request-purposes/{purpose}', [DocumentRequestPurposeController::class, 'update']);
+        Route::delete('/document-request-purposes/{purpose}', [DocumentRequestPurposeController::class, 'destroy']);
         Route::post('/student-documents/{studentDocument}/upload', [RegistrarStudentDocumentController::class, 'upload']);
         Route::delete('/student-documents/{studentDocument}/file', [RegistrarStudentDocumentController::class, 'destroy'])
             ->middleware('step-up');

@@ -8,6 +8,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 test('a tapped notification opens only screens on the allow list', () => {
   assert.deepEqual(routeForPushData({ route: 'student-document-requests' }), { name: 'student-document-requests' })
   assert.deepEqual(routeForPushData({ route: 'enrollment' }), { name: 'enrollment' })
+  assert.deepEqual(routeForPushData({ route: 'grading' }), { name: 'grading' })
   assert.equal(routeForPushData({ route: 'admin-dashboard' }), null)
   assert.equal(routeForPushData({ route: 'https://example.test' }), null)
   assert.equal(routeForPushData(undefined), null)

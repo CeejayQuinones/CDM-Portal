@@ -46,6 +46,41 @@ class DocumentRequestAppointmentTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_registrar_adds_renames_and_deletes_request_purposes_students_can_pick(): void
+    {
+        $student = $this->createStudent('26-10090');
+        Sanctum::actingAs($student->user);
+        $this->getJson('/api/document-request-purposes')->assertOk()->assertJsonPath('data', ['Scholarship', 'Evaluation', 'Others']);
+        $this->postJson('/api/registrar/document-request-purposes', ['name' => 'Employment'])->assertForbidden();
+        $this->postJson('/api/document-requests', ['document_type_id' => $this->type()->id, 'purpose_category' => 'Employment'])->assertUnprocessable();
+
+        $registrar = $this->createRegistrar()->user;
+        Sanctum::actingAs($registrar);
+        $employment = $this->postJson('/api/registrar/document-request-purposes', ['name' => 'Employment'])->assertCreated()->json('data.id');
+        $this->postJson('/api/registrar/document-request-purposes', ['name' => 'employment'])->assertUnprocessable();
+        $this->postJson('/api/registrar/document-request-purposes', ['name' => 'Others'])->assertUnprocessable()
+            ->assertJsonPath('errors.name.0', '"Others" is always offered to students, so it cannot be added again.');
+        $scholarship = DB::table('document_request_purposes')->where('name', 'Scholarship')->value('id');
+
+        Sanctum::actingAs($student->user);
+        $this->getJson('/api/document-request-purposes')->assertJsonPath('data', ['Scholarship', 'Evaluation', 'Employment', 'Others']);
+        $id = $this->postJson('/api/document-requests', ['document_type_id' => $this->type()->id, 'purpose_category' => 'Employment'])->assertCreated()->json('data.id');
+        $old = $this->postJson('/api/document-requests', ['document_type_id' => $this->type()->id, 'purpose_category' => 'Scholarship'])->assertCreated()->json('data.id');
+
+        Sanctum::actingAs($registrar);
+        $this->patchJson('/api/registrar/document-request-purposes/'.$employment, ['name' => 'Job application'])->assertOk()->assertJsonPath('data.name', 'Job application');
+        $this->deleteJson('/api/registrar/document-request-purposes/'.$scholarship)->assertOk();
+        $this->getJson('/api/registrar/document-request-purposes')->assertOk()->assertJsonCount(2, 'data');
+
+        // Requests already made keep the purpose they were made with.
+        $this->assertDatabaseHas('document_requests', ['id' => $id, 'purpose' => 'Employment']);
+        $this->assertDatabaseHas('document_requests', ['id' => $old, 'purpose' => 'Scholarship']);
+
+        Sanctum::actingAs($student->user);
+        $this->getJson('/api/document-request-purposes')->assertJsonPath('data', ['Evaluation', 'Job application', 'Others']);
+        $this->postJson('/api/document-requests', ['document_type_id' => $this->type()->id, 'purpose_category' => 'Scholarship'])->assertUnprocessable();
+    }
+
     public function test_student_creates_pending_request_and_cannot_assign_or_verify(): void
     {
         $student = $this->createStudent('26-10001');

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\GradeSheetReturnedMail;
 use App\Models\Enrollment;
 use App\Models\EnrollmentSubject;
 use App\Models\GradeAssessment;
@@ -12,7 +13,9 @@ use App\Models\GradeSheet;
 use App\Models\SectionSubject;
 use App\Services\Grading\GradingMidtermService;
 use App\Services\Grading\GradingScaleService;
+use App\Services\Push\PushNotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Laravel\Sanctum\Sanctum;
 use Tests\Support\EnrollmentAcademicFixture;
 use Tests\TestCase;
@@ -99,6 +102,20 @@ class GradingMidtermTest extends TestCase
         $this->postJson('/api/grading/sheets/'.$this->sheet->id.'/midterm/submit', ['version' => $this->sheet->fresh()->version])->assertStatus(409);
     }
 
+    public function test_a_midterm_with_blank_scores_is_refused_with_one_short_summary(): void
+    {
+        foreach (['Quiz 2', 'Quiz 3'] as $order => $label) {
+            GradeAssessment::create(['grade_sheet_id' => $this->sheet->id, 'period' => 'midterm', 'label' => $label, 'category' => 'Quiz', 'max_score' => 10, 'display_order' => 20 + $order]);
+        }
+
+        $this->professor();
+        $message = $this->postJson('/api/grading/sheets/'.$this->sheet->id.'/midterm/submit', ['version' => $this->sheet->fresh()->version])
+            ->assertUnprocessable()->json('message');
+
+        $this->assertSame('1 student has blank scores (2 scores in all). Enter every score before submitting.', $message);
+        $this->assertNull($this->sheet->fresh()->midterm_status);
+    }
+
     public function test_students_see_the_midterm_only_after_the_registrar_publishes_it(): void
     {
         $this->submitMidterm();
@@ -129,6 +146,27 @@ class GradingMidtermTest extends TestCase
         $this->submitMidterm();
         $this->assertSame(2, $this->sheet->fresh()->latestMidtermSubmission->attempt_number);
         $this->assertEquals(90.0, (float) $this->sheet->fresh()->latestMidtermSubmission->results->first()->midterm_grade);
+    }
+
+    public function test_a_returned_midterm_tells_the_professor_by_bell_phone_and_email(): void
+    {
+        Mail::fake();
+        $this->f['professorUser']->profile->update(['email' => 'returned-midterm@example.test']);
+        $push = $this->mock(PushNotificationService::class);
+        $push->shouldReceive('toUser')->once()->withArgs(fn ($user, $title, $message, $data) => $user->is($this->f['professorUser'])
+            && $title === 'Midterm grades returned' && str_contains($message, 'Recheck the major exam.') && $data === ['route' => 'grading']);
+
+        $this->submitMidterm();
+        $this->registrar();
+        $this->postJson('/api/grading/midterms/'.$this->sheet->id.'/return', ['version' => $this->sheet->fresh()->version, 'reason' => 'Recheck the major exam.'])->assertOk();
+
+        $notice = $this->f['professorUser']->notifications()->firstOrFail();
+        $this->assertSame('midterm_returned', $notice->data['event']);
+        $this->assertSame('grading', $notice->data['module']);
+        $this->assertSame($this->sheet->section_subject_id, $notice->data['reference_id']);
+        $this->assertStringContainsString('Midterm grades', $notice->data['message']);
+        Mail::assertSent(GradeSheetReturnedMail::class, fn (GradeSheetReturnedMail $mail) => $mail->hasTo('returned-midterm@example.test')
+            && $mail->reason === 'Recheck the major exam.' && str_contains($mail->link, '/#/grading?class='.$this->sheet->section_subject_id));
     }
 
     public function test_a_scheduled_midterm_release_is_published_when_due(): void

@@ -6,6 +6,8 @@ export const PUSH_CHANNEL_ID = 'cdm_updates'
 const ALLOWED_ROUTES = Object.freeze([
   'enrollment', 'student-document-requests', 'student-document-appointments',
   'admission', 'student-dashboard', 'guest-dashboard',
+  // Professors: a returned (rejected) grade sheet opens Grading.
+  'grading',
 ])
 
 export const routeForPushData = (data, router) => {

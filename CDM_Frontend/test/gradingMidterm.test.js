@@ -105,7 +105,7 @@ test('website and Android professors can submit the Midterm, not only the deskto
   assert.match(view, /<section v-if="isWebsitePresentation&&\(midtermStatusLabel\|\|canSubmitMidterm\)" class="grade-entry-midterm"/)
   const bar = view.slice(view.indexOf('class="grade-entry-midterm"'), view.indexOf('</section>', view.indexOf('class="grade-entry-midterm"')))
   // Disabled (with the reason shown) while the server would refuse, or while unsaved edits would be lost.
-  assert.match(bar, /<button v-if="canSubmitMidterm" type="button" class="grading-button primary" :disabled="saving\|\|Boolean\(midtermWindowNote\)\|\|Boolean\(dirtyScoreCount\)\|\|recoveryPending\|\|editingColumns" @click="submitMidterm">/)
+  assert.match(bar, /<button v-if="canSubmitMidterm" type="button" class="grading-button primary" :disabled="saving\|\|Boolean\(midtermWindowNote\)\|\|Boolean\(dirtyScoreCount\)\|\|recoveryPending\|\|editingColumns\|\|Boolean\(midtermMissingNote\)" @click="submitMidterm">/)
   assert.match(bar, /\{\{midtermWindowNote\}\}/)
   // The click itself also refuses unsaved score edits: the Midterm is sent from saved scores.
   assert.match(view, /async function submitMidterm\(\)\{if\(!workspace\.value\)return;if\(editingColumns\.value\)\{[^}]*\}if\(recoveryPending\.value\)\{[^}]*\}if\(dirtyScoreCount\.value\)\{error\.value='Save or discard pending score changes before submitting the Midterm/)

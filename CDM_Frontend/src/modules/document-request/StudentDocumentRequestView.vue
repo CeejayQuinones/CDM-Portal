@@ -107,7 +107,9 @@ const detailTransitionKey = computed(
 const filteredDocumentTypes = computed(() => documentTypes.value.filter((type) =>
   `${type.document_name} ${type.description || ''}`.toLowerCase().includes(documentTypeSearch.value.trim().toLowerCase()),
 ))
-const cartIsValid = computed(() => cartIsComplete(cart.value, purposeCategory.value, purposeDetails.value))
+// Purposes come from the Registrar's list; the built-in list is used if it cannot be loaded.
+const purposeOptions = ref([...DOCUMENT_REQUEST_PURPOSES])
+const cartIsValid = computed(() => cartIsComplete(cart.value, purposeCategory.value, purposeDetails.value, purposeOptions.value))
 const cartEstimatedFee = computed(() => estimatedCartFee(cart.value))
 const cartCopyCount = computed(() => cart.value.reduce((total, item) => total + Number(item.quantity || 0), 0))
 const cartGuidance = computed(() => !cart.value.length ? 'Choose at least one document to get started.' : !purposeCategory.value ? 'Choose a shared purpose for your request.' : !cartIsValid.value ? 'Complete the copy counts and any required purpose details.' : 'Everything is ready. Review your items, then submit.')
@@ -288,7 +290,9 @@ async function openRequestForm() {
   requestFormLoading.value = true
   documentTypes.value = []
   try {
-    documentTypes.value = await api.documentTypes()
+    const [types, purposes] = await Promise.all([api.documentTypes(), api.purposes().catch(() => null)])
+    documentTypes.value = types
+    if (Array.isArray(purposes) && purposes.length) purposeOptions.value = purposes
   } catch (err) {
     documentTypes.value = []
     requestFormError.value = requestError(err)
@@ -599,7 +603,7 @@ onMounted(refresh)
 
               <section class="request-review-column" aria-label="Purpose and request review">
                 <section class="request-purpose-panel student-request-form-grid" aria-labelledby="request-purpose-title"><div class="request-section-heading"><div><span class="request-section-number">02 / PURPOSE</span><h3 id="request-purpose-title">Why are you requesting?</h3><p>Applies to all selected documents unless you override it.</p></div></div>
-                  <label>Shared Reason / Purpose of Request<select v-model="purposeCategory" :disabled="requestSubmitting" required><option value="" disabled>Select a purpose</option><option v-for="option in DOCUMENT_REQUEST_PURPOSES" :key="option" :value="option">{{ option }}</option></select></label>
+                  <label>Shared Reason / Purpose of Request<select v-model="purposeCategory" :disabled="requestSubmitting" required><option value="" disabled>Select a purpose</option><option v-for="option in purposeOptions" :key="option" :value="option">{{ option }}</option></select></label>
                   <Transition name="purpose-field"><label v-if="purposeCategory === 'Others'" class="document-purpose-details">Please specify your purpose<textarea v-model="purposeDetails" rows="3" maxlength="500" :disabled="requestSubmitting" required placeholder="Tell us what you need the documents for."></textarea><small>{{ purposeDetails.length }} / 500</small></label></Transition>
                 </section>
 
@@ -620,7 +624,7 @@ onMounted(refresh)
                   </div>
                   <label class="student-request-override"><input v-model="item.overridePurpose" type="checkbox" :disabled="requestSubmitting" /> Use a different purpose for this document</label>
                   <div v-if="item.overridePurpose" class="student-request-cart-fields">
-                    <label>Purpose<select v-model="item.purposeCategory" :disabled="requestSubmitting" required><option value="" disabled>Select a purpose</option><option v-for="option in DOCUMENT_REQUEST_PURPOSES" :key="option" :value="option">{{ option }}</option></select></label>
+                    <label>Purpose<select v-model="item.purposeCategory" :disabled="requestSubmitting" required><option value="" disabled>Select a purpose</option><option v-for="option in purposeOptions" :key="option" :value="option">{{ option }}</option></select></label>
                     <label v-if="item.purposeCategory === 'Others'">Please specify your purpose<textarea v-model="item.purposeDetails" maxlength="500" :disabled="requestSubmitting" required></textarea></label>
                   </div>
                 </article>

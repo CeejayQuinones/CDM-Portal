@@ -26,15 +26,15 @@ test('student identity, score, total, and result columns use balanced spreadshee
   const css = await read('src/modules/grading/grading.css')
 
   for (const declaration of [
-    'sequence: 48',
-    'studentNumber: 124',
-    'studentName: 200',
-    'assessment: 116',
-    'rawTotal: 104',
-    'result: 116',
-    'remarks: 128',
+    'sequence: 34',
+    'studentNumber: 92',
+    'studentName: 164',
+    'assessment: 80',
+    'rawTotal: 80',
+    'result: 86',
+    'remarks: 104',
   ]) assert.match(model, new RegExp(declaration))
-  assert.match(css, /\.registrar-inspired-grid th,[\s\S]*height: 46px;/)
+  assert.match(css, /\.registrar-inspired-grid th,[\s\S]*height: 40px;/)
   assert.doesNotMatch(model, /stickyLeft|sticky:/)
   assert.doesNotMatch(css, /--grade-sticky-left/)
 })

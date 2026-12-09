@@ -15,6 +15,7 @@ use App\Models\Role;
 use App\Models\SectionSubject;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Grading\ProfessorGradesheetPdfService;
 use App\Services\Grading\ProfessorGradesheetWorkbookService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -494,6 +495,90 @@ class ProfessorGradesheetWorkbookTest extends TestCase
         $this->assertTrue(collect($preview['blocking_errors'])->contains(fn ($message) => str_contains($message, 'Assessment definitions changed')));
         $this->assertTrue(collect($preview['blocking_errors'])->contains(fn ($message) => str_contains($message, 'grade entry is Closed')));
         @unlink($path);
+    }
+
+    public function test_pdf_gradesheet_downloads_for_each_period_named_after_the_professor(): void
+    {
+        foreach (['midterm', 'finals', 'final'] as $period) {
+            $response = $this->withHeader('X-CDM-Client', 'web')->get('/api/grading/sheets/'.$this->sheetId.'/pdf?period='.$period);
+            $response->assertOk()->assertHeader('content-type', 'application/pdf');
+            $this->assertStringStartsWith('%PDF', $response->streamedContent());
+            $section = strtoupper($this->fixture['section']->section_name);
+            $program = strtoupper($this->fixture['course']->course_code);
+            $this->assertStringContainsString('ACADEMIC_PROFESSOR_'.preg_replace('/[^A-Z0-9]+/', '_', $program), $response->headers->get('content-disposition'));
+            $this->assertStringContainsString(preg_replace('/[^A-Z0-9]+/', '_', $section).'.pdf', $response->headers->get('content-disposition'));
+        }
+        $this->withHeader('X-CDM-Client', 'web')->getJson('/api/grading/sheets/'.$this->sheetId.'/pdf?period=other')->assertUnprocessable();
+    }
+
+    public function test_pdf_gradesheet_copies_the_header_and_colours_the_computed_grades(): void
+    {
+        $view = file_get_contents(resource_path('views/grading/professor-gradesheet-pdf.blade.php'));
+        foreach (['Colegio de Montalban', 'Professor working copy', 'GRADESHEET', 'Not an officially released record', 'Course / Program', 'Year and Section', 'Subject Code', 'Subject Description', 'Total Units', 'Professor', 'Grading System', 'Range %', '$scaleRows'] as $text) {
+            $this->assertStringContainsString($text, $view);
+        }
+        foreach (['grade-midterm', 'grade-finals', 'grade-final'] as $class) {
+            $this->assertStringContainsString('th.'.$class, $view);
+        }
+
+        $service = app(ProfessorGradesheetPdfService::class);
+        $this->assertSame('JUAN_SANTOS_DELA_CRUZ_BSIT_2A', $service->filename('Juan Santos Dela Cruz', ['program' => 'BSIT', 'section' => 'BSIT-2A', 'year_level' => 2]));
+        $this->assertSame('ANA_REYES_BSED_3B', $service->filename('Ana Reyes', ['program' => 'BSED', 'section' => 'B', 'year_level' => 3]));
+        // Filipino names keep their letters: ñ and accents become plain letters, not underscores.
+        $this->assertSame('JOSE_PENA_DELA_CRUZ_JR_BSIT_2A', $service->filename('José Peña-Dela Cruz Jr.', ['program' => 'BSIT', 'section' => 'BSIT-2A', 'year_level' => 2]));
+    }
+
+    public function test_pdf_bundle_puts_each_class_on_its_own_pages_and_is_named_after_the_label(): void
+    {
+        $second = SectionSubject::create([
+            'section_id' => $this->fixture['section']->id,
+            'subject_id' => $this->fixture['subjects'][1]->id,
+            'professor_id' => $this->fixture['professor']->id,
+        ]);
+        $secondSheet = $this->withHeader('X-CDM-Client', 'web')
+            ->postJson('/api/grading/classes/'.$second->id.'/workspace')->assertOk()->json('data.sheet.id');
+
+        foreach (['midterm' => 'MIDTERM', 'final' => 'FINAL_GRADES'] as $period => $suffix) {
+            $response = $this->withHeader('X-CDM-Client', 'web')
+                ->get('/api/grading/pdf-bundle?'.http_build_query(['period' => $period, 'label' => 'ICS', 'sheets' => [$this->sheetId, $secondSheet]]));
+            $response->assertOk()->assertHeader('content-type', 'application/pdf');
+            $pdf = $response->streamedContent();
+            $this->assertStringStartsWith('%PDF', $pdf);
+            $this->assertGreaterThanOrEqual(2, preg_match_all('#/Type\s*/Page[^s]#', $pdf));
+            $this->assertStringContainsString('ACADEMIC_PROFESSOR_ICS_'.$suffix.'.pdf', $response->headers->get('content-disposition'));
+        }
+
+        $all = $this->withHeader('X-CDM-Client', 'web')
+            ->get('/api/grading/pdf-bundle?'.http_build_query(['period' => 'finals', 'label' => 'all', 'sheets' => [$secondSheet]]));
+        $all->assertOk();
+        $this->assertStringContainsString('ACADEMIC_PROFESSOR_ALL_CLASSES_FINALS.pdf', $all->headers->get('content-disposition'));
+
+        $this->withHeader('X-CDM-Client', 'web')->getJson('/api/grading/pdf-bundle?'.http_build_query(['period' => 'other', 'label' => 'ICS', 'sheets' => [$this->sheetId]]))->assertUnprocessable();
+        $this->withHeader('X-CDM-Client', 'web')->getJson('/api/grading/pdf-bundle?'.http_build_query(['period' => 'final', 'label' => '../x', 'sheets' => [$this->sheetId]]))->assertUnprocessable();
+        $this->withHeader('X-CDM-Client', 'web')->getJson('/api/grading/pdf-bundle?'.http_build_query(['period' => 'final', 'label' => 'ICS', 'sheets' => range(1, 41)]))->assertUnprocessable();
+        $this->withHeader('X-CDM-Client', 'web')->getJson('/api/grading/pdf-bundle?'.http_build_query(['period' => 'final', 'label' => 'ICS', 'sheets' => [$this->sheetId, 999999]]))->assertNotFound();
+    }
+
+    public function test_foreign_professor_cannot_include_another_professors_class_in_a_pdf_bundle(): void
+    {
+        $otherUser = User::factory()->create(['role_id' => Role::where('role_name', Role::PROFESSOR)->value('id')]);
+        $profile = $otherUser->profile()->create(['first_name' => 'Foreign', 'last_name' => 'Professor', 'gender' => 'Prefer not to say']);
+        Professor::create(['user_id' => $otherUser->id, 'user_profile_id' => $profile->id, 'department_id' => $this->fixture['department']->id, 'employee_number' => 'FOREIGN-BUNDLE', 'status' => 'active']);
+
+        Sanctum::actingAs($otherUser);
+        $this->withHeader('X-CDM-Client', 'web')
+            ->get('/api/grading/pdf-bundle?'.http_build_query(['period' => 'final', 'label' => 'ALL', 'sheets' => [$this->sheetId]]))
+            ->assertNotFound();
+    }
+
+    public function test_foreign_professor_cannot_download_the_pdf_gradesheet(): void
+    {
+        $otherUser = User::factory()->create(['role_id' => Role::where('role_name', Role::PROFESSOR)->value('id')]);
+        $profile = $otherUser->profile()->create(['first_name' => 'Foreign', 'last_name' => 'Professor', 'gender' => 'Prefer not to say']);
+        Professor::create(['user_id' => $otherUser->id, 'user_profile_id' => $profile->id, 'department_id' => $this->fixture['department']->id, 'employee_number' => 'FOREIGN-PDF', 'status' => 'active']);
+
+        Sanctum::actingAs($otherUser);
+        $this->withHeader('X-CDM-Client', 'web')->get('/api/grading/sheets/'.$this->sheetId.'/pdf?period=midterm')->assertNotFound();
     }
 
     public function test_foreign_professor_and_non_web_client_cannot_export_or_preview(): void

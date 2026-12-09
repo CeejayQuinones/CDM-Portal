@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\DocumentRequestPurpose;
 use Illuminate\Validation\Rule;
 
 class StoreDocumentRequestBatch extends ApiFormRequest
@@ -43,7 +44,7 @@ class StoreDocumentRequestBatch extends ApiFormRequest
             'items.*' => ['required', 'array:document_type_id,quantity,purpose_category,purpose_details'],
             'items.*.document_type_id' => ['required', 'integer', 'distinct', 'exists:document_types,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:10'],
-            'items.*.purpose_category' => ['bail', 'required', 'string', Rule::in(['Scholarship', 'Evaluation', 'Others'])],
+            'items.*.purpose_category' => ['bail', 'required', 'string', Rule::in(DocumentRequestPurpose::choices())],
             'items.*.purpose_details' => ['nullable', 'required_if:items.*.purpose_category,Others', 'string', 'max:500'],
         ];
     }

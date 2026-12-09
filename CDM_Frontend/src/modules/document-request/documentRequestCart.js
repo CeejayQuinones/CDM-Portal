@@ -16,14 +16,15 @@ export function estimatedCartFee(cart) {
   return cart.reduce((total, item) => total + estimatedItemFee(item), 0)
 }
 
-export function cartIsComplete(cart, sharedCategory, sharedDetails) {
-  if (!cart.length || !DOCUMENT_REQUEST_PURPOSES.includes(sharedCategory)) return false
+/** purposes: the Registrar's list from the server; the built-in list is the fallback (e.g. offline). */
+export function cartIsComplete(cart, sharedCategory, sharedDetails, purposes = DOCUMENT_REQUEST_PURPOSES) {
+  if (!cart.length || !purposes.includes(sharedCategory)) return false
   if (sharedCategory === 'Others' && (!sharedDetails.trim() || sharedDetails.trim().length > 500)) return false
   return cart.every((item) => {
     const category = item.overridePurpose ? item.purposeCategory : sharedCategory
     const details = item.overridePurpose ? item.purposeDetails : sharedDetails
     return Number.isInteger(Number(item.quantity)) && Number(item.quantity) >= 1 && Number(item.quantity) <= 10 &&
-      DOCUMENT_REQUEST_PURPOSES.includes(category) &&
+      purposes.includes(category) &&
       (category !== 'Others' || (Boolean(details.trim()) && details.trim().length <= 500))
   })
 }

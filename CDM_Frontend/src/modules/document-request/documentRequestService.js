@@ -28,6 +28,12 @@ async function deleteDocumentType(id) {
 
 export const documentRequestService = {
   documentTypes,
+  // Purposes students can pick (ends with the built-in "Others"), and the Registrar's editor for them.
+  purposes: () => unwrap(apiClient.get('/document-request-purposes')),
+  registrarPurposes: () => unwrap(apiClient.get('/registrar/document-request-purposes')),
+  createPurpose: (payload) => unwrap(apiClient.post('/registrar/document-request-purposes', payload)),
+  updatePurpose: (id, payload) => unwrap(apiClient.patch(`/registrar/document-request-purposes/${id}`, payload)),
+  deletePurpose: (id) => unwrap(apiClient.delete(`/registrar/document-request-purposes/${id}`)),
   myRequests: () => unwrap(apiClient.get('/document-requests')),
   createRequest: (payload) => unwrap(apiClient.post('/document-requests', payload)),
   createRequestBatch: (payload) => unwrap(apiClient.post('/document-request-batches', payload)),

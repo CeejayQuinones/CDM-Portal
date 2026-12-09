@@ -18,6 +18,7 @@ class GradingWorkflowService
         private GradingService $grading,
         private GradingScaleService $scales,
         private PublishedGradeEnrollmentSync $enrollmentSync,
+        private GradeSheetReturnNotifier $returnNotifier,
     ) {}
 
     public function readiness(User $actor, GradeSheet $sheet): array
@@ -30,7 +31,7 @@ class GradingWorkflowService
 
     /**
      * @param  list<string>  $periods  ['midterm', 'finals'] for the official final grade (default), or
-     *                                ['midterm'] for a Midterm submission (no final grade is computed)
+     *                                 ['midterm'] for a Midterm submission (no final grade is computed)
      */
     public function compute(GradeSheet $sheet, array $periods = ['midterm', 'finals']): array
     {
@@ -160,7 +161,7 @@ class GradingWorkflowService
                 abort_if($submissionWindow['state'] === 'Closed', 409, 'Grade submission period has closed.');
             }
             $computed = $this->compute($locked);
-            abort_unless($computed['ready'], 422, implode(' ', $computed['errors']));
+            abort_unless($computed['ready'], 422, $this->refusalMessage($computed['errors']));
             $attemptNumber = (int) GradeSubmissionAttempt::where('grade_sheet_id', $locked->id)->lockForUpdate()->max('attempt_number') + 1;
             $attempt = GradeSubmissionAttempt::create(['grade_sheet_id' => $locked->id, 'attempt_number' => $attemptNumber, 'submitted_by' => $actor->id, 'submitted_at' => now(), 'sheet_version' => $locked->version, 'midterm_weight' => $locked->midterm_weight, 'finals_weight' => $locked->finals_weight, 'configuration' => $computed['configuration'], 'checksum' => $computed['checksum']]);
             foreach ($computed['results'] as $result) {
@@ -259,7 +260,7 @@ class GradingWorkflowService
 
     public function review(User $actor, GradeSheet $sheet, string $action, int $version, ?string $reason = null): GradeSheet
     {
-        return DB::transaction(function () use ($actor, $sheet, $action, $version, $reason) {
+        $reviewed = DB::transaction(function () use ($actor, $sheet, $action, $version, $reason) {
             $locked = GradeSheet::lockForUpdate()->findOrFail($sheet->id);
             abort_unless($locked->version === $version, 409, 'This grade sheet changed. Reload before reviewing.');
             $oldStatus = $locked->status;
@@ -289,6 +290,12 @@ class GradingWorkflowService
 
             return $locked->fresh(['latestSubmission.students']);
         });
+        // The Professor hears about a rejection in the bell, on their phone and by email (after the commit).
+        if ($action === 'return') {
+            $this->returnNotifier->returned($reviewed, 'final', (string) $reason);
+        }
+
+        return $reviewed;
     }
 
     public function releaseList(): array
@@ -383,6 +390,37 @@ class GradingWorkflowService
         }
         $currentChecksum = $this->checksum($currentConfiguration, $current['results']);
         abort_unless($current['ready'] && hash_equals($attempt->checksum, $currentChecksum), 409, 'The submitted grading data changed. Return and resubmit the sheet.');
+    }
+
+    /**
+     * One short message for a refused submission. Blank scores are counted instead of listed
+     * (a class of 40 with 7 assessments would otherwise be hundreds of sentences); other problems
+     * are listed, at most three. The readiness endpoint still returns every individual issue.
+     */
+    public function refusalMessage(array $errors): string
+    {
+        $students = [];
+        $blanks = 0;
+        $other = [];
+        foreach ($errors as $error) {
+            if (preg_match('/^(.+) is missing .+\.$/u', $error, $match)) {
+                $students[$match[1]] = true;
+                $blanks++;
+            } else {
+                $other[] = $error;
+            }
+        }
+        $parts = [];
+        if ($blanks > 0) {
+            $count = count($students);
+            $parts[] = $count.' '.($count === 1 ? 'student has' : 'students have').' blank scores ('.$blanks.' '.($blanks === 1 ? 'score' : 'scores').' in all). Enter every score before submitting.';
+        }
+        $parts = array_merge($parts, array_slice($other, 0, 3));
+        if (count($other) > 3) {
+            $parts[] = 'And '.(count($other) - 3).' more issue(s).';
+        }
+
+        return implode(' ', $parts) ?: 'This grade sheet is not ready to submit.';
     }
 
     private function roster(GradeSheet $sheet)
