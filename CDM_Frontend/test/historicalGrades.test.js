@@ -9,6 +9,7 @@ import { clearJsonContentTypeForFormData } from '../src/services/clearJsonConten
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const panel = read('../src/modules/student-management/HistoricalGradesPanel.vue')
 const records = read('../src/modules/student-management/StudentRecordsView.vue')
+const tabs = read('../src/modules/student-management/studentRecordsTabs.js')
 const profile = read('../src/modules/student-management/StudentProfileView.vue')
 const grades = read('../src/modules/grading/StudentGradesView.vue')
 const staffHistory = read('../src/modules/grading/StudentGradeHistoryView.vue')
@@ -69,9 +70,10 @@ test('historical XLSX preview keeps the selected file bytes in multipart form da
 })
 
 test('historical grades stay contextual to Student Records and read-only in Student Grades', () => {
-  assert.match(records, /v-if="auth\.currentRole === ROLES\.REGISTRAR_STAFF"[^>]*class="student-records-tools"/)
-  assert.match(records, /<details><summary>Historical grades<\/summary><HistoricalGradesPanel \/><\/details>/)
-  assert.match(profile, /v-if="canManagePhysicalRecords" v-show="activeSection === 'academic'"[^>]*><HistoricalGradesPanel :student-id="student\.id"/)
+  // Previous grades are their own Student Records tab, offered to Registrar staff only.
+  assert.match(records, /<HistoricalGradesPanel v-else-if="activeTab === 'grades'" \/>/)
+  assert.match(tabs, /key: 'grades', label: 'Previous Grades'[^\n]*roles: \[ROLES\.REGISTRAR_STAFF\]/)
+  assert.match(profile, /v-if="canManagePhysicalRecords" v-show="activeSection === 'academic'( && !editMode)?"[^>]*><HistoricalGradesPanel :student-id="student\.id"/)
   assert.match(grades, /Verified historical grades/)
   assert.match(grades, /data\.historical_grades/)
   assert.match(grades, /VIEWING PURPOSES ONLY/)

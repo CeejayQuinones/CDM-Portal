@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, toRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { destinationContainsDesktopRoute } from '../../config/desktopNavigation'
+import { destinationBadge, destinationContainsDesktopRoute } from '../../config/desktopNavigation'
 import { usePortalThemeToggle } from '../../composables/usePortalThemeToggle'
 import { badgeText } from '../../composables/usePetitionBadge'
 import logoUrl from '../../assets/styles/images/display/cdm_logo.webp'
@@ -41,7 +41,7 @@ const icons = {
   'registrar-settings': 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19 12h2M3 12h2M12 3v2M12 19v2',
 }
 const iconFor = name => icons[name] || 'M5 5h14v14H5z'
-const moduleBadge = module => module.destinations.reduce((total, destination) => total + (Number(props.badges[destination.name]) || 0), 0)
+const moduleBadge = module => module.destinations.reduce((total, destination) => total + destinationBadge(destination, props.badges), 0)
 const isActive = module => props.activeModule?.name === module.name
 const destinationActive = destination => destinationContainsDesktopRoute(destination, route)
 const primaryModules = computed(() => props.modules.filter(module => !['settings', 'registrar-settings'].includes(module.name)))
@@ -99,7 +99,7 @@ defineExpose({ focusDrawerClose: () => nextTick(() => drawerClose.value?.focus()
             <div>
               <RouterLink v-for="destination in module.destinations" :key="destination.name" :to="destination.path" :class="{ active: destinationActive(destination) }" :aria-current="destinationActive(destination) ? 'page' : undefined" @click="closeDrawer">
                 <span>{{ destination.label }}</span>
-                <span v-if="badges[destination.name]" class="desktop-nav-badge">{{ badgeText(badges[destination.name]) }}<span class="desktop-nav-badge-label"> pending</span></span>
+                <span v-if="destinationBadge(destination, badges)" class="desktop-nav-badge">{{ badgeText(destinationBadge(destination, badges)) }}<span class="desktop-nav-badge-label"> pending</span></span>
               </RouterLink>
             </div>
           </div>

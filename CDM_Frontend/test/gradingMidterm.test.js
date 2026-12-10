@@ -4,29 +4,31 @@ import { readFileSync } from 'node:fs'
 import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
-const panel = read('../src/modules/grading/MidtermReviewPanel.vue')
 const view = read('../src/modules/grading/GradingView.vue')
 const service = read('../src/modules/grading/gradingService.js')
 const student = read('../src/modules/grading/StudentGradesView.vue')
 
-test('Registrar Midterm review compiles, sits on the grade review tab and uses step-up for every action', () => {
-  const { descriptor, errors } = parse(panel, { filename: 'MidtermReviewPanel.vue' })
-  assert.deepEqual(errors, [])
-  compileScript(descriptor, { id: 'midterm-review' })
-  assert.deepEqual(compileTemplate({ source: descriptor.template.content, filename: 'MidtermReviewPanel.vue', id: 'midterm-review' }).errors, [])
-  assert.match(view, /<template v-else-if="staffTab==='reviews'"><MidtermReviewPanel \/>/)
-  assert.match(panel, /await runWithStepUp\(request\)/)
-  assert.match(panel, /:disabled="busy \|\| reason\.trim\(\)\.length < 3" @click="returnMidterm\(sheet\)"/)
+test('the Registrar reviews Midterm and Final grades together: no separate Midterm review panel', () => {
+  assert.doesNotMatch(view, /MidtermReviewPanel/)
+  assert.match(view, /<template v-else-if="staffTab==='reviews'"><section class="grading-summary registrar-review-summary">/)
+  for (const call of ['submitMidterm', 'midterms:', 'reviewMidterm', 'publishMidterm']) assert.doesNotMatch(service, new RegExp(call))
 })
 
-test('Professors submit the Midterm separately and Midterm cells lock once submitted', () => {
-  assert.match(service, /submitMidterm: \(sheet, version\) => apiClient\.post\(`\/grading\/sheets\/\$\{sheet\}\/midterm\/submit`/)
-  assert.match(view, /const midtermLocked=computed\(\(\)=>\['submitted','approved','published'\]\.includes\(workspace\.value\?\.sheet\?\.midterm_status\)\)/)
-  assert.match(view, /!\(activePeriod\.value==='midterm'&&midtermLocked\.value\)/)
-  assert.match(view, /@click="submitMidterm"/)
+test('Professors send Midterm and Final grades together with one button, and nothing locks the Midterm on its own', () => {
+  for (const name of ['midtermLocked', 'canSubmitMidterm', 'submitMidterm', 'midtermStatusLabel', 'midtermMissingNote', 'midtermWindowNote']) assert.doesNotMatch(view, new RegExp(`\\b${name}\\b`), name)
+  assert.match(view, /@click="submitSheet">\{\{workspace\.sheet\.status==='returned'\?'Resubmit Grades':'Submit to Registrar'\}\}<\/button>/)
+  assert.match(view, /<strong>Midterm &amp; Final grades<\/strong>/)
+  assert.match(view, /Submit'\} the Midterm and Final grades to the Registrar together\?/)
+  assert.match(view, /const editable=computed\(\(\)=>!saving\.value&&\['draft','returned'\]\.includes\(workspace\.value\?\.sheet\?\.status\)&&\(/)
   const { descriptor, errors } = parse(view, { filename: 'GradingView.vue' })
   assert.deepEqual(errors, [])
   assert.deepEqual(compileTemplate({ source: descriptor.template.content, filename: 'GradingView.vue', id: 'grading-view' }).errors, [])
+})
+
+test('the Registrar sets one submission deadline for both periods', () => {
+  assert.doesNotMatch(view, /<span>Midterm deadline<\/span>/)
+  assert.match(view, /<span>Submission deadline<\/span><input v-model="periodForm\.finals_deadline"/)
+  assert.match(view, /midterm_deadline:apiDate\(periodForm\.value\.finals_deadline\)/)
 })
 
 test('Students see a published Midterm grade beside subjects without final grades', () => {
@@ -40,10 +42,10 @@ test('Professors can highlight a student row by clicking it and clear it by clic
   assert.match(view, /watch\(\(\)=>workspace\.value\?\.sheet\?\.id,\(\)=>\{highlightedRows\.value=new Set\(\)\}\)/)
 })
 
-test('row highlight and Midterm helpers are real script bindings, not text inside a comment', () => {
+test('row highlight and submission helpers are real script bindings, not text inside a comment', () => {
   const { descriptor } = parse(view, { filename: 'GradingView.vue' })
   const { bindings } = compileScript(descriptor, { id: 'grading-view-bindings' })
-  for (const name of ['highlightedRows', 'isRowHighlighted', 'toggleRowHighlight', 'midtermLocked', 'canSubmitMidterm', 'midtermStatusLabel', 'submitMidterm', 'classSummary', 'scaleManager', 'reloadScales']) {
+  for (const name of ['highlightedRows', 'isRowHighlighted', 'toggleRowHighlight', 'submitSheet', 'finalStatusLabel', 'finalBlockNote', 'classSummary', 'scaleManager', 'reloadScales']) {
     assert.ok(bindings[name], `${name} must be defined in <script setup>`)
   }
 })
@@ -92,7 +94,8 @@ test('the Tools menu sets what a score of 0 means: Failed (default), INC or Norm
   assert.doesNotMatch(view, /id="zero-policy-heading"/)
   assert.match(view, /<button v-for="option in zeroPolicyOptions"[^>]*role="radio" :aria-checked="currentZeroPolicy===option\.value"[^>]*:disabled="!canChangeZeroPolicy" @click="setZeroPolicy\(option\.value\)">/)
   assert.match(view, /const zeroPolicyOptions=\[\{value:'failed',label:'Failed'[^\]]*\{value:'inc',label:'INC'[^\]]*\{value:'normal',label:'Normal number'/)
-  assert.match(view, /const canChangeZeroPolicy=computed\(\(\)=>[^\n]*\['draft','returned'\]\.includes\(workspace\.value\?\.sheet\?\.status\)&&!midtermLocked\.value\)/)
+  assert.match(view, /const canChangeZeroPolicy=computed\(\(\)=>[^\n]*\['draft','returned'\]\.includes\(workspace\.value\?\.sheet\?\.status\)\)/)
+  assert.match(view, /<small v-if="!\['draft','returned'\]\.includes\(workspace\.sheet\?\.status\)" class="grade-zero-policy-note">Locked after the grades are submitted\.<\/small>/)
   assert.match(view, /await gradingService\.zeroPolicy\(sheet\.id,policy,sheet\.version\);await refreshWorkspace\(\)/)
   assert.match(view, /<small v-if="periodPreviewFor\(s\)\.failed" class="grade-zero-failed"/)
   const { descriptor } = parse(view, { filename: 'GradingView.vue' })
@@ -100,14 +103,49 @@ test('the Tools menu sets what a score of 0 means: Failed (default), INC or Norm
   for (const name of ['zeroPolicyOptions', 'currentZeroPolicy', 'canChangeZeroPolicy', 'setZeroPolicy', 'zeroPolicyFlyout']) assert.ok(bindings[name], name)
 })
 
-test('website and Android professors can submit the Midterm, not only the desktop app', () => {
-  // Professors use the website or Android, so the Midterm button must not sit only in the desktop-only readiness bar.
-  assert.match(view, /<section v-if="isWebsitePresentation&&\(midtermStatusLabel\|\|canSubmitMidterm\)" class="grade-entry-midterm"/)
-  const bar = view.slice(view.indexOf('class="grade-entry-midterm"'), view.indexOf('</section>', view.indexOf('class="grade-entry-midterm"')))
+test('website and Android professors submit from Grade Entry, not only the desktop app', () => {
+  // Professors use the website or Android, so the submit bar must not sit only in the desktop-only readiness bar.
+  assert.match(view, /<section v-if="isWebsitePresentation" class="grade-entry-midterm grade-entry-final-submit" aria-label="Submit grades to the Registrar">/)
+  const start = view.indexOf('class="grade-entry-midterm grade-entry-final-submit"')
+  const bar = view.slice(start, view.indexOf('</section>', start))
   // Disabled (with the reason shown) while the server would refuse, or while unsaved edits would be lost.
-  assert.match(bar, /<button v-if="canSubmitMidterm" type="button" class="grading-button primary" :disabled="saving\|\|Boolean\(midtermWindowNote\)\|\|Boolean\(dirtyScoreCount\)\|\|recoveryPending\|\|editingColumns\|\|Boolean\(midtermMissingNote\)" @click="submitMidterm">/)
-  assert.match(bar, /\{\{midtermWindowNote\}\}/)
-  // The click itself also refuses unsaved score edits: the Midterm is sent from saved scores.
-  assert.match(view, /async function submitMidterm\(\)\{if\(!workspace\.value\)return;if\(editingColumns\.value\)\{[^}]*\}if\(recoveryPending\.value\)\{[^}]*\}if\(dirtyScoreCount\.value\)\{error\.value='Save or discard pending score changes before submitting the Midterm/)
-  assert.match(bar, /\{\{midtermStatusLabel\}\}/)
+  assert.match(bar, /:disabled="saving\|\|!canSubmit\|\|Boolean\(finalBlockNote\)" @click="submitSheet"/)
+  assert.match(bar, /\{\{finalBlockNote\}\}/)
+  assert.match(bar, /\{\{finalStatusLabel\}\}/)
+  // The click itself also refuses unsaved score edits: grades are sent from saved scores.
+  assert.match(view, /async function submitSheet\(\)\{if\(!workspace\.value\|\|saving\.value\)return;if\(editingColumns\.value\)\{[^}]*\}if\(recoveryPending\.value\)\{[^}]*\}if\(dirtyScoreCount\.value\)\{error\.value='Save or discard pending score changes before submitting\. Grades are sent from saved scores\.'/)
+  // Only one desktop button too.
+  assert.match(view, /\{\{workspace\.sheet\.status==='returned'\?'Resubmit Grades':'Submit to Registrar'\}\}<\/button><\/div><\/section>/)
+})
+
+test('Grade Submission shows one combined row per class, and an older separate Midterm only as history', async () => {
+  const { submissionTracks, submissionBucket } = await import('../src/modules/grading/gradeSubmissionList.js')
+  const combined = { midterm: { status: null }, final: { status: 'submitted', submitted_at: '2026-12-10T08:00:00Z' } }
+  assert.deepEqual(submissionTracks(combined).map((track) => [track.title, track.label]), [['Midterm & Final grades', 'Waiting for review']])
+  assert.equal(submissionBucket(combined), 'waiting')
+  // A Midterm sent on its own before the change stays listed, but the combined submission decides the filter.
+  const older = { midterm: { status: 'returned', submitted_at: '2026-12-01T08:00:00Z', return_reason: 'Recheck' }, final: { status: 'approved', submitted_at: '2026-12-10T08:00:00Z' } }
+  assert.deepEqual(submissionTracks(older).map((track) => track.title), ['Midterm & Final grades', 'Earlier Midterm (sent on its own)'])
+  assert.equal(submissionBucket(older), 'approved')
+  assert.equal(submissionBucket({ midterm: { status: 'returned', submitted_at: 'x' }, final: { status: 'draft' } }), 'rejected')
+})
+
+test('an older Midterm still waiting is not counted as waiting, and tells the professor to send it with the Final grades', async () => {
+  const { submissionTracks, submissionBucket } = await import('../src/modules/grading/gradeSubmissionList.js')
+  const row = { midterm: { status: 'submitted', submitted_at: '2026-12-07T08:00:00Z' }, final: { status: 'draft' } }
+  const earlier = submissionTracks(row)[1]
+  assert.equal(earlier.label, 'Not reviewed')
+  assert.match(earlier.note, /together with the Final grades/)
+  assert.equal(submissionBucket(row), 'not-sent')
+  assert.equal(submissionBucket({ ...row, final: { status: 'submitted', submitted_at: 'x' } }), 'waiting')
+})
+
+test('the Final Grade tab follows the Finals window, and phone toolbars wrap so actions never overlap', async () => {
+  const { readFileSync } = await import('node:fs')
+  const view = readFileSync(new URL('../src/modules/grading/GradingView.vue', import.meta.url), 'utf8')
+  assert.match(view, /activePeriod\.value==='final'\?'finals':activePeriod\.value/)
+  const css = readFileSync(new URL('../src/modules/grading/grading.css', import.meta.url), 'utf8')
+  const phone = css.slice(css.indexOf('@media (max-width: 620px)'))
+  assert.match(phone, /grade-command-strip \{ flex-wrap: wrap;/)
+  assert.match(phone, /\.grade-pdf-action \{ flex: 1 1 calc\(50% - 1px\)/)
 })

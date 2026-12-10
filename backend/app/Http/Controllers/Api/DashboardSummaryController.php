@@ -97,7 +97,7 @@ class DashboardSummaryController extends Controller
                 'students' => $studentCount,
                 'grade_sheets_needing_work' => (clone $ownedSheets)->whereIn('status', ['draft', 'returned'])->count(),
                 'submitted_grade_sheets' => (clone $ownedSheets)->where('status', 'submitted')->count(),
-                'rejected_grade_sheets' => (clone $ownedSheets)->where(fn ($query) => $query->where('status', 'returned')->orWhere('midterm_status', 'returned'))->count(),
+                'rejected_grade_sheets' => (clone $ownedSheets)->where('status', 'returned')->count(),
             ],
             // Every class's grade sheet with where it stands (Rejected first), for the dashboard list.
             'grade_sheets' => (clone $ownedSheets)
@@ -110,9 +110,9 @@ class DashboardSummaryController extends Controller
                     'section' => $sheet->sectionSubject?->section?->section_name,
                     'status' => $sheet->status,
                     'midterm_status' => $sheet->midterm_status,
-                    'return_reason' => $sheet->status === 'returned' ? $sheet->return_reason : ($sheet->midterm_status === 'returned' ? $sheet->midterm_return_reason : null),
+                    'return_reason' => $sheet->status === 'returned' ? $sheet->return_reason : null,
                 ])
-                ->sortBy(fn (array $sheet) => sprintf('%d:%s:%s', $sheet['status'] === 'returned' || $sheet['midterm_status'] === 'returned' ? 0 : 1, $sheet['subject_code'], $sheet['section']))
+                ->sortBy(fn (array $sheet) => sprintf('%d:%s:%s', $sheet['status'] === 'returned' ? 0 : 1, $sheet['subject_code'], $sheet['section']))
                 ->values()
                 ->all(),
             // The subjects and sections this Professor handles this term, and their institutes, shown under the name.

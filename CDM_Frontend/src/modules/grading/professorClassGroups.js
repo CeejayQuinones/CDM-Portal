@@ -60,7 +60,7 @@ export function professorInstituteSummary(group) {
   return {
     classes: classes.length,
     students: classes.reduce((sum, item) => sum + Number(item.student_count || 0), 0),
-    rejected: classes.filter(item => item.sheet_status === 'returned' || (item.midterm_status === 'returned' && !['submitted', 'approved', 'published'].includes(item.sheet_status))).length,
+    rejected: classes.filter(item => item.sheet_status === 'returned').length,
   }
 }
 

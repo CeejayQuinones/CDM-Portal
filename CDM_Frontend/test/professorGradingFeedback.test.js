@@ -35,10 +35,11 @@ const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8')
 
 test('class cards and the dashboard say whether grades were submitted or rejected', () => {
   assert.equal(gradeSheetStatus({ sheet_status: 'draft' }).label, 'Not submitted')
-  assert.equal(gradeSheetStatus({ sheet_status: 'draft', midterm_status: 'submitted' }).label, 'Midterm submitted')
-  assert.equal(gradeSheetStatus({ sheet_status: 'draft', midterm_status: 'returned', return_reason: 'Check Quiz 2' }).label, 'Midterm rejected')
-  assert.equal(gradeSheetStatus({ sheet_status: 'draft', midterm_status: 'returned', return_reason: 'Check Quiz 2' }).reason, 'Check Quiz 2')
+  // Midterm and Final grades are sent together, so an older separate Midterm status no longer decides the badge.
+  assert.equal(gradeSheetStatus({ sheet_status: 'draft', midterm_status: 'submitted' }).label, 'Not submitted')
+  assert.equal(gradeSheetStatus({ sheet_status: 'draft', midterm_status: 'returned' }).label, 'Not submitted')
   assert.equal(gradeSheetStatus({ sheet_status: 'submitted', midterm_status: 'approved' }).label, 'Submitted')
+  assert.equal(gradeSheetStatus({ sheet_status: 'returned', return_reason: 'Check Quiz 2' }).reason, 'Check Quiz 2')
   assert.equal(gradeSheetStatus({ sheet_status: 'returned' }).label, 'Rejected')
   assert.equal(gradeSheetStatus({ sheet_status: 'returned' }).tone, 'danger')
   assert.equal(gradeSheetStatus({ status: 'published' }).label, 'Published')
@@ -78,13 +79,12 @@ test('grade entry shows the grading system, institute cards and class statuses',
   assert.match(dashboard, /rejected_grade_sheets/)
 })
 
-test('Submit Midterm explains blank Midterm scores instead of letting the server list every one', async () => {
+test('Submit to Registrar explains what is missing instead of letting the server list every blank score', async () => {
   const view = await read('src/modules/grading/GradingView.vue')
-  assert.match(view, /const midtermMissingNote=computed\(/)
-  assert.match(view, /blank Midterm scores/)
-  assert.match(view, /if\(midtermMissingNote\.value\)\{error\.value=midtermMissingNote\.value;return\}/)
-  assert.match(view, /editingColumns\|\|Boolean\(midtermMissingNote\)" @click="submitMidterm"/)
-  assert.match(view, /class="grade-entry-midterm-blocked">\{\{midtermMissingNote\}\}/)
+  assert.match(view, /return count\?`\$\{count\} \$\{count===1\?'requirement is':'requirements are'\} left before you can submit\.`:'The grades are not complete yet\.'/)
+  assert.match(view, /if\(!canSubmit\.value\)\{error\.value=finalBlockNote\.value\|\|'These grades cannot be submitted yet\.';return\}/)
+  assert.match(view, /<span v-if="finalBlockNote" class="grade-entry-midterm-blocked">\{\{finalBlockNote\}\}<\/span>/)
+  assert.match(view, /<summary>Show what is missing<\/summary>/)
 })
 
 test('professors pick an institute card first, like the Registrar, even with a single institute', async () => {
@@ -97,8 +97,8 @@ test('professors pick an institute card first, like the Registrar, even with a s
   const groups = groupProfessorClasses(classes, '')
   assert.equal(groups.length, 2)
   const ics = groups.find(group => group.code === 'ICS')
-  assert.deepEqual(professorInstituteSummary(ics), { classes: 2, students: 55, rejected: 2 })
-  // A returned Midterm no longer counts once the final grades are submitted.
+  // Only returned (rejected) grade sheets count; an older separate Midterm return does not.
+  assert.deepEqual(professorInstituteSummary(ics), { classes: 2, students: 55, rejected: 1 })
   assert.equal(professorInstituteSummary(groups.find(group => group.code === 'ITE')).rejected, 0)
 
   const view = await read('src/modules/grading/GradingView.vue')

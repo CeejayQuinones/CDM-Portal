@@ -15,7 +15,7 @@ export const QUEUES = {
   uploads_to_verify: { label: 'Student uploads to verify', hint: 'Check uploaded requirements against the record.', to: { name: 'document-submissions' } },
   hard_copies_waiting: { label: 'Hard copies still to receive', hint: 'Mark them received when the student submits the original.', to: { name: 'document-submissions' } },
   records_without_location: { label: 'Folders without a cabinet slot', hint: 'Assign where the physical folder is filed.', to: { name: 'physical-records' } },
-  visit_requests_to_schedule: { label: 'Account visits to schedule', hint: 'Students locked out of their email are waiting for a date.', to: { name: 'student-management' } },
+  visit_requests_to_schedule: { label: 'Account visits to schedule', hint: 'Students locked out of their email are waiting for a date.', to: { name: 'student-management', query: { tab: 'visits' } } },
   enrollment_applications_to_review: { label: 'Applications to review', hint: 'Verify requirements and approve or return.', to: { name: 'enrollment-applications' } },
   enrollment_to_finalize: { label: 'Approved, not yet enrolled', hint: 'Assign the section and finalize academic enrollment.', to: { name: 'enrollment-applications' } },
   petitions_pending: { label: 'Subject petitions', hint: 'Endorse or decline subject opening and retake requests.', to: { name: 'enrollment-petitions' } },

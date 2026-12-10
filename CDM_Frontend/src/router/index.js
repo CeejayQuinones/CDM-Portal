@@ -352,6 +352,9 @@ const routes = [
 const router = createRouter({ history: createWebHashHistory(), routes, scrollBehavior: scrollPositionFor })
 
 let watchingStartupCheck = false
+// The installed desktop app always opens on the role's dashboard, even when the window reloads on an
+// inner page with the account still saved. Later navigation inside the session is unaffected.
+let desktopStartPending = clientPlatform === 'desktop'
 
 router.beforeEach(async (to) => {
   performanceMonitor.beginRoute(to.name || to.path)
@@ -377,6 +380,10 @@ router.beforeEach(async (to) => {
   if (!isRoleAllowedOnClient(authStore.currentRole)) {
     authStore.clearAuth()
     return { name: 'login', query: { platformDenied: '1' } }
+  }
+  if (desktopStartPending) {
+    desktopStartPending = false
+    if (to.name !== 'home' && to.path !== dashboardForRole(authStore.currentRole)) return landingForRole(authStore.currentRole)
   }
   if (to.meta.platforms && !to.meta.platforms.includes(clientPlatform)) return { name: 'unauthorized' }
   if (to.name === 'home') return landingForRole(authStore.currentRole)

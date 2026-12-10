@@ -18,7 +18,7 @@ const registrarMenu = [
     label: 'Enrollment',
     children: [
       { name: 'enrollment-applications', label: 'Applications', path: '/enrollment/applications' },
-      { name: 'enrollment-records', label: 'Enrollment Records', path: '/enrollment/records' },
+      { name: 'enrollment-petitions', label: 'Petitions', path: '/enrollment/petitions' },
     ],
   },
   {
@@ -34,9 +34,9 @@ const registrarMenu = [
 test('desktop modules derive only from authorized navigation and retain stable routes', () => {
   const modules = desktopModulesFromMenu(registrarMenu)
   assert.deepEqual(modules.map(module => module.label), ['Overview', 'Enrollment', 'Students'])
-  assert.equal(modules[1].destinations[1].path, '/enrollment/records')
+  assert.equal(modules[1].destinations[1].path, '/enrollment/petitions')
   assert.equal(desktopModuleContainsRoute(modules[2], { name: 'student-details', path: '/student-management/41' }), true)
-  assert.equal(desktopModuleForRoute(modules, { name: 'enrollment-records', path: '/enrollment/records' }).name, 'enrollment')
+  assert.equal(desktopModuleForRoute(modules, { name: 'enrollment-petitions', path: '/enrollment/petitions' }).name, 'enrollment')
 })
 
 test('Grading highlights only the current query destination while other accordion routes still match', () => {
@@ -44,8 +44,8 @@ test('Grading highlights only the current query destination while other accordio
   const [module] = desktopModulesFromMenu([{ ...grading, children: grading.children.filter(child => ['grading-dashboard', 'grading-periods', 'grading-configuration', 'grading-professors', 'grading-student-history'].includes(child.name)) }])
   for (const [view, expected] of [
     ['dashboard', 'grading-dashboard'],
-    ['periods', 'grading-periods'],
-    ['configuration', 'grading-configuration'],
+    ['periods', 'grading-setup'],
+    ['configuration', 'grading-setup'],
   ]) {
     const route = { name: 'grading', path: '/grading', fullPath: `/grading?view=${view}`, query: { view, config: view === 'configuration' ? 'releases' : undefined } }
     assert.deepEqual(module.destinations.filter(destination => destinationContainsDesktopRoute(destination, route)).map(destination => destination.name), [expected])
@@ -59,7 +59,7 @@ test('Grading highlights only the current query destination while other accordio
   const professors = { name: 'professor-management', path: '/registrar/professors', fullPath: '/registrar/professors', query: {} }
   assert.equal(desktopModuleContainsRoute(module, professors), false)
   const enrollment = desktopModulesFromMenu(registrarMenu)[1]
-  assert.equal(desktopModuleContainsRoute(enrollment, { name: 'enrollment-records', path: '/enrollment/records', fullPath: '/enrollment/records', query: {} }), true)
+  assert.equal(desktopModuleContainsRoute(enrollment, { name: 'enrollment-petitions', path: '/enrollment/petitions', fullPath: '/enrollment/petitions', query: {} }), true)
 })
 
 test('Electron retains Admin contextual navigation while Registrar uses its authorized sidebar', async () => {
@@ -160,7 +160,10 @@ test('Student and Enrollment Records retain their real workflows in denser deskt
   assert.match(enrollment, /filters\s*=\s*ref\(\{\s*search:/)
   assert.match(enrollment, /View COR/)
   assert.match(enrollment, /Page \{\{ page \}\} of \{\{ data\.last_page \}\}/)
-  assert.match(style, /student-records-workspace \.table-wrap/)
+  // The directory is sized to 7 student rows, or 15 once there are more than 7.
+  assert.match(students, /class="table-wrap directory-scroll" :style="directoryStyle"/)
+  assert.match(students, /'--directory-rows': students\.value\.length > 7 \? 15 : 7/)
+  assert.match(students, /height: calc\(var\(--directory-rows, 7\) \* var\(--directory-row-height, 61px\) \+ var\(--directory-head-height, 44px\) \+ 2px\)/)
   assert.match(style, /enrollment-workspace > \.en-table/)
 })
 

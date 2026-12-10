@@ -487,7 +487,8 @@ class ProfessorGradesheetWorkbookTest extends TestCase
             ->firstOrFail();
         $score->update(['score' => 17, 'version' => $score->version + 1]);
         GradeAssessment::whereKey($this->assessments[1]['id'])->increment('version');
-        GradePeriodSchedule::query()->update(['midterm_deadline' => now()->subMinute()]);
+        // The single submission deadline (the Finals deadline) closes Midterm entry too.
+        GradePeriodSchedule::query()->update(['finals_opens_at' => now()->subHour(), 'finals_deadline' => now()->subMinute()]);
 
         $preview = $this->postPreview($path)->assertOk()->json('data');
         $this->assertSame(1, $preview['summary']['conflicts']);

@@ -36,7 +36,7 @@ function activityDestination(activity) {
 }
 
 const agendaLink = (item) => item.kind === 'visit'
-  ? { name: 'student-management' }
+  ? { name: 'student-management', query: { tab: 'visits' } }
   : { name: 'registrar-document-appointments', query: { appointment_id: item.first_appointment_id } }
 
 const statusLabel = (status) => ({ confirmed: 'Confirmed', pending: 'Waiting to confirm', completed: 'Released', scheduled: 'Scheduled' }[status] || status)

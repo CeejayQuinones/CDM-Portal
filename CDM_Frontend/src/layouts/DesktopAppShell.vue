@@ -5,6 +5,9 @@ import DesktopContextHeader from '../components/desktop/DesktopContextHeader.vue
 import DesktopContextPanel from '../components/desktop/DesktopContextPanel.vue'
 import DesktopPrimaryRail from '../components/desktop/DesktopPrimaryRail.vue'
 import StepUpAuthModal from '../components/StepUpAuthModal.vue'
+import WorkspaceTabs from '../components/desktop/WorkspaceTabs.vue'
+import { workspaceTabsForRoute } from '../config/workspaceTabs'
+import { workspaceTabCounts } from '../composables/workspaceTabCounts'
 import { desktopModuleForRoute, desktopModulesFromMenu } from '../config/desktopNavigation'
 import { useAuthStore } from '../stores/authStore'
 import { useNavigationStore } from '../stores/navigation'
@@ -27,6 +30,18 @@ const modules = computed(() => desktopModulesFromMenu(navigation.menuItemsForRol
 const activeModule = computed(() => desktopModuleForRoute(modules.value, route) || modules.value[0] || null)
 const petitionsInMenu = computed(() => modules.value.some(module => module.destinations.some(destination => destination.name === 'enrollment-petitions')))
 const { badges } = usePetitionBadge(petitionsInMenu, computed(() => route.fullPath), { client: apiClient })
+const workspaceTabs = computed(() => workspaceTabsForRoute(route, auth.currentRole))
+// Counts beside each tab: what the open page reports, plus any sidebar badge for the tab's pages.
+const workspaceCounts = computed(() => {
+  const current = workspaceTabs.value
+  if (!current) return {}
+  const counts = { ...(workspaceTabCounts[current.group.key] || {}) }
+  for (const item of current.tabs) {
+    const badge = item.routes.reduce((sum, name) => sum + (Number(badges.value?.[name]) || 0), 0)
+    if (badge) counts[item.key] = (Number(counts[item.key]) || 0) + badge
+  }
+  return counts
+})
 const hasContextPanel = computed(() => (activeModule.value?.destinations.length || 0) > 1)
 const pageTitle = computed(() => route.meta.title || activeModule.value?.label || 'CDM Portal')
 const studentRecordsRoute = computed(() => ['student-management', 'physical-records', 'student-record-reports'].includes(String(route.name)))
@@ -119,6 +134,7 @@ onBeforeUnmount(() => {
         @toggle-module="registrarRail ? openRegistrarDrawer() : openModuleNavigation()"
       />
       <main class="desktop-workspace-content">
+        <WorkspaceTabs v-if="workspaceTabs" :tabs="workspaceTabs.tabs" :active="workspaceTabs.active" :counts="workspaceCounts" :label="`${workspaceTabs.group.label} pages`" />
         <RouterView v-slot="{ Component, route: currentRoute }">
           <Transition :name="studentRecordsRoute ? '' : 'desktop-workspace-route'" mode="out-in">
             <div :key="currentRoute.path" class="desktop-workspace-route"><component :is="Component" /></div>

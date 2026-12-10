@@ -330,7 +330,8 @@ class GradingService
     {
         $now ??= now();
         $open = $schedule->{$period.'_opens_at'};
-        $deadline = $schedule->{$period.'_deadline'};
+        // Midterm and Finals are submitted together, so one deadline (the Finals deadline) closes both.
+        $deadline = $schedule->finals_deadline ?? $schedule->{$period.'_deadline'};
         $state = $schedule->status === 'archived' || $now->greaterThanOrEqualTo($deadline) ? 'Closed' : ($now->lessThan($open) ? 'Upcoming' : 'Open');
 
         return ['state' => $state, 'editable' => $state === 'Open', 'opens_at' => $open?->toIso8601String(), 'deadline' => $deadline?->toIso8601String()];
@@ -517,9 +518,8 @@ class GradingService
     private function assertOpen(GradeSheet $sheet, ?string $period): void
     {
         abort_unless(in_array($period, ['midterm', 'finals'], true), 422, 'A valid grading period is required.');
-        // A submitted, approved or published Midterm is frozen so the final grade matches what Students saw.
-        abort_if($period === 'midterm' && in_array($sheet->midterm_status, GradingMidtermService::LOCKING, true), 409,
-            'The Midterm grades were submitted and are locked. Ask the Registrar to return the Midterm to change them.');
+        // Midterm and Finals are sent together in one submission, so an older separate Midterm
+        // submission no longer freezes the Midterm columns: the combined submission is the record.
         if ($sheet->status === 'returned') {
             return;
         }
@@ -561,7 +561,7 @@ class GradingService
     {
         $section = $assignment->section;
 
-        return ['id' => $assignment->id, 'subject_code' => $assignment->subject->subject_code, 'subject_name' => $assignment->subject->subject_name, 'units' => (float) $assignment->subject->units, 'section' => $section->section_name, 'year_level' => $section->year_level, 'program' => $section->course->course_code ?? $section->course->course_name, 'institute' => $section->course->department?->department_name, 'academic_year' => $section->academicYear->school_year, 'semester' => $section->semester->semester_name, 'student_count' => $count ?? (int) $assignment->student_count, 'sheet_id' => $assignment->gradeSheet?->id, 'sheet_status' => $assignment->gradeSheet?->status, 'midterm_status' => $assignment->gradeSheet?->midterm_status, 'return_reason' => $assignment->gradeSheet?->status === 'returned' ? $assignment->gradeSheet->return_reason : ($assignment->gradeSheet?->midterm_status === 'returned' ? $assignment->gradeSheet->midterm_return_reason : null), 'schedule' => $this->scheduleData($schedule)];
+        return ['id' => $assignment->id, 'subject_code' => $assignment->subject->subject_code, 'subject_name' => $assignment->subject->subject_name, 'units' => (float) $assignment->subject->units, 'section' => $section->section_name, 'year_level' => $section->year_level, 'program' => $section->course->course_code ?? $section->course->course_name, 'institute' => $section->course->department?->department_name, 'academic_year' => $section->academicYear->school_year, 'semester' => $section->semester->semester_name, 'student_count' => $count ?? (int) $assignment->student_count, 'sheet_id' => $assignment->gradeSheet?->id, 'sheet_status' => $assignment->gradeSheet?->status, 'midterm_status' => $assignment->gradeSheet?->midterm_status, 'return_reason' => $assignment->gradeSheet?->status === 'returned' ? $assignment->gradeSheet->return_reason : null, 'schedule' => $this->scheduleData($schedule)];
     }
 
     public function audit(User $actor, string $action, ?GradeSheet $sheet, ?GradePeriodSchedule $schedule, array $metadata = []): void

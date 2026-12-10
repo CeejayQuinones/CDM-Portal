@@ -484,7 +484,7 @@ onBeforeUnmount(() => clearInterval(timer))
       </div>
 
       <p v-if="batch.status === 'imported'" class="migration-success">Import complete: {{ importedCount }} records created{{ batch.committed_at ? ` on ${new Date(batch.committed_at).toLocaleString()}` : '' }}.
-        <router-link v-if="batch.entity === 'students'" to="/student-management">View in Student Records</router-link></p>
+        <router-link v-if="batch.entity === 'students'" to="/student-management?tab=students">View in Student Records</router-link></p>
     </section>
   </section>
 </template>

@@ -3,68 +3,28 @@
 namespace App\Services\Grading;
 
 use App\Models\GradeMidtermResult;
-use App\Models\GradeMidtermSubmission;
-use App\Models\GradePeriodSchedule;
 use App\Models\GradeSheet;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Midterm grade submission, review and publication: a track beside the final grade sheet. While a
- * Midterm is submitted, approved or published its scores and weights are locked (GradingService::
- * assertOpen), so the final grade later uses exactly the Midterm grade Students were shown.
- * Midterm actions are only possible before the final sheet is submitted; after that the final
- * submission (which contains the Midterm) is the official record.
+ * The former separate Midterm track. Midterm and Final grades are now sent together through the
+ * final grade-sheet submission, so a new Midterm submission is refused. Review, publish and the
+ * list stay only so Midterms submitted before the change can still be closed or released.
  */
 class GradingMidtermService
 {
-    public const LOCKING = ['submitted', 'approved', 'published'];
-
     public function __construct(
         private readonly GradingService $grading,
-        private readonly GradingWorkflowService $workflow,
         private readonly GradeSheetReturnNotifier $returnNotifier,
     ) {}
 
-    public function submit(User $actor, GradeSheet $sheet, int $version): GradeSheet
+    /** A separate Midterm submission is no longer accepted: the professor sends Midterm and Finals together. */
+    public function submit(User $actor, GradeSheet $sheet, int $version): never
     {
-        $professor = $this->grading->professor($actor);
-
-        return DB::transaction(function () use ($actor, $sheet, $version, $professor): GradeSheet {
-            $locked = GradeSheet::lockForUpdate()->findOrFail($sheet->id);
-            abort_unless($locked->professor_id === $professor->id, 404, 'Grade sheet not found.');
-            abort_unless(in_array($locked->status, ['draft', 'returned'], true), 409, 'The final grades were already submitted; they include the Midterm.');
-            abort_unless(in_array($locked->midterm_status, [null, 'returned'], true), 409, 'The Midterm was already submitted.');
-            abort_unless($locked->version === $version, 409, 'This grade sheet changed. Reload before submitting.');
-            if (! $this->grading->activeLateExtension($locked, true)) {
-                $section = $locked->sectionSubject()->with('section')->firstOrFail()->section;
-                $schedule = GradePeriodSchedule::where(['academic_year_id' => $section->academic_year_id, 'semester_id' => $section->semester_id])->first();
-                abort_unless($schedule?->status === 'active', 409, 'Grade submission is not open yet.');
-                abort_if($this->grading->periodState($schedule, 'midterm')['state'] === 'Upcoming', 409, 'Midterm grade entry has not opened yet.');
-            }
-            $computed = $this->workflow->compute($locked, ['midterm']);
-            abort_unless($computed['ready'], 422, $this->workflow->refusalMessage($computed['errors']));
-            $attemptNumber = (int) GradeMidtermSubmission::where('grade_sheet_id', $locked->id)->lockForUpdate()->max('attempt_number') + 1;
-            $submission = GradeMidtermSubmission::create([
-                'grade_sheet_id' => $locked->id, 'attempt_number' => $attemptNumber, 'submitted_by' => $actor->id,
-                'submitted_at' => now(), 'sheet_version' => $locked->version,
-                'configuration' => $computed['configuration'], 'checksum' => $computed['checksum'],
-            ]);
-            foreach ($computed['results'] as $result) {
-                GradeMidtermResult::create($result + ['grade_midterm_submission_id' => $submission->id]);
-            }
-            $old = $locked->midterm_status;
-            $locked->forceFill([
-                'midterm_status' => 'submitted', 'midterm_submitted_at' => now(), 'midterm_submitted_by' => $actor->id,
-                'midterm_reviewed_at' => null, 'midterm_reviewed_by' => null, 'midterm_return_reason' => null,
-                'midterm_release_at' => null, 'version' => $locked->version + 1,
-            ])->save();
-            $this->grading->audit($actor, $attemptNumber > 1 ? 'grade_sheet.midterm_resubmitted' : 'grade_sheet.midterm_submitted', $locked, null,
-                ['old_status' => $old, 'new_status' => 'submitted', 'attempt_number' => $attemptNumber, 'version' => $locked->version]);
-
-            return $locked->fresh(['latestMidtermSubmission.results']);
-        });
+        $this->grading->professor($actor);
+        abort(410, 'Midterm and Final grades are now sent together. Use Submit to Registrar.');
     }
 
     public function review(User $actor, GradeSheet $sheet, string $action, int $version, ?string $reason = null): GradeSheet

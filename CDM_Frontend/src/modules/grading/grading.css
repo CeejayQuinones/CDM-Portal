@@ -4237,9 +4237,14 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
 @media (max-width: 620px) {
   .website-professor-grading .grade-sheet-toolbar .grade-find-control { grid-template-columns: minmax(0, 1fr); }
   .website-professor-grading .grade-command-caption { display: none; }
-  .website-professor-grading .grade-sheet-toolbar .grade-command-strip { flex-wrap: nowrap; }
+  /* Four actions do not fit one phone row: two rows (Add + Excel, then PDF + Tools) so labels never run into each other. */
+  .website-professor-grading .grade-sheet-toolbar .grade-command-strip { flex-wrap: wrap; row-gap: 0; }
   .website-professor-grading .grade-sheet-toolbar .grade-add-action,
-  .website-professor-grading .grade-sheet-toolbar .grade-excel-action { flex: 1 1 auto; padding-inline: .55rem; }
+  .website-professor-grading .grade-sheet-toolbar .grade-excel-action,
+  .website-professor-grading .grade-sheet-toolbar .grade-pdf-action { flex: 1 1 calc(50% - 1px); padding-inline: .55rem; }
+  .website-professor-grading .grade-sheet-toolbar .grade-pdf-action { border-top: 1px solid var(--border-color); }
+  .website-professor-grading .grade-sheet-toolbar .grade-entry-tools-menu { border-top: 1px solid var(--border-color); flex: 1 1 calc(50% - 1px); }
+  .website-professor-grading .grade-sheet-toolbar .grade-entry-tools-menu .grade-more-tools { width: 100%; }
   .website-professor-grading .grade-command-copy small,
   .website-professor-grading .grade-more-tools span { display: none; }
   .website-professor-grading .grade-more-tools { width: 44px; }
@@ -4429,9 +4434,6 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
 .website-professor-grading .grade-pdf-action svg { fill: none; height: 17px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; width: 17px; }
 .website-professor-grading .grade-pdf-action .grade-command-icon { background: color-mix(in srgb, var(--danger) 14%, var(--bg-surface)); color: var(--danger); }
 .website-professor-grading .grade-final-actions .grade-pdf-action small { color: inherit; opacity: .8; }
-@media (max-width: 620px) {
-  .website-professor-grading .grade-sheet-toolbar .grade-pdf-action { flex: 1 1 auto; padding-inline: .55rem; }
-}
 
 /* Professor class list: institute cards like the Registrar's Grade Management, then one institute's classes,
    and where each class's grades stand. */
@@ -4696,3 +4698,23 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
 .submission-card-open:hover { text-decoration: underline; }
 @media (max-width: 1100px) { .submission-card { grid-template-columns: minmax(0, 1fr); } .submission-card-open { justify-self: start; } }
 @media (max-width: 620px) { .submission-card-tracks { grid-template-columns: minmax(0, 1fr); } .submission-list-toolbar label { flex-basis: 100%; } }
+
+/* A disabled main button keeps readable text (the global 66% fade on a pale green made "Submit to Registrar" hard to read). */
+.website-professor-grading .grading-button.primary:disabled {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+  box-shadow: none;
+  color: #475569;
+  opacity: 1;
+}
+
+[data-student-theme="dark"] .website-professor-grading .grading-button.primary:disabled {
+  background: #1f2937;
+  border-color: #374151;
+  color: #9ca3af;
+}
+
+/* Grade Submission header: eyebrow, title and description read as one block beside the back link (like Grade Entry). */
+.grade-submission-list-page .grade-submission-title { display: grid; gap: .15rem; min-width: 0; }
+.grade-submission-list-page .grade-submission-title > p:last-child { color: var(--text-muted); margin: .2rem 0 0; max-width: 60ch; }
+.grade-submission-list-page .submission-track-note { color: var(--text-muted); font-size: .8rem; margin: .35rem 0 0; }

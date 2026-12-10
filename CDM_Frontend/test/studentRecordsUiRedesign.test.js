@@ -11,16 +11,16 @@ test('Student Management uses one prominent directory search and contextual bulk
   assert.equal((management.match(/class="listing-search"/g) || []).length, 1)
   assert.doesNotMatch(management, /class="quick-search-panel"/)
   assert.match(management, /class="student-metrics"/)
-  assert.match(management, /class="student-directory-layout"/)
+  assert.match(management, /class="student-directory-main"/)
   assert.match(management, /v-if="selectedCount" class="bulk-toolbar"/)
 })
 
 test('Registrar Student Records gives the directory full width at supported compact Electron sizes', () => {
   const css = read('../src/assets/styles/desktop-ledger.css')
-  assert.match(css, /@media \(max-width: 1580px\) \{[\s\S]*?\.registrar-workspace \.student-records-workspace \.student-directory-layout \{ grid-template-columns: minmax\(0, 1fr\); \}/)
+  // The Students tab holds only the directory, so it always has the full width.
+  assert.doesNotMatch(management, /student-directory-layout|student-records-insights/)
+  assert.doesNotMatch(css, /student-directory-layout|student-records-insights/)
   assert.match(css, /\.registrar-workspace \.student-records-workspace \.records-panel > \.table-wrap table \{ min-width: 850px; \}/)
-  assert.match(css, /@media \(max-width: 1000px\) \{[\s\S]*?\.registrar-workspace \.student-records-workspace \.student-records-insights \.productivity-grid \{ grid-template-columns: minmax\(0, 1fr\); \}/)
-  assert.match(management, /\.student-directory-layout\{display:grid;grid-template-columns:minmax\(220px,255px\) minmax\(0,1fr\)/)
 })
 
 test('Physical Records keeps cabinet navigation and drawer capacity in one workspace', () => {

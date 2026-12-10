@@ -92,7 +92,9 @@ test('teleported Registrar dialogs inherit the account theme without changing ot
   assert.match(style, /html\.cdm-desktop-client:root\[data-student-theme='dark'\] \{[^}]*--ledger-paper:/)
   assert.doesNotMatch(style, /^(?!html\.cdm-desktop-client|\s|\}|@|\/\*|\.desktop-|\.registrar-)[^\n]*\{/m)
   assert.match(style, /html\.cdm-desktop-client :is\(\.modal, \[role='dialog'\], \.en-dialog, \.request-detail-dialog\)/)
-  for (const component of [records, physical, documents, requests]) assert.match(component, /<Teleport to="body">/)
+  // Student Records shows Document Requirements as its own tab now, so it no longer teleports a dialog.
+  assert.doesNotMatch(records, /<Teleport to="body">/)
+  for (const component of [physical, documents, requests]) assert.match(component, /<Teleport to="body">/)
   assert.match(documents, /class="image-viewer-backdrop"/)
   assert.match(requests, /class="dr-dialog-overlay"/)
   assert.doesNotMatch(style, /html\.cdm-desktop-client\.registrar-workspace/)

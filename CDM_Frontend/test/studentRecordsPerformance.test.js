@@ -38,7 +38,7 @@ test('Student Records navigation reuses only recent mount data and skips the for
   const reports = read('../src/modules/student-management/StudentRecordReportsView.vue')
 
   assert.match(shell, /studentRecordsRoute \? '' : 'desktop-workspace-route'/)
-  assert.match(records, /fetchStudents\(page, true\)/)
+  assert.match(records, /fetchStudents\(restoredPage, true\)/)
   assert.match(records, /fetchProductivity\(true\)/)
   assert.match(physical, /loadCabinets\(true\)/)
   assert.match(reports, /loadOptions\(true\), loadReport\(1, true\)/)

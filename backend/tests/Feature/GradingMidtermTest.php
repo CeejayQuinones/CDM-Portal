@@ -7,6 +7,8 @@ use App\Models\Enrollment;
 use App\Models\EnrollmentSubject;
 use App\Models\GradeAssessment;
 use App\Models\GradeAuditEvent;
+use App\Models\GradeMidtermResult;
+use App\Models\GradeMidtermSubmission;
 use App\Models\GradePeriodSchedule;
 use App\Models\GradeScore;
 use App\Models\GradeSheet;
@@ -16,6 +18,7 @@ use App\Models\SectionSubject;
 use App\Models\User;
 use App\Services\Grading\GradingMidtermService;
 use App\Services\Grading\GradingScaleService;
+use App\Services\Grading\GradingWorkflowService;
 use App\Services\Push\PushNotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -23,7 +26,10 @@ use Laravel\Sanctum\Sanctum;
 use Tests\Support\EnrollmentAcademicFixture;
 use Tests\TestCase;
 
-/** Midterm grade submission, review, publication and locking (grading improvements 2026-12-07). */
+/**
+ * Midterm and Final grades are sent together in one submission (2026-12-10). A Midterm sent on its
+ * own before that change can still be reviewed, returned and published by the Registrar.
+ */
 class GradingMidtermTest extends TestCase
 {
     use RefreshDatabase;
@@ -73,11 +79,22 @@ class GradingMidtermTest extends TestCase
         }
     }
 
-    private function submitMidterm(): void
+    /** A Midterm sent on its own before the change, as the old Midterm submit stored it. */
+    private function legacyMidterm(): void
     {
+        $sheet = $this->sheet->fresh();
+        $computed = app(GradingWorkflowService::class)->compute($sheet, ['midterm']);
+        $this->assertTrue($computed['ready']);
+        $submission = GradeMidtermSubmission::create([
+            'grade_sheet_id' => $sheet->id, 'attempt_number' => 1, 'submitted_by' => $this->f['professorUser']->id,
+            'submitted_at' => now(), 'sheet_version' => $sheet->version,
+            'configuration' => $computed['configuration'], 'checksum' => $computed['checksum'],
+        ]);
+        foreach ($computed['results'] as $result) {
+            GradeMidtermResult::create($result + ['grade_midterm_submission_id' => $submission->id]);
+        }
+        $sheet->forceFill(['midterm_status' => 'submitted', 'midterm_submitted_at' => now(), 'midterm_submitted_by' => $this->f['professorUser']->id, 'version' => $sheet->version + 1])->save();
         $this->professor();
-        $this->postJson('/api/grading/sheets/'.$this->sheet->id.'/midterm/submit', ['version' => $this->sheet->fresh()->version])->assertOk()
-            ->assertJsonPath('data.midterm_status', 'submitted');
     }
 
     private function studentPending(): array
@@ -88,40 +105,53 @@ class GradingMidtermTest extends TestCase
         return $this->getJson('/api/grading/student/grades')->assertOk()->json('data.pending_subjects.0');
     }
 
-    public function test_professor_submits_midterm_before_finals_exist_and_its_scores_lock(): void
+    public function test_midterm_and_finals_are_sent_together_and_a_separate_midterm_is_refused(): void
     {
-        $this->submitMidterm();
+        $this->professor();
+        $this->postJson('/api/grading/sheets/'.$this->sheet->id.'/midterm/submit', ['version' => $this->sheet->fresh()->version])
+            ->assertStatus(410)->assertJsonPath('message', 'Midterm and Final grades are now sent together. Use Submit to Registrar.');
+        $this->assertNull($this->sheet->fresh()->midterm_status);
+        $this->assertDatabaseCount('grade_midterm_submissions', 0);
 
-        $result = $this->sheet->fresh()->latestMidtermSubmission->results->first();
-        $this->assertEquals(80.0, (float) $result->midterm_grade);
-        $this->assertEquals(2.75, (float) $result->grade_point); // 80 -> 2.75 on the standard scale
-        $this->assertSame('draft', $this->sheet->fresh()->status);
-
-        $midtermQuiz = GradeAssessment::where('grade_sheet_id', $this->sheet->id)->where('period', 'midterm')->where('category', 'Quiz')->firstOrFail();
-        $this->putJson('/api/grading/sheets/'.$this->sheet->id.'/scores', ['assessment_id' => $midtermQuiz->id, 'scores' => [['enrollment_subject_id' => $this->enrollmentSubject->id, 'score' => 99]]])
-            ->assertStatus(409)->assertJsonPath('message', 'The Midterm grades were submitted and are locked. Ask the Registrar to return the Midterm to change them.');
-        $this->postJson('/api/grading/sheets/'.$this->sheet->id.'/assessments', ['period' => 'midterm', 'category' => 'Quiz', 'label' => 'Late quiz', 'max_score' => 10, 'display_order' => 99])
-            ->assertStatus(409);
-        $this->postJson('/api/grading/sheets/'.$this->sheet->id.'/midterm/submit', ['version' => $this->sheet->fresh()->version])->assertStatus(409);
+        $this->scores('finals', 90);
+        $this->postJson('/api/grading/sheets/'.$this->sheet->id.'/submit', ['version' => $this->sheet->fresh()->version])->assertOk();
+        $final = $this->sheet->fresh()->latestSubmission->students->first();
+        $this->assertEquals(80.0, (float) $final->midterm_grade);
+        $this->assertEquals(90.0, (float) $final->finals_grade);
+        $this->assertEquals(86.0, (float) $final->final_grade); // 80 x 40% + 90 x 60%
+        $this->assertSame('submitted', $this->sheet->fresh()->status);
+        $this->assertNull($this->sheet->fresh()->midterm_status);
     }
 
-    public function test_a_midterm_with_blank_scores_is_refused_with_one_short_summary(): void
+    public function test_blank_midterm_scores_stop_the_combined_submission_with_one_short_summary(): void
     {
+        $this->scores('finals', 90);
         foreach (['Quiz 2', 'Quiz 3'] as $order => $label) {
             GradeAssessment::create(['grade_sheet_id' => $this->sheet->id, 'period' => 'midterm', 'label' => $label, 'category' => 'Quiz', 'max_score' => 10, 'display_order' => 20 + $order]);
         }
 
         $this->professor();
-        $message = $this->postJson('/api/grading/sheets/'.$this->sheet->id.'/midterm/submit', ['version' => $this->sheet->fresh()->version])
+        $message = $this->postJson('/api/grading/sheets/'.$this->sheet->id.'/submit', ['version' => $this->sheet->fresh()->version])
             ->assertUnprocessable()->json('message');
 
         $this->assertSame('1 student has blank scores (2 scores in all). Enter every score before submitting.', $message);
-        $this->assertNull($this->sheet->fresh()->midterm_status);
+        $this->assertSame('draft', $this->sheet->fresh()->status);
+    }
+
+    public function test_an_older_separate_midterm_no_longer_locks_the_midterm_scores(): void
+    {
+        $this->legacyMidterm();
+        $this->assertSame('submitted', $this->sheet->fresh()->midterm_status);
+
+        $midtermQuiz = GradeAssessment::where('grade_sheet_id', $this->sheet->id)->where('period', 'midterm')->where('category', 'Quiz')->firstOrFail();
+        $this->putJson('/api/grading/sheets/'.$this->sheet->id.'/scores', ['assessment_id' => $midtermQuiz->id, 'scores' => [['enrollment_subject_id' => $this->enrollmentSubject->id, 'score' => 99, 'version' => GradeScore::where('grade_assessment_id', $midtermQuiz->id)->value('version')]]])
+            ->assertOk();
+        $this->putJson('/api/grading/sheets/'.$this->sheet->id.'/zero-policy', ['zero_score_policy' => 'normal', 'version' => $this->sheet->fresh()->version])->assertOk();
     }
 
     public function test_students_see_the_midterm_only_after_the_registrar_publishes_it(): void
     {
-        $this->submitMidterm();
+        $this->legacyMidterm();
         $this->assertNull($this->studentPending()['midterm']);
 
         $this->registrar();
@@ -137,18 +167,34 @@ class GradingMidtermTest extends TestCase
         $this->assertTrue(GradeAuditEvent::where('action', 'grade_sheet.midterm_published')->exists());
     }
 
-    public function test_a_returned_midterm_unlocks_its_scores_and_can_be_resubmitted(): void
+    public function test_after_an_older_midterm_is_returned_the_professor_resubmits_both_together(): void
     {
-        $this->submitMidterm();
+        $this->legacyMidterm();
         $this->registrar();
         $this->postJson('/api/grading/midterms/'.$this->sheet->id.'/return', ['version' => $this->sheet->fresh()->version])->assertUnprocessable();
         $this->postJson('/api/grading/midterms/'.$this->sheet->id.'/return', ['version' => $this->sheet->fresh()->version, 'reason' => 'Recheck the major exam.'])
             ->assertOk()->assertJsonPath('data.midterm_status', 'returned')->assertJsonPath('data.midterm_return_reason', 'Recheck the major exam.');
 
         GradeScore::whereIn('grade_assessment_id', GradeAssessment::where('grade_sheet_id', $this->sheet->id)->where('period', 'midterm')->pluck('id'))->update(['score' => 90]);
-        $this->submitMidterm();
-        $this->assertSame(2, $this->sheet->fresh()->latestMidtermSubmission->attempt_number);
-        $this->assertEquals(90.0, (float) $this->sheet->fresh()->latestMidtermSubmission->results->first()->midterm_grade);
+        $this->scores('finals', 90);
+        $this->professor();
+        $this->postJson('/api/grading/sheets/'.$this->sheet->id.'/submit', ['version' => $this->sheet->fresh()->version])->assertOk();
+        $this->assertEquals(90.0, (float) $this->sheet->fresh()->latestSubmission->students->first()->midterm_grade);
+        // The old separate Midterm stays only as history.
+        $this->assertSame(1, $this->sheet->fresh()->latestMidtermSubmission->attempt_number);
+    }
+
+    public function test_returned_grades_tell_the_professor_that_midterm_and_final_grades_came_back(): void
+    {
+        $this->scores('finals', 90);
+        $this->professor();
+        $this->postJson('/api/grading/sheets/'.$this->sheet->id.'/submit', ['version' => $this->sheet->fresh()->version])->assertOk();
+        $this->registrar();
+        $this->postJson('/api/grading/reviews/'.$this->sheet->id.'/return', ['version' => $this->sheet->fresh()->version, 'reason' => 'Recheck the finals exam.'])->assertOk();
+
+        $notice = $this->f['professorUser']->notifications()->firstOrFail();
+        $this->assertStringContainsString('returned your Midterm and Final grades', $notice->data['message']);
+        $this->assertSame('returned', $this->sheet->fresh()->status);
     }
 
     public function test_a_returned_midterm_tells_the_professor_by_bell_phone_and_email(): void
@@ -159,7 +205,7 @@ class GradingMidtermTest extends TestCase
         $push->shouldReceive('toUser')->once()->withArgs(fn ($user, $title, $message, $data) => $user->is($this->f['professorUser'])
             && $title === 'Midterm grades returned' && str_contains($message, 'Recheck the major exam.') && $data === ['route' => 'grading']);
 
-        $this->submitMidterm();
+        $this->legacyMidterm();
         $this->registrar();
         $this->postJson('/api/grading/midterms/'.$this->sheet->id.'/return', ['version' => $this->sheet->fresh()->version, 'reason' => 'Recheck the major exam.'])->assertOk();
 
@@ -177,7 +223,7 @@ class GradingMidtermTest extends TestCase
         $this->professor();
         $this->withHeader('X-CDM-Client', 'web')->getJson('/api/grading/submissions')->assertOk()->assertJsonCount(0, 'data');
 
-        $this->submitMidterm();
+        $this->legacyMidterm();
         $this->registrar();
         $this->postJson('/api/grading/midterms/'.$this->sheet->id.'/return', ['version' => $this->sheet->fresh()->version, 'reason' => 'Recheck the major exam.'])->assertOk();
 
@@ -202,7 +248,7 @@ class GradingMidtermTest extends TestCase
 
     public function test_a_scheduled_midterm_release_is_published_when_due(): void
     {
-        $this->submitMidterm();
+        $this->legacyMidterm();
         $service = app(GradingMidtermService::class);
         $service->review($this->f['registrar'], $this->sheet->fresh(), 'approve', $this->sheet->fresh()->version);
         $service->publish($this->f['registrar'], $this->sheet->fresh(), $this->sheet->fresh()->version, now()->addDay());
@@ -216,7 +262,7 @@ class GradingMidtermTest extends TestCase
 
     public function test_the_final_grade_uses_the_published_midterm_and_closes_the_midterm_track(): void
     {
-        $this->submitMidterm();
+        $this->legacyMidterm();
         $service = app(GradingMidtermService::class);
         $service->review($this->f['registrar'], $this->sheet->fresh(), 'approve', $this->sheet->fresh()->version);
         $service->publish($this->f['registrar'], $this->sheet->fresh(), $this->sheet->fresh()->version);

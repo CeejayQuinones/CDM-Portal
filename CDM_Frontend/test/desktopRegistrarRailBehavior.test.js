@@ -50,13 +50,13 @@ test('Registrar sidebar keeps labels visible, navigates, and leaves Admin icon-o
     { name: 'registrar-dashboard', label: 'Registrar Dashboard', path: '/registrar-dashboard' },
     { name: 'enrollment', label: 'Enrollment', children: [
       { name: 'enrollment-applications', label: 'Applications', path: '/enrollment/applications' },
-      { name: 'enrollment-records', label: 'Enrollment Records', path: '/enrollment/records' },
+      { name: 'enrollment-petitions', label: 'Petitions', path: '/enrollment/petitions' },
     ] },
   ])
   const router = createRouter({ history: createMemoryHistory(), routes: [
     { path: '/registrar-dashboard', component: {} },
     { path: '/enrollment/applications', component: {} },
-    { path: '/enrollment/records', component: {} },
+    { path: '/enrollment/petitions', component: {} },
   ] })
   await router.push('/enrollment/applications')
   const tree = node('root')
@@ -82,10 +82,10 @@ test('Registrar sidebar keeps labels visible, navigates, and leaves Admin icon-o
   await nextTick()
   assert.equal(enrollmentButton.props['aria-expanded'], true)
   const recordsLink = byClass(tree, 'registrar-sidebar-children')[0].children[0].children.filter(child => child.type === 'a')[1]
-  assert.equal(recordsLink.props.href, '/enrollment/records')
-  await router.push('/enrollment/records')
+  assert.equal(recordsLink.props.href, '/enrollment/petitions')
+  await router.push('/enrollment/petitions')
   await nextTick()
-  assert.equal(router.currentRoute.value.path, '/enrollment/records')
+  assert.equal(router.currentRoute.value.path, '/enrollment/petitions')
   assert.equal(byClass(tree, 'registrar-sidebar-children')[0].children[0].children.filter(child => child.type === 'a')[1].props['aria-current'], 'page')
   assert.match(String(enrollmentButton.props.class), /active/)
   const dashboardLink = byClass(tree, 'registrar-sidebar-entry').find(item => item.type === 'a' && item.props.href === '/registrar-dashboard')

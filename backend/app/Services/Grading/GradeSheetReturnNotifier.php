@@ -27,7 +27,7 @@ class GradeSheetReturnNotifier
             return;
         }
 
-        $what = $track === 'midterm' ? 'Midterm grades' : 'final grades';
+        $what = $track === 'midterm' ? 'Midterm grades' : 'Midterm and Final grades';
         $code = (string) ($sheet->sectionSubject?->subject?->subject_code ?? '');
         $section = (string) ($sheet->sectionSubject?->section?->section_name ?? '');
         $class = implode(' · ', array_filter([$code, $section])) ?: 'your class';

@@ -74,18 +74,20 @@ class GradingPhaseOneTest extends TestCase
         $this->putJson('/api/grading/periods/1', $payload + ['version' => 99], $this->desktop)->assertConflict();
         $this->assertDatabaseHas('grade_audit_events', ['action' => 'grading_period.created']);
 
-        $equalDates = array_replace($payload, [
-            'midterm_deadline' => $payload['midterm_opens_at'],
+        // One deadline: the Midterm closes with the Finals, whatever Midterm deadline a client sends.
+        $this->assertTrue(GradePeriodSchedule::findOrFail(1)->midterm_deadline->equalTo(Carbon::parse($payload['finals_deadline'])));
+        $openAfterDeadline = array_replace($payload, [
+            'midterm_opens_at' => now()->addDays(4)->toIso8601String(),
             'version' => 1,
         ]);
-        $this->putJson('/api/grading/periods/1', $equalDates, $this->desktop)
+        $this->putJson('/api/grading/periods/1', $openAfterDeadline, $this->desktop)
             ->assertUnprocessable()
-            ->assertJsonPath('errors.midterm_deadline.0', 'The Midterm deadline must be after its opening date.');
+            ->assertJsonPath('errors.midterm_opens_at.0', 'Midterm grading must open before the submission deadline.');
 
         $admin = User::factory()->create(['role_id' => Role::firstOrCreate(['role_name' => Role::ADMIN])->id]);
         Sanctum::actingAs($admin);
         $this->getJson('/api/grading/periods')->assertOk();
-        $this->putJson('/api/grading/periods/1', array_replace($payload, ['midterm_deadline' => now()->subDays(2)->toIso8601String(), 'version' => 1]))->assertUnprocessable();
+        $this->putJson('/api/grading/periods/1', array_replace($payload, ['finals_deadline' => now()->addDay()->toIso8601String(), 'version' => 1]))->assertUnprocessable();
     }
 
     public function test_desktop_period_index_accepts_an_empty_filter_and_create_errors_name_the_fields(): void
@@ -265,13 +267,15 @@ class GradingPhaseOneTest extends TestCase
 
     public function test_period_boundaries_are_inclusive_at_open_and_exclusive_at_deadline(): void
     {
-        $period = $this->period(['midterm_opens_at' => '2026-10-03 10:00:00', 'midterm_deadline' => '2026-10-03 11:00:00']);
+        // An older schedule may still hold its own Midterm deadline; the Midterm now stays open until the Finals deadline.
+        $period = $this->period(['midterm_opens_at' => '2026-10-03 10:00:00', 'midterm_deadline' => '2026-10-03 10:30:00', 'finals_opens_at' => '2026-10-03 10:15:00', 'finals_deadline' => '2026-10-03 11:00:00']);
         $service = app(GradingService::class);
         $this->assertSame('Upcoming', $service->periodState($period, 'midterm', Carbon::parse('2026-10-03 09:59:59'))['state']);
         $this->assertSame('Open', $service->periodState($period, 'midterm', Carbon::parse('2026-10-03 10:00:00'))['state']);
-        $this->assertSame('Open', $service->periodState($period, 'midterm', Carbon::parse('2026-10-03 10:30:00'))['state']);
+        $this->assertSame('Open', $service->periodState($period, 'midterm', Carbon::parse('2026-10-03 10:45:00'))['state']);
         $this->assertSame('Closed', $service->periodState($period, 'midterm', Carbon::parse('2026-10-03 11:00:00'))['state']);
-        $this->assertSame('Closed', $service->periodState($period, 'midterm', Carbon::parse('2026-10-03 11:00:01'))['state']);
+        $this->assertSame('Closed', $service->periodState($period, 'finals', Carbon::parse('2026-10-03 11:00:01'))['state']);
+        $this->assertSame('2026-10-03T11:00:00+00:00', $service->periodState($period, 'midterm')['deadline']);
     }
 
     public function test_professor_only_sees_own_classes_and_roster_uses_finalized_subject_enrollment(): void
@@ -319,7 +323,8 @@ class GradingPhaseOneTest extends TestCase
         GradePeriodSchedule::query()->update(['midterm_opens_at' => now()->subHour(), 'midterm_deadline' => now()->addHour()]);
         $assessment = $this->postJson("/api/grading/sheets/{$sheet}/assessments", ['period' => 'midterm', 'label' => 'Q1', 'category' => 'Quiz', 'max_score' => 20, 'display_order' => 1])->assertCreated()->json('data');
         $this->putJson("/api/grading/sheets/{$sheet}/scores", ['assessment_id' => $assessment['id'], 'scores' => [['enrollment_subject_id' => 999999, 'score' => 10]]])->assertUnprocessable();
-        GradePeriodSchedule::query()->update(['midterm_deadline' => now()]);
+        // Midterm entry closes at the single submission deadline (the Finals deadline).
+        GradePeriodSchedule::query()->update(['finals_opens_at' => now()->subHour(), 'finals_deadline' => now()]);
         $this->putJson("/api/grading/sheets/{$sheet}/scores", ['assessment_id' => $assessment['id'], 'scores' => [['enrollment_subject_id' => $this->enrollmentSubject->id, 'score' => 10]]])->assertConflict();
     }
 

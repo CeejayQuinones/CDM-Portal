@@ -298,7 +298,7 @@ export const NAVIGATION_ITEMS = Object.freeze([
     children: [
       {
         name: 'student-management',
-        label: 'Students',
+        label: 'Student Records',
         path: '/student-management',
         activeRoutes: ['student-management', 'student-details', 'student-documents'],
         roles: ROUTE_ROLES['student-management'],

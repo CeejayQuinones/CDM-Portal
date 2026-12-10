@@ -99,7 +99,7 @@ test('website Professor UI exposes automatic naming and a dedicated accessible s
   assert.match(view, /@submit\.prevent="saveFinalWeights"/)
   assert.match(view, /:disabled="saving\|\|!canSubmit\|\|Boolean\(finalBlockNote\)" @click="submitSheet"/)
   assert.match(view, /canSubmit=computed\(\(\)=>readiness\.value\?\.ready&&\['Open','Late access'\]\.includes\(submissionWindow\.value\)/)
-  assert.match(view, /the final grades to the Registrar\? Scores are locked/)
+  assert.match(view, /the Midterm and Final grades to the Registrar together\? Scores are locked/)
   assert.doesNotMatch(submission, /gradingService\.submit\(/)
 
   assert.match(css, /\.submission-readiness-panel/)

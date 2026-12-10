@@ -33,7 +33,9 @@ test('Registrar grade-period load is isolated and validation errors are field-le
   assert.match(view, /openStaffTab\('reviews'\)/)
   assert.match(view, /activeYear=options\.value\.academic_years\?\.find\(y=>y\.status==='active'\)/)
   assert.match(view, /periodErrors\.academic_year_id/)
-  assert.match(view, /periodErrors\.midterm_deadline/)
+  // One submission deadline closes both Midterm and Finals; there is no separate Midterm deadline field.
+  assert.match(view, /periodErrors\.finals_deadline/)
+  assert.doesNotMatch(view, /periodErrors\.midterm_deadline/)
   assert.match(view, /midterm_opens_at:apiDate\(periodForm\.value\.midterm_opens_at\)/)
   assert.match(service, /Object\.values\(gradingValidationErrors\(error\)\)\.flat\(\)\.find\(Boolean\) \|\| error\.response\?\.data\?\.message/)
 })

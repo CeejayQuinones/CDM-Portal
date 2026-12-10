@@ -14,7 +14,10 @@ test('Registrar roster import page compiles and is reachable from Student Record
   assert.deepEqual(errors, [])
   compileScript(descriptor, { id: 'roster-import-test' })
   assert.deepEqual(compileTemplate({ source: descriptor.template.content, filename: 'StudentRosterImportView.vue', id: 'roster-import-test' }).errors, [])
-  assert.match(records, /to="\/student-management\/import"/)
+  // Reachable from the sidebar and from the Overview's common tasks; it has no Student Records tab.
+  assert.match(records, /label: 'Import a roster'[^\n]*to: \{ name: 'student-roster-import' \}/)
+  assert.match(page, /<router-link to="\/student-management">Back to records<\/router-link>/)
+  assert.doesNotMatch(page, /StudentRecordsTabs/)
   assert.match(routes, /name: 'student-roster-import'/)
 })
 

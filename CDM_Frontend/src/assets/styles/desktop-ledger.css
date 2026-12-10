@@ -811,18 +811,11 @@ html.cdm-desktop-client :is(.modal, .en-dialog, .request-detail-dialog) :is(h2, 
 /* ------------------------------------------------------------------ */
 /* 5. Workspace layouts kept from the previous shell                   */
 /* ------------------------------------------------------------------ */
-.desktop-workspace-shell .student-records-workspace .table-wrap { max-height: calc(100vh - 380px); min-height: 260px; }
 .desktop-workspace-shell .enrollment-workspace > form.en-card.en-grid:first-of-type { align-items: end; gap: 10px; grid-template-columns: repeat(4, minmax(130px, 1fr)); margin-bottom: 12px; padding: 14px; }
 .desktop-workspace-shell .enrollment-workspace > .en-table { max-height: calc(100vh - 270px); }
 .desktop-workspace-shell .enrollment-workspace > .en-table table { min-width: 780px; }
 @media (max-width: 1580px) {
-  .registrar-workspace .student-records-workspace .student-directory-layout { grid-template-columns: minmax(0, 1fr); }
-  .registrar-workspace .student-records-workspace .student-records-insights { position: static; }
-  .registrar-workspace .student-records-workspace .student-records-insights .productivity-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .registrar-workspace .student-records-workspace .records-panel > .table-wrap table { min-width: 850px; }
-}
-@media (max-width: 1000px) {
-  .registrar-workspace .student-records-workspace .student-records-insights .productivity-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ------------------------------------------------------------------ */

@@ -1,10 +1,10 @@
 <script setup>
 // Grade Submission: a read-only list of what this Professor has sent to the Registrar (Midterm and Final grades),
-// with dates and where each stands. Submitting happens on Grade Entry, under the Midterm bar.
+// with dates and where each stands. Submitting happens on Grade Entry (Submit to Registrar sends both together).
 import { computed, onMounted, ref } from 'vue'
 import WebsiteLoadingState from '../../components/website/WebsiteLoadingState.vue'
 import { gradingError, gradingService } from './gradingService'
-import { submissionBucket, submissionTrack } from './gradeSubmissionList.js'
+import { submissionBucket, submissionTracks } from './gradeSubmissionList.js'
 import './grading.css'
 
 const loading = ref(true), error = ref(''), submissions = ref([]), filter = ref('all'), search = ref('')
@@ -36,9 +36,11 @@ onMounted(load)
     <header class="grade-entry-header">
       <div>
         <RouterLink class="grading-back" :to="{ name: 'grading' }">← Return to My Classes</RouterLink>
-        <p class="grading-eyebrow">Professor grading</p>
-        <h1>GRADE SUBMISSION</h1>
-        <p>Everything you have sent to the Registrar, with where it stands. Submit grades from Grade Entry.</p>
+        <div class="grade-submission-title">
+          <p class="grading-eyebrow">Professor grading</p>
+          <h1>GRADE SUBMISSION</h1>
+          <p>Everything you have sent to the Registrar, with where it stands. Submit grades from Grade Entry.</p>
+        </div>
       </div>
       <nav class="grade-workflow-nav" aria-label="Professor grading workflow">
         <RouterLink :to="{ name: 'grading' }">Grade Entry</RouterLink>
@@ -52,7 +54,7 @@ onMounted(load)
     <template v-else-if="!error">
       <section v-if="!submissions.length" class="grading-state">
         <strong>Nothing submitted yet</strong>
-        <span>When you submit Midterm or Final grades from Grade Entry, they are listed here with the Registrar's decision.</span>
+        <span>When you submit the Midterm and Final grades from Grade Entry, they are listed here with the Registrar's decision.</span>
         <RouterLink class="grading-button primary submission-empty-action" :to="{ name: 'grading' }">Go to Grade Entry</RouterLink>
       </section>
 
@@ -73,10 +75,11 @@ onMounted(load)
               <span>{{ [row.program, row.institute, [row.academic_year, row.semester].filter(Boolean).join(' · ')].filter(Boolean).join(' · ') }}</span>
             </div>
             <div class="submission-card-tracks">
-              <div v-for="track in [submissionTrack(row.midterm, 'Midterm'), submissionTrack(row.final, 'Final grades')]" :key="track.title" class="submission-track" :data-tone="track.tone">
+              <div v-for="track in submissionTracks(row)" :key="track.title" class="submission-track" :data-tone="track.tone">
                 <div class="submission-track-head"><strong>{{ track.title }}</strong><span class="submission-track-badge">{{ track.label }}</span></div>
                 <dl v-if="track.steps.length"><div v-for="step in track.steps" :key="step.label"><dt>{{ step.label }}</dt><dd>{{ fmt(step.at) }}</dd></div></dl>
                 <p v-else class="submission-track-none">Not submitted yet.</p>
+                <p v-if="track.note" class="submission-track-note">{{ track.note }}</p>
                 <p v-if="track.reason" class="submission-track-reason"><strong>Registrar's reason:</strong> {{ track.reason }}</p>
               </div>
             </div>

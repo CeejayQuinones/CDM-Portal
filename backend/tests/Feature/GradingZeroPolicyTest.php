@@ -77,10 +77,17 @@ class GradingZeroPolicyTest extends TestCase
         $this->assertGreaterThan(75, (float) $result->final_grade); // would have passed without the 0 rule
     }
 
-    public function test_the_midterm_submission_records_the_failed_remark(): void
+    public function test_midterm_and_finals_go_in_one_submission_that_records_the_failed_remark(): void
     {
-        $this->postJson('/api/grading/sheets/'.$this->sheet->id.'/midterm/submit', ['version' => $this->sheet->fresh()->version])->assertOk();
-        $result = $this->sheet->fresh()->latestMidtermSubmission->results->first();
+        // A separate Midterm submission is no longer accepted.
+        $this->postJson('/api/grading/sheets/'.$this->sheet->id.'/midterm/submit', ['version' => $this->sheet->fresh()->version])
+            ->assertStatus(410)->assertJsonPath('message', 'Midterm and Final grades are now sent together. Use Submit to Registrar.');
+        $this->assertNull($this->sheet->fresh()->midterm_status);
+
+        $this->postJson('/api/grading/sheets/'.$this->sheet->id.'/submit', ['version' => $this->sheet->fresh()->version])->assertOk();
+        $result = $this->sheet->fresh()->latestSubmission->students->first();
+        $this->assertGreaterThan(0, (float) $result->midterm_grade);
+        $this->assertGreaterThan(0, (float) $result->finals_grade);
         $this->assertEquals(5.0, (float) $result->grade_point);
         $this->assertSame('FAILED', $result->remarks);
     }
@@ -105,12 +112,12 @@ class GradingZeroPolicyTest extends TestCase
         $this->assertTrue(GradeAuditEvent::where('action', 'grade_zero_policy.updated')->exists());
     }
 
-    public function test_the_setting_is_validated_versioned_and_locked_once_the_midterm_is_submitted(): void
+    public function test_the_setting_is_validated_versioned_and_locked_once_the_grades_are_submitted(): void
     {
         $this->putJson('/api/grading/sheets/'.$this->sheet->id.'/zero-policy', ['zero_score_policy' => 'ignore', 'version' => $this->sheet->fresh()->version])->assertUnprocessable();
         $this->putJson('/api/grading/sheets/'.$this->sheet->id.'/zero-policy', ['zero_score_policy' => 'normal', 'version' => 999])->assertStatus(409);
-        $this->postJson('/api/grading/sheets/'.$this->sheet->id.'/midterm/submit', ['version' => $this->sheet->fresh()->version])->assertOk();
+        $this->postJson('/api/grading/sheets/'.$this->sheet->id.'/submit', ['version' => $this->sheet->fresh()->version])->assertOk();
         $this->putJson('/api/grading/sheets/'.$this->sheet->id.'/zero-policy', ['zero_score_policy' => 'normal', 'version' => $this->sheet->fresh()->version])
-            ->assertStatus(409)->assertJsonPath('message', 'The Midterm was already submitted with the current setting. Ask the Registrar to return it first.');
+            ->assertStatus(409)->assertJsonPath('message', 'This grade sheet is locked for review or publication.');
     }
 }

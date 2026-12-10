@@ -8,7 +8,7 @@ const css = readFileSync(new URL('../src/modules/grading/grading.css', import.me
 const releasePanel = readFileSync(new URL('../src/modules/grading/GradeReleasePanel.vue', import.meta.url), 'utf8')
 
 test('Professor Phase 2 workflow exposes readiness, submission, locks, return, and resubmission', () => {
-  for (const text of ['Submission readiness', 'Submit to Registrar', 'Resubmit to Registrar', 'Returned:', 'Final Grade', 'Final weighting saved']) assert.match(view, new RegExp(text, 'i'))
+  for (const text of ['Submission readiness', 'Submit to Registrar', 'Resubmit Grades', 'Returned:', 'Final Grade', 'Final weighting saved']) assert.match(view, new RegExp(text, 'i'))
   assert.match(view, /\['draft','returned'\]/)
   assert.match(view, /readiness\?\.errors/)
   assert.match(service, /\/readiness/)

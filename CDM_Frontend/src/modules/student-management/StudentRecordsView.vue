@@ -1,7 +1,7 @@
 <script setup>
 import StatusToast from '../../components/StatusToast.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import PaginationControls from '../../components/PaginationControls.vue'
 import { isStepUpCancelled, useStepUpAuth } from '../../composables/useStepUpAuth'
 import { apiClient } from '../../services/apiClient'
@@ -10,13 +10,36 @@ import { profilePhotoUrl } from '../../utils/profilePhoto'
 import StudentDocumentRequirementsMatrix from './StudentDocumentRequirementsMatrix.vue'
 import HistoricalGradesPanel from './HistoricalGradesPanel.vue'
 import StudentAccountVisitQueue from './StudentAccountVisitQueue.vue'
-import { ROLES } from '../../config/accessControl'
 import { invalidateStudentRecordsCache, readStudentRecordsCache, studentRecordsCacheScope, writeStudentRecordsCache } from './studentRecordsCache'
+import { setWorkspaceTabCounts } from '../../composables/workspaceTabCounts'
+import { STUDENT_RECORD_TABS, studentRecordsPageTab } from './studentRecordsTabs'
+import { ROLES, ROUTE_ROLES } from '../../config/accessControl'
 
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 const { runWithStepUp } = useStepUpAuth()
 const students = ref([])
+// The directory shows room for 7 students, or 15 once there are more than 7. Row and header
+// heights are measured from the table itself, so the box fits whole rows in every theme.
+const directoryTable = ref(null)
+const directorySize = reactive({ row: 61, head: 44 })
+const directoryStyle = computed(() => ({
+  '--directory-rows': students.value.length > 7 ? 15 : 7,
+  '--directory-row-height': `${directorySize.row}px`,
+  '--directory-head-height': `${directorySize.head}px`,
+}))
+function measureDirectory() {
+  const table = directoryTable.value
+  const head = table?.querySelector('thead')
+  const rows = [...(table?.querySelectorAll('tbody tr') || [])]
+  if (!head || !rows.length) return
+  directorySize.head = head.offsetHeight
+  // The most common row height, so one long wrapped row does not stretch the box.
+  const heights = rows.map((row) => row.offsetHeight).sort((a, b) => a - b)
+  directorySize.row = heights[Math.floor(heights.length / 2)] || directorySize.row
+}
+watch(students, () => nextTick(measureDirectory))
 const loading = ref(false)
 const error = ref('')
 const success = ref('')
@@ -37,12 +60,29 @@ const quickSearchInput = ref(null)
 const productivityLoading = ref(true)
 const productivityError = ref('')
 const productivity = reactive({ recent_students: [], saved_filters: [], visible_columns: [], attention: { total: 0, students: [], items: [], document_types: [], matrix_students: [], categories: [] }, today: {} })
-const documentRequirementsOpen = ref(false)
-const documentRequirementsDialog = ref(null)
-const documentRequirementsClose = ref(null)
 const filtersOpen = ref(false)
 const documentRequirementCount = computed(() => productivity.attention.requirements_total || 0)
-const hasTodayActivity = computed(() => Object.values(productivity.today || {}).some((value) => Number(value) > 0))
+// Each Registrar task has its own tab; the overview is the default so the page opens on a summary.
+const activeTab = computed(() => studentRecordsPageTab(route.query.tab, auth.currentRole))
+const activeTabInfo = computed(() => STUDENT_RECORD_TABS.find((tab) => tab.key === activeTab.value))
+const pageTitle = computed(() => (activeTab.value === 'overview' ? 'Student Management' : activeTabInfo.value.label))
+const recordsMissingInformation = computed(() => Math.max(0, (productivity.attention.total || 0) - documentRequirementCount.value))
+// The shared tab bar in the desktop shell shows this beside Requirements.
+watch(documentRequirementCount, (count) => setWorkspaceTabCounts('student-records', { requirements: count }), { immediate: true })
+const studentsTab = { name: 'student-management', query: { tab: 'students' } }
+const requirementsTab = { name: 'student-management', query: { tab: 'requirements' } }
+const overviewMetrics = computed(() => [
+  { key: 'missing-information', label: 'Records missing information', value: recordsMissingInformation.value, hint: 'Profile details or a paper-file location', tone: recordsMissingInformation.value ? 'warning' : 'good' },
+  { key: 'requirements', label: 'Unresolved requirements', value: documentRequirementCount.value, hint: 'Documents not yet submitted or checked', tone: documentRequirementCount.value ? 'warning' : 'good', to: requirementsTab },
+  { key: 'requirement-students', label: 'Students with missing documents', value: productivity.attention.requirements_students_total || 0, hint: 'Open Requirements to see who', tone: 'neutral', to: requirementsTab },
+  { key: 'updated-today', label: 'Records you updated today', value: productivity.today?.records_updated || 0, hint: `${Number(productivity.today?.students_viewed || 0).toLocaleString()} viewed today`, tone: 'neutral' },
+])
+const commonTasks = computed(() => [
+  { key: 'students', label: 'Find a student', hint: 'Search by student number or name', to: studentsTab, roles: ROUTE_ROLES['student-management'] },
+  { key: 'requirements', label: 'Check requirements', hint: 'Missing and unchecked documents', to: requirementsTab, roles: ROUTE_ROLES['student-management'] },
+  { key: 'visits', label: 'Account visits', hint: 'Students coming to the counter', to: { name: 'student-management', query: { tab: 'visits' } }, roles: [ROLES.REGISTRAR_STAFF] },
+  { key: 'import', label: 'Import a roster', hint: 'Add students and alumni from a file', to: { name: 'student-roster-import' }, roles: ROUTE_ROLES['student-roster-import'] },
+].filter((task) => task.roles.includes(auth.currentRole)))
 const studentMetrics = computed(() => [
   { label: 'Students in results', value: pagination.total },
   { label: 'Enrolled on this page', value: students.value.filter((student) => ['enrolled', 'approved'].includes(student.current_enrollment?.status || student.enrollment_status)).length },
@@ -77,9 +117,9 @@ const sessionKey = computed(() => `student-records-session:${auth.currentUser?.i
 const cacheScope = computed(() => studentRecordsCacheScope(auth.currentUser))
 let bulkOptionsLoaded = false
 let bulkOptionsRequest = null
-let documentRequirementsTrigger = null
-let previousBodyOverflow = ''
 let persistSessionTimer = null
+let studentsLoaded = false
+let restoredPage = 1
 
 const statuses = ['regular', 'irregular', 'graduated', 'transferred', 'dropped', 'leave_of_absence']
 const showColumn = (column) => ['student_number', 'name'].includes(column) || visibleColumns.value.includes(column)
@@ -143,6 +183,7 @@ function studentListCacheKey(page) {
 }
 
 async function fetchStudents(page = 1, allowCached = false) {
+  studentsLoaded = true
   const cacheKey = studentListCacheKey(page)
   const cached = allowCached ? readStudentRecordsCache(cacheScope.value, cacheKey) : undefined
   if (cached) {
@@ -224,37 +265,16 @@ function viewStudent(id) {
   persistSession()
   router.push({ name: 'student-details', params: { id } })
 }
-async function openDocumentRequirements(event) {
-  documentRequirementsTrigger = event?.currentTarget || null
-  previousBodyOverflow = document.body.style.overflow
-  document.body.style.overflow = 'hidden'
-  documentRequirementsOpen.value = true
-  await nextTick()
-  documentRequirementsClose.value?.focus()
-}
 
-function closeDocumentRequirements(restoreFocus = true) {
-  if (!documentRequirementsOpen.value) return
-  documentRequirementsOpen.value = false
-  document.body.style.overflow = previousBodyOverflow
-  if (restoreFocus) nextTick(() => documentRequirementsTrigger?.focus())
-}
-
-function trapDocumentRequirementsFocus(event) {
-  if (event.key !== 'Tab') return
-  const focusable = [...(documentRequirementsDialog.value?.querySelectorAll(
-    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-  ) || [])]
-  if (!focusable.length) return
-  const first = focusable[0]
-  const last = focusable.at(-1)
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault()
-    last.focus()
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault()
-    first.focus()
-  }
+// Overview → Students with the "Any attention item" filter already applied.
+function showAttentionInStudents() {
+  Object.assign(filters, { search: '', course: '', year_level: '', section: '', student_status: '', attention: 'any', physical_record_status: '', sort: 'student_number', direction: 'asc' })
+  savedFilterId.value = ''
+  filtersOpen.value = true
+  clearSelection()
+  studentsLoaded = true
+  router.push(studentsTab)
+  fetchStudents(1)
 }
 
 function editableFilters() {
@@ -340,12 +360,10 @@ function restoreSession() {
 function handleKeyboard(event) {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault()
-    quickSearchInput.value?.focus()
+    if (activeTab.value === 'students') quickSearchInput.value?.focus()
+    else router.push(studentsTab).then(() => nextTick(() => quickSearchInput.value?.focus()))
   }
-  if (event.key === 'Escape') {
-    closeDocumentRequirements()
-    closeConfirmation()
-  }
+  if (event.key === 'Escape') closeConfirmation()
 }
 
 function setStudentSelected(studentId, checked) {
@@ -425,16 +443,21 @@ watch(selectedCount, (count) => {
 })
 watch([filters, () => pagination.current_page, savedFilterId], queueSessionPersistence, { deep: true })
 
+// The directory loads the first time the Students tab is opened, not on every visit to the overview.
+watch(activeTab, (tab) => {
+  if (tab === 'students' && !studentsLoaded) fetchStudents(restoredPage, true)
+})
+
 onMounted(() => {
-  const page = restoreSession()
+  restoredPage = restoreSession()
   window.addEventListener('keydown', handleKeyboard)
-  Promise.all([fetchStudents(page, true), fetchProductivity(true)])
+  fetchProductivity(true)
+  if (activeTab.value === 'students') fetchStudents(restoredPage, true)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeyboard)
   if (persistSessionTimer) clearTimeout(persistSessionTimer)
-  persistSession()
-  if (documentRequirementsOpen.value) document.body.style.overflow = previousBodyOverflow
+  if (studentsLoaded) persistSession()
 })
 </script>
 
@@ -442,38 +465,59 @@ onBeforeUnmount(() => {
   <div class="student-records-workspace">
   <section class="page-header">
     <p class="page-kicker">Registrar / Student Records</p>
-    <h1 class="page-title">Student Management</h1>
-    <p class="page-description">Search, review, and manage official student information.</p>
+    <h1 class="page-title">{{ pageTitle }}</h1>
+    <p class="page-description">{{ activeTabInfo.description }}</p>
   </section>
-  <div v-if="auth.currentRole === ROLES.REGISTRAR_STAFF" class="student-records-tools">
-    <router-link class="button button-primary" to="/student-management/import">Import students and alumni</router-link>
-    <StudentAccountVisitQueue class="student-records-visits" />
-    <details><summary>Historical grades</summary><HistoricalGradesPanel /></details>
-  </div>
+  <p v-if="productivityError && activeTab !== 'students'" class="notice notice-error" role="alert">{{ productivityError }} <button type="button" @click="fetchProductivity()">Retry</button></p>
 
+  <!-- Overview: the summary only. Every number and list links to the tab where the work is done. -->
+  <section v-if="activeTab === 'overview'" class="student-records-overview" aria-label="Student records overview">
+    <div class="overview-metrics">
+      <component :is="metric.to ? RouterLink : 'article'" v-for="metric in overviewMetrics" :key="metric.key" :to="metric.to" class="overview-metric" :data-tone="metric.tone">
+        <small>{{ metric.label }}</small>
+        <strong>{{ productivityLoading ? '…' : Number(metric.value || 0).toLocaleString() }}</strong>
+        <span>{{ metric.hint }}</span>
+      </component>
+    </div>
+
+    <div class="overview-grid">
+      <article class="productivity-card attention-card overview-attention">
+        <div class="card-heading"><div><p class="page-kicker">To fix</p><h2>Needs Attention</h2></div><span>{{ productivityLoading ? 'Loading…' : `${recordsMissingInformation.toLocaleString()} records` }}</span></div>
+        <p v-if="!productivityLoading && !nonDocumentAttentionStudents.length" class="empty-state">Every student record has its profile details and paper-file location.</p>
+        <div v-else class="compact-records"><button v-for="student in nonDocumentAttentionStudents" :key="student.id" type="button" @click="viewStudent(student.id)"><strong>{{ student.student_number }} · {{ student.name }}</strong><span>{{ student.completeness.issues.map(issue => issue.label).join(' · ') }}</span></button></div>
+        <button v-if="recordsMissingInformation > nonDocumentAttentionStudents.length" type="button" class="overview-more" @click="showAttentionInStudents">See all {{ recordsMissingInformation.toLocaleString() }} in Students →</button>
+      </article>
+
+      <div class="overview-side">
+        <article class="productivity-card overview-tasks">
+          <div class="card-heading"><div><p class="page-kicker">Start here</p><h2>Common tasks</h2></div></div>
+          <nav class="overview-task-list" aria-label="Common Student Records tasks">
+            <RouterLink v-for="task in commonTasks" :key="task.key" :to="task.to"><strong>{{ task.label }}</strong><span>{{ task.hint }}</span></RouterLink>
+          </nav>
+        </article>
+        <article class="productivity-card recent-card"><div class="card-heading"><div><p class="page-kicker">Your workspace</p><h2>Recently Viewed</h2></div><span>{{ productivityLoading ? 'Loading…' : `${productivity.recent_students.length} records` }}</span></div><p v-if="!productivityLoading && !productivity.recent_students.length" class="empty-state">Students you open will be listed here.</p><div class="compact-records"><button v-for="student in productivity.recent_students" :key="student.id" type="button" @click="viewStudent(student.id)"><strong>{{ student.student_number }} · {{ student.name }}</strong><span>{{ student.program || 'No program' }} · {{ student.section || 'No Section' }} · {{ new Date(student.viewed_at).toLocaleString() }}</span></button></div></article>
+        <article class="productivity-card today-card"><div class="card-heading"><div><p class="page-kicker">Today</p><h2>Your activity</h2></div></div><div class="activity-stats"><span><strong>{{ productivity.today.students_viewed || 0 }}</strong> viewed</span><span><strong>{{ productivity.today.records_updated || 0 }}</strong> updated</span><span><strong>{{ productivity.today.physical_records_moved || 0 }}</strong> moved</span><span><strong>{{ productivity.today.documents_updated || 0 }}</strong> documents</span></div></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Requirements: the document checklist matrix, full width instead of a pop-up. -->
+  <section v-else-if="activeTab === 'requirements'" class="student-records-panel requirements-tab" aria-labelledby="document-requirements-title">
+    <div class="directory-title"><div><p class="page-kicker">Records checklist</p><h2 id="document-requirements-title">Document Requirements</h2></div><span>{{ productivityLoading ? 'Loading…' : `${documentRequirementCount.toLocaleString()} unresolved` }}</span></div>
+    <p v-if="productivityLoading && !productivity.attention.matrix_students?.length" class="empty-state">Loading the checklist…</p>
+    <StudentDocumentRequirementsMatrix v-else :attention="productivity.attention" @refresh="fetchProductivity" />
+  </section>
+
+  <StudentAccountVisitQueue v-else-if="activeTab === 'visits'" class="student-records-visits" start-open />
+
+  <HistoricalGradesPanel v-else-if="activeTab === 'grades'" />
+
+  <!-- Students: search, filters and the directory, with nothing else competing for space. -->
+  <template v-else>
   <section class="student-metrics" aria-label="Student record summary">
     <article v-for="metric in studentMetrics" :key="metric.label"><div><small>{{ metric.label }}</small><strong>{{ Number(metric.value || 0).toLocaleString() }}</strong></div></article>
   </section>
 
-  <div class="student-directory-layout">
-  <aside class="student-records-insights" aria-label="Student Records workspace shortcuts">
-  <p v-if="productivityError" class="notice notice-error" role="alert">{{ productivityError }} <button type="button" @click="fetchProductivity">Retry</button></p>
-  <section v-else class="productivity-grid" :class="{ 'has-attention': nonDocumentAttentionStudents.length }" aria-label="Registrar Student Records productivity">
-    <article class="productivity-card recent-card"><div class="card-heading"><div><p class="page-kicker">Your workspace</p><h2>Recently Viewed</h2></div><span>{{ productivityLoading ? 'Loading…' : `${productivity.recent_students.length} records` }}</span></div><p v-if="!productivityLoading && !productivity.recent_students.length" class="empty-state">No recently viewed Students.</p><div class="compact-records"><button v-for="student in productivity.recent_students" :key="student.id" type="button" @click="viewStudent(student.id)"><strong>{{ student.student_number }} · {{ student.name }}</strong><span>{{ student.program || 'No program' }} · {{ student.section || 'No Section' }} · {{ new Date(student.viewed_at).toLocaleString() }}</span></button></div></article>
-    <article class="productivity-card document-requirements-card">
-      <button class="document-requirements-button" type="button" aria-haspopup="dialog" aria-controls="document-requirements-dialog" :disabled="productivityLoading || !documentRequirementCount" @click="openDocumentRequirements">
-        <span class="attention-alert-icon" aria-hidden="true">!</span>
-        <span class="attention-alert-copy"><span class="page-kicker">Records checklist</span><strong>Document Requirements</strong><small>{{ productivityLoading ? 'Loading…' : documentRequirementCount ? `${documentRequirementCount} unresolved` : 'No unresolved requirements' }}</small></span>
-        <span class="attention-toggle-label">Open</span>
-      </button>
-    </article>
-    <article v-if="hasTodayActivity" class="productivity-card today-card"><div class="card-heading"><div><p class="page-kicker">Today</p><h2>Activity</h2></div></div><div class="activity-stats"><span><strong>{{ productivity.today.students_viewed || 0 }}</strong> viewed</span><span><strong>{{ productivity.today.records_updated || 0 }}</strong> updated</span><span><strong>{{ productivity.today.physical_records_moved || 0 }}</strong> moved</span><span><strong>{{ productivity.today.documents_updated || 0 }}</strong> documents</span></div></article>
-    <article v-if="nonDocumentAttentionStudents.length" class="productivity-card attention-card">
-      <div class="card-heading"><div><p class="page-kicker">Operational queue</p><h2>Needs Attention</h2></div><span>{{ nonDocumentAttentionStudents.length }} records</span></div>
-      <div class="compact-records"><button v-for="student in nonDocumentAttentionStudents" :key="student.id" type="button" @click="viewStudent(student.id)"><strong>{{ student.student_number }} · {{ student.name }}</strong><span>{{ student.completeness.issues.map(issue => issue.label).join(' · ') }}</span></button></div>
-    </article>
-  </section>
-  </aside>
   <section class="student-directory-main">
 
   <section class="student-records-panel" aria-label="Student record filters">
@@ -612,7 +656,8 @@ onBeforeUnmount(() => {
     <div v-else-if="!students.length" class="empty-state">
       No student records match the selected search and filters.
     </div>
-    <div v-else class="table-wrap">
+    <!-- Room for 7 students, or 15 once there are more than 7; longer pages scroll inside. -->
+    <div v-else ref="directoryTable" class="table-wrap directory-scroll" :style="directoryStyle">
       <table>
         <thead>
           <tr>
@@ -682,36 +727,7 @@ onBeforeUnmount(() => {
     />
   </section>
   </section>
-  </div>
-
-  <Teleport to="body">
-    <Transition name="modal-fade">
-      <div v-if="documentRequirementsOpen" class="modal-backdrop" role="presentation" @mousedown.self="closeDocumentRequirements">
-        <section
-          id="document-requirements-dialog"
-          ref="documentRequirementsDialog"
-          class="document-requirements-modal"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="document-requirements-title"
-          @keydown="trapDocumentRequirementsFocus"
-        >
-          <header class="document-requirements-header">
-            <div>
-              <p class="modal-kicker">Student Management</p>
-              <h2 id="document-requirements-title">Document Requirements</h2>
-              <p>Review each student's digital and physical document status in one matrix.</p>
-            </div>
-            <span class="requirements-total">{{ documentRequirementCount }} unresolved</span>
-            <button ref="documentRequirementsClose" class="modal-close" type="button" aria-label="Close Document Requirements" @click="closeDocumentRequirements">×</button>
-          </header>
-          <div class="document-requirements-body">
-            <StudentDocumentRequirementsMatrix :attention="productivity.attention" @refresh="fetchProductivity" />
-          </div>
-        </section>
-      </div>
-    </Transition>
-  </Teleport>
+  </template>
 
   <div v-if="confirmationOpen" class="modal-backdrop" role="presentation" @mousedown.self="closeConfirmation">
     <section
@@ -741,8 +757,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.student-records-workspace{display:grid;gap:14px;min-width:0}.student-records-workspace>.page-header{margin-bottom:0}.student-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.student-metrics article{display:flex;align-items:center;gap:10px;min-width:0;padding:12px 14px;border:1px solid var(--color-border);border-radius:11px;background:var(--color-surface);box-shadow:var(--shadow-soft)}.student-metrics article>span{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:9px;background:var(--color-green-tint);color:var(--color-dartmouth-green);font-size:.72rem;font-weight:900}.student-metrics article:last-child>span{background:color-mix(in srgb,var(--color-warning,#c58a15) 16%,var(--color-surface));color:var(--color-warning,#946200)}.student-metrics div{display:grid;gap:1px;min-width:0}.student-metrics small{overflow:hidden;color:var(--color-muted);font-size:.7rem;text-overflow:ellipsis;white-space:nowrap}.student-metrics strong{color:var(--color-eerie-black);font-size:1.25rem}.student-directory-layout{display:grid;grid-template-columns:minmax(220px,255px) minmax(0,1fr);align-items:start;gap:12px;min-width:0}.student-records-insights,.student-directory-main{min-width:0}.student-records-insights{position:sticky;top:14px}.student-directory-main{display:grid;gap:12px}.student-directory-main .student-records-panel{margin:0}.directory-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:11px;padding-bottom:10px;border-bottom:1px solid var(--color-border)}.directory-title h2{margin:2px 0 0;color:var(--color-eerie-black);font-size:1rem}.directory-title>span{color:var(--color-muted);font-size:.76rem;font-weight:700}.student-records-insights .productivity-grid{display:grid;grid-template-areas:none!important;grid-template-columns:1fr;gap:9px;margin:0}.student-records-insights .productivity-card{grid-area:auto!important;padding:12px;border-radius:10px}.student-records-insights .document-requirements-card{padding:0}.student-records-insights .document-requirements-button{min-height:72px;padding:10px}.student-records-insights .productivity-card h2{font-size:.92rem}.student-records-insights .card-heading{align-items:center}.student-records-insights .card-heading>span{color:var(--color-muted);font-size:.69rem}.student-records-insights .compact-records{max-height:210px;margin-top:7px}.student-records-insights .compact-records button{padding:8px}.student-records-insights .compact-records strong{font-size:.75rem}.student-records-insights .compact-records span{font-size:.69rem;line-height:1.35}.student-records-insights .activity-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.student-records-insights .empty-state{padding:15px 6px;font-size:.78rem}
-.student-records-tools{display:flex;align-items:start;gap:10px;flex-wrap:wrap}.student-records-tools>a{display:inline-flex;align-items:center;text-decoration:none;min-height:38px}.student-records-tools details{background:var(--color-surface);border:1px solid var(--color-border);border-radius:9px;min-width:175px}.student-records-tools details[open]{flex-basis:100%;padding:0 12px 12px}.student-records-tools summary{cursor:pointer;font-size:.82rem;font-weight:700;padding:10px 12px}.student-records-tools details[open] summary{padding-left:0}
+.student-records-workspace{display:grid;gap:14px;min-width:0}.student-records-workspace>.page-header{margin-bottom:0}.student-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.student-metrics article{display:flex;align-items:center;gap:10px;min-width:0;padding:12px 14px;border:1px solid var(--color-border);border-radius:11px;background:var(--color-surface);box-shadow:var(--shadow-soft)}.student-metrics article>span{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:9px;background:var(--color-green-tint);color:var(--color-dartmouth-green);font-size:.72rem;font-weight:900}.student-metrics article:last-child>span{background:color-mix(in srgb,var(--color-warning,#c58a15) 16%,var(--color-surface));color:var(--color-warning,#946200)}.student-metrics div{display:grid;gap:1px;min-width:0}.student-metrics small{overflow:hidden;color:var(--color-muted);font-size:.7rem;text-overflow:ellipsis;white-space:nowrap}.student-metrics strong{color:var(--color-eerie-black);font-size:1.25rem}.student-directory-main{min-width:0}.student-directory-main{display:grid;gap:12px}.student-directory-main .student-records-panel{margin:0}.directory-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:11px;padding-bottom:10px;border-bottom:1px solid var(--color-border)}.directory-title h2{margin:2px 0 0;color:var(--color-eerie-black);font-size:1rem}.directory-title>span{color:var(--color-muted);font-size:.76rem;font-weight:700}
 .quick-search-panel,
 .productivity-card {
   background: var(--color-surface);
@@ -761,16 +776,6 @@ onBeforeUnmount(() => {
 }
 .quick-search-panel h2,
 .productivity-card h2 { color: var(--color-eerie-black); margin: 0; }
-.document-requirements-card { align-self: start; grid-area: documents; max-width: 100%; overflow: hidden; padding: 0; transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease; }
-.document-requirements-card:has(.document-requirements-button:not(:disabled)):hover { border-color: color-mix(in srgb, var(--color-primary) 42%, var(--color-border)); box-shadow: var(--shadow-medium); transform: translateY(-1px); }
-.document-requirements-button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 11px; width: 100%; min-height: 86px; padding: 13px 14px; border: 0; background: color-mix(in srgb, var(--color-primary) 7%, var(--color-surface)); color: var(--color-text); text-align: left; }
-.document-requirements-button:not(:disabled) { cursor: pointer; }
-.document-requirements-button:focus-visible { outline: 3px solid var(--focus-ring, color-mix(in srgb, var(--color-primary) 35%, transparent)); outline-offset: -3px; }
-.attention-alert-icon { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: color-mix(in srgb, var(--color-warning, #c58a15) 18%, transparent); color: var(--color-warning, #9a6500); font-weight: 900; }
-.attention-alert-copy { display: grid; gap: 1px; min-width: 0; }
-.attention-alert-copy small { color: var(--color-text-muted); }
-.attention-alert-count { color: var(--color-warning, #9a6500); font-size: .82rem; font-weight: 800; white-space: nowrap; }
-.attention-toggle-label { color: var(--color-primary); font-weight: 800; }
 .quick-search-panel p { color: var(--color-muted); margin: 5px 0 0; }
 .quick-search div { display: flex; gap: 8px; }
 .quick-search button,
@@ -817,8 +822,6 @@ onBeforeUnmount(() => {
 .compact-records button:focus-visible { background: var(--color-green-tint); outline: 2px solid transparent; }
 .quick-results span,
 .compact-records span { color: var(--color-muted); font-size: 0.78rem; }
-.productivity-grid { display: grid; gap: 16px; grid-template-areas: "recent documents" "recent activity"; grid-template-columns: minmax(0, 2fr) minmax(250px, .8fr); margin-bottom: 18px; }
-.productivity-grid.has-attention { grid-template-areas: "recent documents" "recent activity" "attention attention"; }
 .productivity-card { min-width: 0; padding: 18px; }
 .recent-card { grid-area: recent; }
 .today-card { grid-area: activity; padding: 14px; }
@@ -974,6 +977,17 @@ button:disabled {
 .table-wrap {
   overflow-x: auto;
 }
+/* Room for 7 or 15 rows plus the header; the row and header sizes are measured in the script. */
+.directory-scroll {
+  height: calc(var(--directory-rows, 7) * var(--directory-row-height, 61px) + var(--directory-head-height, 44px) + 2px);
+  overflow: auto;
+}
+.directory-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-surface);
+}
 table {
   border-collapse: collapse;
   min-width: 930px;
@@ -1041,14 +1055,6 @@ td {
   z-index: 1200;
 }
 :global(html.cdm-desktop-client) .modal-backdrop { backdrop-filter: none; }
-.modal-fade-enter-active,
-.modal-fade-leave-active { transition: opacity 180ms ease; }
-.modal-fade-enter-active .document-requirements-modal,
-.modal-fade-leave-active .document-requirements-modal { transition: transform 180ms ease; }
-.modal-fade-enter-from,
-.modal-fade-leave-to { opacity: 0; }
-.modal-fade-enter-from .document-requirements-modal,
-.modal-fade-leave-to .document-requirements-modal { transform: translateY(5px) scale(.985); }
 .confirmation-modal {
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
@@ -1059,28 +1065,6 @@ td {
   padding: 26px;
   width: 100%;
 }
-.document-requirements-modal {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  box-shadow: 0 24px 70px rgb(0 0 0 / 24%);
-  color: var(--text-primary);
-  display: flex;
-  flex-direction: column;
-  height: min(820px, calc(100vh - 40px));
-  max-height: calc(100vh - 40px);
-  max-width: 1480px;
-  overflow: hidden;
-  width: 100%;
-}
-.document-requirements-header { align-items: center; border-bottom: 1px solid var(--border-color); display: flex; gap: 16px; justify-content: space-between; padding: 16px 20px 14px; }
-.document-requirements-header>div{flex:1;min-width:0}
-.document-requirements-header h2 { color: var(--color-eerie-black); margin: 0; }
-.document-requirements-header p:last-child { color: var(--color-muted); margin: 5px 0 0; }
-.requirements-total{padding:6px 10px;border-radius:999px;background:var(--color-green-tint);color:var(--color-primary);font-size:.75rem;font-weight:800;white-space:nowrap}
-.document-requirements-body { flex:1;min-height:0;overflow:hidden;padding:0; }
-.modal-close { align-items: center; background: var(--color-green-tint); border: 0; border-radius: 50%; color: var(--color-dartmouth-green); cursor: pointer; display: inline-flex; flex: 0 0 38px; font-size: 1.35rem; height: 38px; justify-content: center; }
-.modal-close:focus-visible { outline: 3px solid var(--focus-ring, color-mix(in srgb, var(--color-primary) 35%, transparent)); outline-offset: 2px; }
 .modal-kicker {
   color: var(--color-dartmouth-green);
   font-size: 0.76rem;
@@ -1110,7 +1094,7 @@ td {
 }
 
 @media (max-width: 1000px) {
-  .student-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.student-directory-layout{grid-template-columns:1fr}.student-records-insights{position:static}.student-records-insights .productivity-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.student-records-insights .attention-card{grid-column:1/-1}
+  .student-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
   .quick-search-panel { grid-template-columns: 1fr; }
   .quick-results { grid-column: 1; left: 20px; }
   .activity-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1130,16 +1114,11 @@ td {
 }
 
 @media (max-width: 620px) {
-  .student-metrics,.student-records-insights .productivity-grid{grid-template-columns:1fr}.directory-title{align-items:flex-start;flex-direction:column}.student-records-workspace{gap:10px}
+  .student-metrics{grid-template-columns:1fr}.directory-title{align-items:flex-start;flex-direction:column}.student-records-workspace{gap:10px}
   .quick-search-panel { align-items: stretch; padding: 14px; }
   .quick-search div { display: grid; }
   .quick-results { left: 14px; right: 14px; }
-  .productivity-grid { grid-template-areas: "recent" "documents" "activity"; grid-template-columns: 1fr; }
-  .productivity-grid.has-attention { grid-template-areas: "recent" "documents" "attention" "activity"; }
   .activity-stats { grid-template-columns: 1fr 1fr; }
-  .document-requirements-button { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .attention-alert-count { grid-column: 2; }
-  .attention-toggle-label { grid-column: 3; grid-row: 1 / span 2; }
   .preset-toolbar { align-items: stretch; display: grid; }
   .listing-search { grid-template-columns: minmax(0, 1fr) auto; }
   .listing-search .search-field { grid-column: 1 / -1; }
@@ -1161,6 +1140,9 @@ td {
   }
   .table-wrap {
     overflow: visible;
+  }
+  .directory-scroll {
+    height: auto;
   }
   table,
   thead,
@@ -1200,16 +1182,36 @@ td {
     padding: 20px;
   }
   .modal-backdrop { padding: 10px; }
-  .document-requirements-modal { max-height: calc(100vh - 20px); }
-  .document-requirements-header { padding: 18px 16px 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .advanced-filters-enter-active, .advanced-filters-leave-active { transition: none; }
-  .document-requirements-card,
-  .modal-fade-enter-active,
-  .modal-fade-leave-active,
-  .modal-fade-enter-active .document-requirements-modal,
-  .modal-fade-leave-active .document-requirements-modal { transition: none; }
 }
+/* Overview tab: summary numbers, then what to fix beside where to start. */
+.student-records-overview { display: grid; gap: 14px; min-width: 0; }
+.overview-metrics { display: grid; gap: 10px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.overview-metric { background: var(--color-surface); border: 1px solid var(--color-border); border-left: 4px solid var(--metric-tone, var(--color-border)); border-radius: 11px; box-shadow: var(--shadow-soft); color: inherit; display: grid; gap: 3px; min-width: 0; padding: 12px 14px; text-decoration: none; }
+.overview-metric[data-tone='warning'] { --metric-tone: var(--color-warning, #c58a15); }
+.overview-metric[data-tone='good'] { --metric-tone: var(--color-dartmouth-green); }
+a.overview-metric:hover { border-color: var(--color-dartmouth-green); border-left-color: var(--metric-tone, var(--color-dartmouth-green)); }
+a.overview-metric:focus-visible { outline: 3px solid var(--focus-ring, color-mix(in srgb, var(--color-primary) 35%, transparent)); outline-offset: 2px; }
+.overview-metric small { color: var(--color-muted); font-size: .74rem; font-weight: 700; }
+.overview-metric strong { color: var(--color-eerie-black); font-size: 1.5rem; line-height: 1.15; }
+.overview-metric span { color: var(--color-muted); font-size: .74rem; }
+.overview-grid { align-items: start; display: grid; gap: 14px; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); }
+.overview-side { display: grid; gap: 14px; min-width: 0; }
+.student-records-overview .productivity-card { grid-area: auto; }
+.overview-attention .compact-records { max-height: 460px; }
+.overview-more { background: none; border: 0; border-top: 1px solid var(--color-border); color: var(--color-dartmouth-green); cursor: pointer; font-weight: 800; margin-top: 8px; padding: 10px 0 0; text-align: left; width: 100%; }
+.overview-task-list { display: grid; gap: 6px; margin-top: 10px; }
+.overview-task-list a { border: 1px solid var(--color-border); border-radius: 8px; color: inherit; display: grid; gap: 2px; padding: 9px 11px; text-decoration: none; }
+.overview-task-list a:hover, .overview-task-list a:focus-visible { background: var(--color-green-tint); border-color: var(--color-dartmouth-green); outline: 2px solid transparent; }
+.overview-task-list strong { color: var(--color-dartmouth-green); font-size: .88rem; }
+.overview-task-list strong::after { content: ' →'; }
+.overview-task-list span { color: var(--color-muted); font-size: .76rem; }
+.requirements-tab { min-width: 0; }
+.student-records-visits { display: block; }
+@media (max-width: 1100px) { .overview-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .overview-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .overview-metrics { grid-template-columns: minmax(0, 1fr); } }
+
 </style>

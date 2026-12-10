@@ -25,17 +25,10 @@ test('Registrar Document Requirements uses one student matrix with integrated au
     read('../src/modules/student-management/StudentDocumentsView.vue'),
   ])
 
-  assert.match(records, /documentRequirementsOpen = ref\(false\)/)
-  assert.match(records, /class="productivity-card document-requirements-card"/)
-  assert.match(records, /aria-haspopup="dialog"/)
-  assert.match(records, /aria-controls="document-requirements-dialog"/)
-  assert.match(records, /v-if="documentRequirementsOpen"/)
-  assert.match(records, /id="document-requirements-dialog"/)
-  assert.match(records, /aria-modal="true"/)
-  assert.match(records, /@keydown="trapDocumentRequirementsFocus"/)
-  assert.match(records, /<Transition name="modal-fade">/)
-  assert.match(records, /documentRequirementsOpen\.value = true/)
-  assert.match(records, /documentRequirementsOpen\.value = false/)
+  // Document Requirements is a full-width Student Records tab instead of a pop-up.
+  assert.match(records, /<section v-else-if="activeTab === 'requirements'" class="student-records-panel requirements-tab" aria-labelledby="document-requirements-title">/)
+  assert.doesNotMatch(records, /documentRequirementsOpen|trapDocumentRequirementsFocus|id="document-requirements-dialog"/)
+  assert.match(records, /watch\(documentRequirementCount, \(count\) => setWorkspaceTabCounts\('student-records', \{ requirements: count \}\), \{ immediate: true \}\)/)
   assert.match(records, /documentRequirementCount.*unresolved/)
   assert.match(records, /StudentDocumentRequirementsMatrix/)
   assert.match(records, /:attention="productivity\.attention"/)
@@ -44,12 +37,11 @@ test('Registrar Document Requirements uses one student matrix with integrated au
   assert.doesNotMatch(records, /query: \{ document: item\.document_type_id \}/)
   assert.match(records, /nonDocumentAttentionStudents/)
   assert.match(records, /filter\(issue => issue\.area !== 'documents'\)/)
-  assert.match(records, /<article v-if="nonDocumentAttentionStudents\.length" class="productivity-card attention-card">/)
+  // Records missing profile details or a file location are listed on the Overview tab.
+  assert.match(records, /class="productivity-card attention-card overview-attention"/)
   assert.doesNotMatch(records, /No other Student Records currently need attention\./)
-  assert.match(records, /:class="\{ 'has-attention': nonDocumentAttentionStudents\.length \}"/)
-  assert.match(records, /student-records-insights \.productivity-grid\{[^}]*grid-template-columns:1fr/)
-  assert.match(records, /student-directory-layout\{[^}]*grid-template-columns:minmax\(220px,255px\) minmax\(0,1fr\)/)
-  assert.match(records, /student-records-insights \.document-requirements-card\{padding:0/)
+  assert.match(records, /recordsMissingInformation = computed\(\(\) => Math\.max\(0, \(productivity\.attention\.total \|\| 0\) - documentRequirementCount\.value\)\)/)
+  assert.match(records, /\.overview-grid \{[^}]*grid-template-columns: minmax\(0, 1\.5fr\) minmax\(280px, 1fr\)/)
   assert.match(records, /prefers-reduced-motion: reduce/)
   assert.match(records, /var\(--color-surface\)/)
 

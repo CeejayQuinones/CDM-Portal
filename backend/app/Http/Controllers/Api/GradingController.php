@@ -80,7 +80,8 @@ class GradingController extends Controller
                 || (int) $period->semester_id !== (int) $input['semester_id'];
             abort_if($termChanged && $this->termHasGradingActivity($period), 409, 'The academic term cannot be changed because grading activity already exists. Edit the schedule dates instead.');
 
-            $datesChanged = collect(['midterm_opens_at', 'midterm_deadline', 'finals_opens_at', 'finals_deadline'])
+            // The Midterm deadline now always follows the Finals deadline, so it is not compared on its own.
+            $datesChanged = collect(['midterm_opens_at', 'finals_opens_at', 'finals_deadline'])
                 ->contains(fn ($field) => ! $period->{$field}->equalTo($input[$field]));
             abort_if($datesChanged && $this->termHasLockedGradingHistory($period), 409, 'Grade period dates cannot be changed because submitted, approved, or published grading history already exists.');
 
@@ -435,8 +436,8 @@ class GradingController extends Controller
     {
         $ignore = $updating ? $request->route('gradePeriodSchedule')?->id : null;
 
-        return $request->validate(
-            ['academic_year_id' => ['required', 'integer', 'exists:academic_years,id', Rule::unique('grade_period_schedules')->where(fn ($q) => $q->where('semester_id', $request->input('semester_id')))->ignore($ignore)], 'semester_id' => 'required|integer|exists:semesters,id', 'midterm_opens_at' => 'required|date', 'midterm_deadline' => 'required|date|after:midterm_opens_at', 'finals_opens_at' => 'required|date', 'finals_deadline' => 'required|date|after:finals_opens_at', 'status' => ['sometimes', Rule::in(['active', 'archived'])], 'version' => $updating ? 'required|integer|min:1' : 'sometimes|integer'],
+        $input = $request->validate(
+            ['academic_year_id' => ['required', 'integer', 'exists:academic_years,id', Rule::unique('grade_period_schedules')->where(fn ($q) => $q->where('semester_id', $request->input('semester_id')))->ignore($ignore)], 'semester_id' => 'required|integer|exists:semesters,id', 'midterm_opens_at' => 'required|date|before:finals_deadline', 'midterm_deadline' => 'sometimes|nullable|date', 'finals_opens_at' => 'required|date', 'finals_deadline' => 'required|date|after:finals_opens_at', 'status' => ['sometimes', Rule::in(['active', 'archived'])], 'version' => $updating ? 'required|integer|min:1' : 'sometimes|integer'],
             [
                 'academic_year_id.required' => 'Select an academic year.',
                 'academic_year_id.exists' => 'The selected academic year is unavailable.',
@@ -444,13 +445,16 @@ class GradingController extends Controller
                 'semester_id.required' => 'Select a semester.',
                 'semester_id.exists' => 'The selected semester is unavailable.',
                 'midterm_opens_at.required' => 'Enter when Midterm grading opens.',
-                'midterm_deadline.required' => 'Enter the Midterm grading deadline.',
-                'midterm_deadline.after' => 'The Midterm deadline must be after its opening date.',
+                'midterm_opens_at.before' => 'Midterm grading must open before the submission deadline.',
                 'finals_opens_at.required' => 'Enter when Finals grading opens.',
-                'finals_deadline.required' => 'Enter the Finals grading deadline.',
-                'finals_deadline.after' => 'The Finals deadline must be after its opening date.',
+                'finals_deadline.required' => 'Enter the grade submission deadline.',
+                'finals_deadline.after' => 'The submission deadline must be after Finals grading opens.',
             ],
         );
+        // One deadline: Midterm and Finals are submitted together, so the Midterm closes with the Finals.
+        $input['midterm_deadline'] = $input['finals_deadline'];
+
+        return $input;
     }
 
     private function termHasGradingActivity(GradePeriodSchedule $period): bool

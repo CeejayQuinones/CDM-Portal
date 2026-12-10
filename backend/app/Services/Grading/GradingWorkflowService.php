@@ -190,7 +190,6 @@ class GradingWorkflowService
             $locked = GradeSheet::lockForUpdate()->findOrFail($sheet->id);
             abort_unless($locked->professor_id === $professor->id, 404, 'Grade sheet not found.');
             abort_unless(in_array($locked->status, ['draft', 'returned'], true), 409, 'This grade sheet is locked for review or publication.');
-            abort_if(in_array($locked->midterm_status, GradingMidtermService::LOCKING, true), 409, 'The Midterm was already submitted with the current setting. Ask the Registrar to return it first.');
             abort_unless($locked->version === $version, 409, 'This grade sheet changed. Reload before saving.');
             $old = $locked->zero_score_policy;
             $locked->forceFill(['zero_score_policy' => $policy, 'version' => $locked->version + 1])->save();
