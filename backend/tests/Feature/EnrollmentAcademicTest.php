@@ -1861,8 +1861,7 @@ class EnrollmentAcademicTest extends TestCase
         }
         Sanctum::actingAs($this->f['professorUser']);
         $this->getJson($this->base().'/professor')->assertOk()->assertJsonPath('data.total', 1);
-        $this->withHeader('X-CDM-Client', 'mobile')->getJson($this->base().'/professor')
-            ->assertOk()->assertJsonPath('data.total', 1);
+        $this->withHeader('X-CDM-Client', 'mobile')->getJson($this->base().'/professor')->assertForbidden();
         $this->withHeader('X-CDM-Client', 'web')->getJson($this->base().'/professor/sections/'.$this->f['section']->id)->assertOk()->assertJsonPath('data.total', 1);
         foreach (['regular', 'irregular', 'transferee', 'returnee'] as $classification) {
             $this->f['application']->update(['classification' => $classification]);

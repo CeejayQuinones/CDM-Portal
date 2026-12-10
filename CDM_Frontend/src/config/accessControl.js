@@ -342,7 +342,7 @@ export const NAVIGATION_ITEMS = Object.freeze([
     path: '/professor/settings',
     icon: 'SE',
     roles: ROUTE_ROLES['professor-settings'],
-    platforms: ['web', 'mobile'],
+    platforms: ['web'],
   },
   {
     name: 'registrar-settings',

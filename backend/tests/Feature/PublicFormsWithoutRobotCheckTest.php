@@ -67,17 +67,23 @@ class PublicFormsWithoutRobotCheckTest extends TestCase
     {
         $user = $this->user(Role::PROFESSOR);
 
-        foreach ([ClientPlatform::WEB, ClientPlatform::MOBILE] as $client) {
-            $this->postJson('/api/login', [
-                'username' => $user->profile->email,
-                'password' => 'Password123!',
-            ], [ClientPlatform::HEADER => $client])
-                ->assertOk()->assertJsonPath('data.user.id', $user->id)
-                ->assertJsonStructure(['data' => ['token']]);
-        }
+        $this->postJson('/api/login', [
+            'username' => $user->profile->email,
+            'password' => 'Password123!',
+        ], [ClientPlatform::HEADER => ClientPlatform::WEB])
+            ->assertOk()->assertJsonPath('data.user.id', $user->id)
+            ->assertJsonStructure(['data' => ['token']]);
+
+        // Professors are website-only: the Android app is refused without a token.
+        $this->postJson('/api/login', [
+            'username' => $user->profile->email,
+            'password' => 'Password123!',
+        ], [ClientPlatform::HEADER => ClientPlatform::MOBILE])
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Professor accounts are available only through the CDM Portal website.');
 
         $this->assertDatabaseCount('login_otp_challenges', 0);
-        $this->assertSame(2, $user->tokens()->count());
+        $this->assertSame(1, $user->tokens()->count());
         Mail::assertNothingSent();
     }
 

@@ -40,7 +40,6 @@ class PlatformAccessControlTest extends TestCase
             'desktop admin' => [Role::ADMIN, ClientPlatform::DESKTOP],
             'web guest' => [Role::GUEST, ClientPlatform::WEB],
             'web professor' => [Role::PROFESSOR, ClientPlatform::WEB],
-            'mobile professor' => [Role::PROFESSOR, ClientPlatform::MOBILE],
             'web student' => [Role::STUDENT, ClientPlatform::WEB],
             'mobile student' => [Role::STUDENT, ClientPlatform::MOBILE],
             'mobile guest' => [Role::GUEST, ClientPlatform::MOBILE],
@@ -68,7 +67,8 @@ class PlatformAccessControlTest extends TestCase
     public static function deniedLoginMatrix(): array
     {
         return [
-            'desktop professor' => [Role::PROFESSOR, ClientPlatform::DESKTOP, 'This account is not permitted to use the Desktop client.'],
+            'desktop professor' => [Role::PROFESSOR, ClientPlatform::DESKTOP, 'Professor accounts are available only through the CDM Portal website.'],
+            'mobile professor' => [Role::PROFESSOR, ClientPlatform::MOBILE, 'Professor accounts are available only through the CDM Portal website.'],
             'desktop student' => [Role::STUDENT, ClientPlatform::DESKTOP, 'Student accounts cannot access the Registrar Desktop application.'],
             'desktop guest' => [Role::GUEST, ClientPlatform::DESKTOP, 'This account is not permitted to use the Desktop client.'],
             'web admin' => [Role::ADMIN, ClientPlatform::WEB, 'Admin accounts are available only through the CDM Desktop application.'],
@@ -119,9 +119,21 @@ class PlatformAccessControlTest extends TestCase
     public static function boundTokenMatrix(): array
     {
         return [
-            'web token replayed on mobile' => [Role::PROFESSOR, ClientPlatform::WEB, ClientPlatform::MOBILE],
+            'web token replayed on mobile' => [Role::STUDENT, ClientPlatform::WEB, ClientPlatform::MOBILE],
             'mobile token replayed on web' => [Role::STUDENT, ClientPlatform::MOBILE, ClientPlatform::WEB],
         ];
+    }
+
+    public function test_a_professor_already_signed_in_on_android_is_refused_on_the_next_request(): void
+    {
+        // A phone session from before professors became website-only stops working at once.
+        $user = $this->user(Role::PROFESSOR);
+        $token = $user->createToken('mobile session', [ClientPlatform::ability(ClientPlatform::MOBILE)])->plainTextToken;
+
+        $this->withToken($token)
+            ->getJson('/api/me', [ClientPlatform::HEADER => ClientPlatform::MOBILE])
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Professor accounts are available only through the CDM Portal website.');
     }
 
     public function test_authenticated_requests_reject_missing_or_invalid_clients(): void

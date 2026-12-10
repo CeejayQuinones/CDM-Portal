@@ -197,13 +197,13 @@ class GradingMidtermTest extends TestCase
         $this->assertSame('returned', $this->sheet->fresh()->status);
     }
 
-    public function test_a_returned_midterm_tells_the_professor_by_bell_phone_and_email(): void
+    public function test_a_returned_midterm_tells_the_professor_by_bell_and_email_but_not_by_phone(): void
     {
         Mail::fake();
         $this->f['professorUser']->profile->update(['email' => 'returned-midterm@example.test']);
+        // Professors are website-only, so no phone push is sent to them.
         $push = $this->mock(PushNotificationService::class);
-        $push->shouldReceive('toUser')->once()->withArgs(fn ($user, $title, $message, $data) => $user->is($this->f['professorUser'])
-            && $title === 'Midterm grades returned' && str_contains($message, 'Recheck the major exam.') && $data === ['route' => 'grading']);
+        $push->shouldNotReceive('toUser');
 
         $this->legacyMidterm();
         $this->registrar();

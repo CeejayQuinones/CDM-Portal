@@ -15,7 +15,8 @@ class ClientPlatformAccessService
         Role::REGISTRAR_STAFF => [ClientPlatform::DESKTOP],
         Role::ADMIN => [ClientPlatform::DESKTOP],
         Role::STUDENT => [ClientPlatform::WEB, ClientPlatform::MOBILE],
-        Role::PROFESSOR => [ClientPlatform::WEB, ClientPlatform::MOBILE],
+        // Professors work on the website only (Android is for students).
+        Role::PROFESSOR => [ClientPlatform::WEB],
         Role::GUEST => [ClientPlatform::WEB, ClientPlatform::MOBILE],
     ];
 
@@ -60,6 +61,10 @@ class ClientPlatformAccessService
 
         if ($role === Role::ADMIN) {
             return 'Admin accounts are available only through the CDM Desktop application.';
+        }
+
+        if ($role === Role::PROFESSOR) {
+            return 'Professor accounts are available only through the CDM Portal website.';
         }
 
         if ($role === Role::STUDENT && $client === ClientPlatform::DESKTOP) {

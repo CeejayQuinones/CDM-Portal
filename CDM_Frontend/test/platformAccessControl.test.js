@@ -9,7 +9,7 @@ import { loginErrorMessage, runLoginRequest } from '../src/utils/loginFlow.js'
 const expectedPlatformMatrix = {
   Admin: { desktop: true, web: false, mobile: false },
   'Registrar Staff': { desktop: true, web: false, mobile: false },
-  Professor: { desktop: false, web: true, mobile: true },
+  Professor: { desktop: false, web: true, mobile: false },
   Student: { desktop: false, web: true, mobile: true },
   Guest: { desktop: false, web: true, mobile: true },
 }
@@ -117,7 +117,7 @@ test('Android uses the responsive academic presentation without changing its mob
   assert.match(api, /'X-CDM-Client': clientPlatform/)
   const capacitor = await readFile(new URL('../capacitor.config.json', import.meta.url), 'utf8')
   assert.equal(JSON.parse(capacitor).webDir, 'dist-mobile')
-  assert.match(android, /versionCode 9/)
+  assert.match(android, /versionCode 10/)
 })
 
 test('the shared API client sends the build-owned platform header', async () => {
@@ -127,12 +127,16 @@ test('the shared API client sends the build-owned platform header', async () => 
   assert.doesNotMatch(source, /localStorage\.getItem\([^)]*client/i)
 })
 
-test('Professor Mobile navigation preserves dashboard and academic workflows', async () => {
-  const navigation = await readFile(new URL('../src/stores/navigation.js', import.meta.url), 'utf8')
-  const router = await readFile(new URL('../src/router/index.js', import.meta.url), 'utf8')
+test('Professors use the website only: the Android app refuses them and drops their professor pages', async () => {
+  const { isRoleAllowedOnClient } = await import('../src/config/clientPlatform.js')
+  assert.equal(isRoleAllowedOnClient('Professor', 'web'), true)
+  assert.equal(isRoleAllowedOnClient('Professor', 'mobile'), false)
+  assert.equal(isRoleAllowedOnClient('Student', 'mobile'), true)
 
-  assert.doesNotMatch(navigation, /role === 'Professor' && clientPlatform === 'mobile'/)
-  assert.doesNotMatch(router, /authStore\.currentRole === ROLES\.PROFESSOR && clientPlatform === 'mobile'/)
+  const router = await readFile(new URL('../src/router/index.js', import.meta.url), 'utf8')
+  const access = await readFile(new URL('../src/config/accessControl.js', import.meta.url), 'utf8')
+  assert.match(router, /name: 'professor-settings',[\s\S]*?platforms: \['web'\]/)
+  assert.match(access, /name: 'professor-settings',[\s\S]*?platforms: \['web'\]/)
   assert.match(router, /const landingForRole = \(role\) => dashboardForRole\(role\)/)
 })
 

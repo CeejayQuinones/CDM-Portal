@@ -36,9 +36,9 @@ test('Professor Settings is a legitimate self-scoped website route', async () =>
     read('src/components/website/WebsiteTopbar.vue'),
   ])
 
-  assert.match(routes, /path: 'professor\/settings'[\s\S]*name: 'professor-settings'[\s\S]*platforms: \['web', 'mobile'\]/)
+  assert.match(routes, /path: 'professor\/settings'[\s\S]*?name: 'professor-settings'[\s\S]*?platforms: \['web'\] \}/)
   assert.match(routes, /path: 'settings'[\s\S]*roles: \[ROLES\.STUDENT\]/)
-  assert.match(access, /name: 'professor-settings'[\s\S]*roles: ROUTE_ROLES\['professor-settings'\][\s\S]*platforms: \['web', 'mobile'\]/)
+  assert.match(access, /name: 'professor-settings'[\s\S]*roles: ROUTE_ROLES\['professor-settings'\],\s*platforms: \['web'\],/)
   assert.match(access, /'professor-settings': \[ROLES\.PROFESSOR\]/)
   assert.doesNotMatch(access, /'professor-settings': \[[^\]]*(?:GUEST|ADMIN|REGISTRAR_STAFF)/)
   assert.match(navigation, /!item\.platforms \|\| item\.platforms\.includes\(clientPlatform\)/)

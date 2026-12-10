@@ -130,7 +130,7 @@ onBeforeUnmount(() => revealObserver?.disconnect())
             <p class="website-home-lead">Check grades, schedules, enrollment and document requests from your phone, with the same account you use here.</p>
             <ul class="website-home-app-points">
               <li>Same secure sign-in as the website</li>
-              <li>Built for Students, Professors and applicants</li>
+              <li>Built for Students and applicants (Professors use the website)</li>
               <li>Free to install, no app store needed</li>
             </ul>
             <div v-if="showApkDownload" class="website-home-app-download">

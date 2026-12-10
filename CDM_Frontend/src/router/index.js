@@ -107,7 +107,7 @@ const routes = [
         path: 'professor/settings',
         name: 'professor-settings',
         component: SettingsView,
-        meta: { title: 'Professor Settings', roles: ROUTE_ROLES['professor-settings'], platforms: ['web', 'mobile'] },
+        meta: { title: 'Professor Settings', roles: ROUTE_ROLES['professor-settings'], platforms: ['web'] },
       }),
       protectedRoute({
         path: 'registrar/settings',

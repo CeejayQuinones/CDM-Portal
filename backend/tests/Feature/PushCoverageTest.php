@@ -63,6 +63,20 @@ class PushCoverageTest extends TestCase
         $this->assertNotNull($notice->fresh()->push_sent_at);
     }
 
+    public function test_bell_notices_reach_student_phones_but_never_a_professor_phone(): void
+    {
+        // Professors are website-only; a phone a professor signed in on before that change gets no pushes.
+        $professor = $this->userWithPhone(Role::PROFESSOR);
+        $student = $this->userWithPhone(Role::STUDENT);
+
+        $professor->notify(new \App\Notifications\EnrollmentNotice('grade_sheet_returned', 'The Registrar returned your Midterm and Final grades.', 1, 'grading'));
+        $student->notify(new \App\Notifications\EnrollmentNotice('application_approved', 'Your enrollment was approved.', 1));
+
+        Queue::assertPushed(SendPushNotification::class, 1);
+        Queue::assertPushed(SendPushNotification::class, fn (SendPushNotification $job) => $job->userId === $student->id);
+        $this->assertDatabaseHas('notifications', ['notifiable_id' => $professor->id]);
+    }
+
     public function test_scheduled_and_draft_announcements_wait(): void
     {
         $this->userWithPhone(Role::STUDENT);

@@ -17,10 +17,10 @@ class EnsureProfessorWebAccess
         $user?->loadMissing('role');
 
         if ($user?->role?->role_name === Role::PROFESSOR
-            && ! in_array($request->header(ClientPlatform::HEADER), [ClientPlatform::WEB, ClientPlatform::MOBILE], true)) {
+            && $request->header(ClientPlatform::HEADER) !== ClientPlatform::WEB) {
             return response()->json([
                 'success' => false,
-                'message' => 'Professor academic work is available through the Website or Android application.',
+                'message' => 'Professor academic work is available only through the CDM Portal website.',
             ], 403);
         }
 

@@ -221,9 +221,9 @@ test('preloading waits while a screen is being opened', async () => {
   assert.deepEqual(loaded, ['screen'])
 })
 
-test('professors can open Settings in the Android app; Grade Submission stays on the website', async () => {
+test('professor pages, Settings and Grade Submission included, are website-only (professors cannot use the Android app)', async () => {
   const [routes, access] = await Promise.all([read('src/router/index.js'), read('src/config/accessControl.js')])
-  assert.match(routes, /name: 'professor-settings',[\s\S]*?platforms: \['web', 'mobile'\]/)
-  assert.match(access, /name: 'professor-settings',[\s\S]*?platforms: \['web', 'mobile'\]/)
+  assert.match(routes, /name: 'professor-settings',[\s\S]*?platforms: \['web'\] \}/)
+  assert.match(access, /name: 'professor-settings',[\s\S]*?platforms: \['web'\],/)
   assert.match(routes, /title: 'Grade Submission', roles: ROUTE_ROLES\['grading-submission'\], platforms: \['web'\]/)
 })

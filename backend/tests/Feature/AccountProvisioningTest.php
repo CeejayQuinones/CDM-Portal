@@ -232,7 +232,8 @@ class AccountProvisioningTest extends TestCase
         $this->assertSame(200, $webResponse->status(), 'Web professor token: '.$webResponse->getContent());
         $this->app['auth']->forgetGuards();
         $mobileResponse = $this->withHeader('X-CDM-Client', 'mobile')->withToken($mobileToken)->getJson('/api/me');
-        $this->assertSame(200, $mobileResponse->status(), 'Mobile professor token: '.$mobileResponse->getContent());
+        // Professors are website-only, so a leftover phone session is refused before and after the reset.
+        $this->assertSame(403, $mobileResponse->status(), 'Mobile professor token: '.$mobileResponse->getContent());
         $this->app['auth']->forgetGuards();
         $registrarToken = $registrar->createToken('desktop session', ['client:desktop'])->plainTextToken;
         $this->withHeader('X-CDM-Client', 'desktop')->withToken($registrarToken);

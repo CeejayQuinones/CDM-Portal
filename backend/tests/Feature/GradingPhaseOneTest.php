@@ -338,8 +338,7 @@ class GradingPhaseOneTest extends TestCase
         $this->getJson('/api/grading/classes')->assertForbidden();
         Sanctum::actingAs($this->f['professorUser']);
         $this->withHeader('X-CDM-Client', 'web')->getJson('/api/grading/classes')->assertOk();
-        $this->withHeader('X-CDM-Client', 'mobile')->getJson('/api/grading/classes')
-            ->assertOk();
+        $this->withHeader('X-CDM-Client', 'mobile')->getJson('/api/grading/classes')->assertForbidden();
         $this->withHeader('X-CDM-Client', 'desktop')->getJson('/api/grading/classes')->assertForbidden();
         Sanctum::actingAs($this->f['registrar']);
         $this->withHeader('X-CDM-Client', 'desktop')->getJson('/api/grading/periods')->assertOk();
