@@ -346,6 +346,10 @@ html[data-student-theme='dark'] .website-home-seal-lockup strong { color: #6ee7b
 .website-home .login-card .remember-username input { width: 16px; height: 16px; margin: 0; accent-color: var(--home-emerald); cursor: pointer; }
 .website-home .login-card .remembered-account button:focus-visible,
 .website-home .login-card .remember-username input:focus-visible { outline: 2px solid var(--home-gold); outline-offset: 2px; }
+.website-home .login-card .forgot-password-row { margin: 8px 0 0; }
+.website-home .login-card .forgot-password-link { border: 0; border-radius: 6px; padding: 3px 0; background: none; color: var(--home-ink); font: inherit; font-size: .76rem; font-weight: 750; text-decoration: underline; text-decoration-color: var(--home-emerald); text-underline-offset: 3px; cursor: pointer; }
+.website-home .login-card .forgot-password-link:hover { color: var(--home-emerald); }
+.website-home .login-card .forgot-password-link:focus-visible { outline: 2px solid var(--home-gold); outline-offset: 2px; }
 @keyframes login-notice-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .website-home .login-card .session-ended { animation: none; } }
 

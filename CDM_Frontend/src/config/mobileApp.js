@@ -12,7 +12,7 @@ export function resolveApkUrl(value) {
 
 export const androidApp = Object.freeze({
   url: resolveApkUrl(import.meta.env?.VITE_ANDROID_APK_URL),
-  version: '1.7.1',
+  version: '1.7.2',
   size: '9.6 MB',
   minimumAndroid: 'Android 6.0 or newer', // minSdkVersion 23 in android/variables.gradle
 })

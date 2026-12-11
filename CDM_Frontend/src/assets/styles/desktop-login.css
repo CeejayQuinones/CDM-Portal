@@ -147,6 +147,10 @@
 .desktop-login-spinner { width:17px;height:17px;border:2px solid rgba(3,40,30,.28);border-top-color:#03281e;border-radius:50%;animation:desktop-login-spin .8s linear infinite; }
 .desktop-login-security-note { display:flex;align-items:center;gap:9px;margin:24px 0 0;color:rgba(213,241,232,.7);font-size:12px;line-height:1.45; }
 .desktop-login-security-note svg { width:20px;height:20px;flex:0 0 auto;fill:none;stroke:#42e2ad;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round; }
+.desktop-login-help { display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:12px 0 0;color:rgba(213,241,232,.7);font-size:12px;line-height:1.45; }
+.desktop-login-help a { color:#7ff0c8;font-weight:700;text-decoration:underline;text-underline-offset:3px; }
+.desktop-login-help a:hover { color:#c4ffec; }
+.desktop-login-help a:focus-visible { outline:2px solid rgba(196,255,236,.72);outline-offset:2px;border-radius:3px; }
 .desktop-login-footnote { position:absolute;right:32px;bottom:22px;margin:0;color:rgba(215,243,234,.48);font-size:11px;letter-spacing:.06em;text-transform:uppercase; }
 
 @keyframes desktop-login-spin { to { transform:rotate(360deg); } }

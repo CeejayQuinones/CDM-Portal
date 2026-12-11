@@ -25,7 +25,29 @@ class AuthenticationService
      */
     public function authenticate(array $credentials, string $client): User
     {
-        $identifier = trim($credentials['username']);
+        $user = $this->findByIdentifier($credentials['username']);
+
+        if ($user === null
+            || $user->status !== 'active'
+            || ! Hash::check($credentials['password'], $user->password)) {
+            throw new AuthenticationException('Invalid credentials.');
+        }
+
+        $this->clientAccess->ensureUserMayUse($user, $client);
+
+        return $user;
+    }
+
+    /**
+     * The account a sign-in name points to, with the same rules as signing in (also used by Forgot password):
+     * a student number, a professor's email, or the username of any other account.
+     */
+    public function findByIdentifier(string $identifier): ?User
+    {
+        $identifier = trim($identifier);
+        if ($identifier === '') {
+            return null;
+        }
         $user = User::query()
             ->with(['role', 'profile'])
             ->whereHas('role', fn ($query) => $query->where('role_name', Role::STUDENT))
@@ -48,14 +70,6 @@ class AuthenticationService
                     ->whereHas('role', fn ($role) => $role->where('role_name', Role::STUDENT))
                     ->whereDoesntHave('student')))
             ->first();
-
-        if ($user === null
-            || $user->status !== 'active'
-            || ! Hash::check($credentials['password'], $user->password)) {
-            throw new AuthenticationException('Invalid credentials.');
-        }
-
-        $this->clientAccess->ensureUserMayUse($user, $client);
 
         return $user;
     }

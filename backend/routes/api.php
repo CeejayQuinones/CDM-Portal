@@ -37,6 +37,7 @@ use App\Http\Controllers\Api\RegistrarDocumentRequestWorkspaceController;
 use App\Http\Controllers\Api\RegistrarDocumentTypeController;
 use App\Http\Controllers\Api\RegistrarPhysicalRetrievalController;
 use App\Http\Controllers\Api\RegistrarSettingsController;
+use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\RegistrarStudentDocumentController;
 use App\Http\Controllers\Api\StepUpAuthenticationController;
 use App\Http\Controllers\Api\StudentAccountActivationController;
@@ -61,6 +62,8 @@ Route::post('/auth/google/exchange', [GoogleAuthController::class, 'exchange'])-
 Route::post('/auth/devices/sign-in', [TrustedDeviceController::class, 'signIn'])->middleware('throttle:device-sign-in');
 Route::post('/client-errors', [ClientErrorController::class, 'store'])->middleware('throttle:client-errors');
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register');
+Route::post('/password/forgot', [PasswordResetController::class, 'request'])->middleware('throttle:10,1');
+Route::post('/password/reset', [PasswordResetController::class, 'reset'])->middleware('throttle:20,1');
 Route::post('/registration/email-verification/send', [AuthController::class, 'sendEmailVerification'])
     ->middleware('throttle:email-verification-send');
 Route::post('/registration/email-verification/verify', [AuthController::class, 'verifyEmail'])

@@ -11,6 +11,7 @@ const DashboardLayout = () => import('../layouts/DashboardLayout.vue')
 const DashboardView = () => import('../views/DashboardView.vue')
 const LoginView = () => import('../views/LoginView.vue')
 const PublicLegalView = () => import('../views/PublicLegalView.vue')
+const SignInHelpView = () => import('../views/SignInHelpView.vue')
 const UnauthorizedView = () => import('../views/UnauthorizedView.vue')
 const GuestDashboardView = () => import('../views/GuestDashboardView.vue')
 const RoleDashboardView = () => import('../views/RoleDashboardView.vue')
@@ -85,6 +86,12 @@ const routes = [
     name: 'privacy',
     component: PublicLegalView,
     meta: { title: 'Privacy Policy' },
+  },
+  {
+    path: '/sign-in-help',
+    name: 'sign-in-help',
+    component: SignInHelpView,
+    meta: { title: 'How to sign in' },
   },
   {
     path: '/',

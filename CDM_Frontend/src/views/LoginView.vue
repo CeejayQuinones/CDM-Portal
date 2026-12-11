@@ -4,6 +4,7 @@ import { defineAsyncComponent, nextTick, onBeforeUnmount, reactive, ref } from '
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import RegistrationWizard from '../components/RegistrationWizard.vue'
 import StudentAccountActivation from '../components/StudentAccountActivation.vue'
+import ForgotPassword from '../components/ForgotPassword.vue'
 import LoginOtpVerification from '../components/LoginOtpVerification.vue'
 import { useAuthStore } from '../stores/authStore'
 import { dashboardForRole } from '../utils/roleDashboard'
@@ -44,6 +45,12 @@ const showRegistration = ref(route.query.signup === '1')
 // The link in every account-visit email (#/login?visit=REFERENCE) opens that visit's status.
 const visitLink = ref(typeof route.query.visit === 'string' ? route.query.visit : '')
 const showStudentActivation = ref(Boolean(visitLink.value))
+// Website only: the server refuses password resets from the Android and desktop apps.
+const showForgotPassword = ref(false)
+function passwordWasReset(identifier) {
+  form.username = identifier
+  form.password = ''
+}
 const closeStudentActivation = () => {
   showStudentActivation.value = false
   if (visitLink.value) {
@@ -355,6 +362,7 @@ const registrationComplete = () => {
             <input id="website-remember-username" v-model="rememberUsername" type="checkbox" />
             <span>Remember my student number</span>
           </label>
+          <p class="forgot-password-row"><button type="button" class="forgot-password-link" @click="showForgotPassword = true">Forgot password?</button></p>
           <button class="sign-in-button" type="submit" :disabled="isLoading">{{ isLoading ? 'Signing in…' : 'Sign in to portal' }} <span>→</span></button>
           <!-- Google's sign-in redirect cannot return to the installed Android app, so it stays Website-only. -->
           <div v-if="clientPlatform === 'web'" class="google-auth-option">
@@ -373,7 +381,7 @@ const registrationComplete = () => {
           <button class="sign-up-button" type="button" @click="showRegistration = true">Create a Guest account</button>
           <button v-if="clientPlatform === 'web'" class="sign-up-button" type="button" @click="showStudentActivation = true">Activate student or alumni account</button>
         </form>
-        <p class="legal-links"><RouterLink to="/terms">Terms & Conditions</RouterLink><span>·</span><RouterLink to="/privacy">Privacy Policy</RouterLink></p>
+        <p class="legal-links"><RouterLink to="/sign-in-help">How to sign in</RouterLink><span>·</span><RouterLink to="/terms">Terms & Conditions</RouterLink><span>·</span><RouterLink to="/privacy">Privacy Policy</RouterLink></p>
       </aside>
     </template>
   </WebsitePublicHome>
@@ -387,7 +395,7 @@ const registrationComplete = () => {
     </header>
     <section class="app-login-sheet" aria-labelledby="app-login-title">
       <h2 id="app-login-title">Sign in</h2>
-      <p class="app-login-intro">Use your student number, professor email or username.</p>
+      <p class="app-login-intro">Use your student number, or your username if you are an applicant.</p>
       <StatusToast v-model="registrationSuccess" text="Account created. You can now sign in." />
       <LoginOtpVerification
         v-if="authStore.pendingLoginChallenge"
@@ -442,7 +450,7 @@ const registrationComplete = () => {
       </form>
       <div class="app-login-footer">
         <button type="button" class="app-login-text-button" @click="showRegistration = true">New to CDM Portal? <strong>Create a Guest account</strong></button>
-        <p><RouterLink to="/terms">Terms</RouterLink><span aria-hidden="true">·</span><RouterLink to="/privacy">Privacy</RouterLink></p>
+        <p><RouterLink to="/sign-in-help">Help</RouterLink><span aria-hidden="true">·</span><RouterLink to="/terms">Terms</RouterLink><span aria-hidden="true">·</span><RouterLink to="/privacy">Privacy</RouterLink></p>
       </div>
     </section>
   </div>
@@ -503,6 +511,7 @@ const registrationComplete = () => {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.6 2.8 8 7 10 4.2-2 7-5.4 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
           Authorized Registrar and Admin access only.
         </p>
+        <p class="desktop-login-help"><RouterLink to="/sign-in-help">How to sign in</RouterLink><span aria-hidden="true">·</span>Forgot your password? Ask the system administrator to reset it.</p>
       </div>
     </section>
 
@@ -564,6 +573,7 @@ const registrationComplete = () => {
               <label for="password">Password</label>
               <div class="input-with-icon password-field"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg><input id="password" v-model="form.password" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder="Enter your password" :aria-invalid="Boolean(errors.password)" /><button type="button" @click="showPassword = !showPassword">{{ showPassword ? 'Hide' : 'Show' }}</button></div>
               <p v-if="errors.password" class="field-error">{{ errors.password }}</p>
+              <p v-if="clientPlatform === 'web'" class="forgot-password-row"><button type="button" class="forgot-password-link" @click="showForgotPassword = true">Forgot password?</button></p>
               <button class="sign-in-button" type="submit" :disabled="isLoading">{{ isLoading ? 'Signing in…' : 'Sign in to portal' }} <span>→</span></button>
               <template v-if="clientPlatform === 'web'">
                 <div class="google-auth-option">
@@ -582,7 +592,7 @@ const registrationComplete = () => {
               <div class="divider guest-divider"><span>New to CDM Portal?</span></div>
               <button class="sign-up-button" type="button" @click="showRegistration = true">Create a Guest account</button>
             </form>
-            <p class="legal-links"><RouterLink to="/terms">Terms & Conditions</RouterLink><span>·</span><RouterLink to="/privacy">Privacy Policy</RouterLink></p>
+            <p class="legal-links"><RouterLink to="/sign-in-help">How to sign in</RouterLink><span>·</span><RouterLink to="/terms">Terms & Conditions</RouterLink><span>·</span><RouterLink to="/privacy">Privacy Policy</RouterLink></p>
           </aside>
         </div>
         <div class="hero-wave"></div>
@@ -625,12 +635,13 @@ const registrationComplete = () => {
       <section class="cta-section"><div class="cta-seal"><img :src="logoUrl" alt="" width="1254" height="1254" /></div><div><p class="section-kicker">Ready when you are</p><h2>Your CDM services are one sign-in away.</h2><p>Access your account or register as a Guest to begin using available public portal services.</p></div><button class="yellow-button" type="button" @click="scrollTo('login')">Go to login <span>↑</span></button></section>
     </main>
 
-    <footer class="site-footer"><div class="footer-shell"><div class="footer-brand"><img :src="logoUrl" alt="" width="1254" height="1254" /><div><strong>Colegio de Montalban</strong><span>CDM Portal</span></div></div><p>Centralized access to academic and registrar services.</p><nav aria-label="Legal links"><RouterLink to="/terms">Terms & Conditions</RouterLink><RouterLink to="/privacy">Privacy Policy</RouterLink></nav></div><div class="footer-bottom"><span>© 2026 Colegio de Montalban. Project portal.</span><span>Designed for the CDM community.</span></div></footer>
+    <footer class="site-footer"><div class="footer-shell"><div class="footer-brand"><img :src="logoUrl" alt="" width="1254" height="1254" /><div><strong>Colegio de Montalban</strong><span>CDM Portal</span></div></div><p>Centralized access to academic and registrar services.</p><nav aria-label="Legal links"><RouterLink to="/sign-in-help">How to sign in</RouterLink><RouterLink to="/terms">Terms & Conditions</RouterLink><RouterLink to="/privacy">Privacy Policy</RouterLink></nav></div><div class="footer-bottom"><span>© 2026 Colegio de Montalban. Project portal.</span><span>Designed for the CDM community.</span></div></footer>
 
     <RegistrationWizard v-if="showRegistration" @close="showRegistration = false" @registered="registrationComplete" />
   </div>
 
   <RegistrationWizard v-if="(clientPlatform === 'web' || clientPlatform === 'mobile') && showRegistration" @close="showRegistration = false" @registered="registrationComplete" />
+  <ForgotPassword v-if="clientPlatform === 'web' && showForgotPassword" :identifier="form.username" @close="showForgotPassword = false" @reset="passwordWasReset" />
   <StudentAccountActivation v-if="clientPlatform === 'web' && showStudentActivation" :visit-reference="visitLink" @close="closeStudentActivation" @activated="closeStudentActivation(); registrationSuccess = true" />
 </template>
 

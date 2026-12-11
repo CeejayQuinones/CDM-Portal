@@ -534,6 +534,10 @@
   font-size: 0.76rem;
 }
 
+.forgot-password-row { margin: 8px 0 0; text-align: right; }
+.forgot-password-link { border: 0; padding: 2px 0; background: none; color: #1f5a44; font: inherit; font-size: 0.74rem; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.forgot-password-link:focus-visible { outline: 2px solid #d9a93e; outline-offset: 2px; }
+
 .legal-links {
   display: flex;
   justify-content: center;

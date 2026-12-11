@@ -267,7 +267,7 @@ onBeforeUnmount(() => revealObserver?.disconnect())
         <div class="website-home-footer-brand"><img :src="logoUrl" alt="" width="1254" height="1254" /><div><strong>Colegio de Montalban</strong><span>CDM Portal</span></div></div>
         <p>Kasiglahan Village, Barangay San Jose<br />Rodriguez, Rizal, Philippines</p>
         <nav aria-label="Footer navigation"><button type="button" @click="scrollToSection('about')">About</button><button type="button" @click="scrollToSection('programs')">Programs</button><button type="button" @click="scrollToSection('portal-services')">Services</button></nav>
-        <nav aria-label="Legal links"><RouterLink to="/terms">Terms & Conditions</RouterLink><RouterLink to="/privacy">Privacy Policy</RouterLink></nav>
+        <nav aria-label="Legal links"><RouterLink to="/sign-in-help">How to sign in</RouterLink><RouterLink to="/terms">Terms & Conditions</RouterLink><RouterLink to="/privacy">Privacy Policy</RouterLink></nav>
       </div>
       <div class="website-home-footer-bottom"><span>© 2026 Colegio de Montalban. Project portal.</span><span>Institutional content supplied for the CDM Portal homepage.</span></div>
     </footer>
