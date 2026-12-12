@@ -41,6 +41,54 @@ class GradingController extends Controller
         return response()->json(['success' => true, 'data' => $data], $status)->header('Cache-Control', 'private, no-store');
     }
 
+    public function finalWeightConfiguration()
+    {
+        return $this->ok(DB::table('grade_final_weight_configurations')->where('id', 1)->first());
+    }
+
+    public function updateFinalWeightConfiguration(Request $request)
+    {
+        $input = $request->validate([
+            'midterm_weight' => 'required|numeric|decimal:0,2|min:0|max:100',
+            'finals_weight' => 'required|numeric|decimal:0,2|min:0|max:100',
+            'version' => 'required|integer|min:1',
+        ]);
+        abort_unless(abs((float) $input['midterm_weight'] + (float) $input['finals_weight'] - 100) < 0.001, 422,
+            'Midterm and Finals weights must total 100%.');
+
+        $configuration = DB::transaction(function () use ($request, $input) {
+            $current = DB::table('grade_final_weight_configurations')->where('id', 1)->lockForUpdate()->first();
+            abort_unless($current && $current->version === (int) $input['version'], 409,
+                'Final grade weights changed. Reload before saving.');
+            $old = ['midterm_weight' => $current->midterm_weight, 'finals_weight' => $current->finals_weight];
+            DB::table('grade_final_weight_configurations')->where('id', 1)->update([
+                'midterm_weight' => $input['midterm_weight'],
+                'finals_weight' => $input['finals_weight'],
+                'version' => $current->version + 1,
+                'updated_at' => now(),
+            ]);
+            DB::table('grade_sheets')->whereIn('status', ['draft', 'returned'])
+                ->where(function ($query) use ($input) {
+                    $query->where('midterm_weight', '!=', $input['midterm_weight'])
+                        ->orWhere('finals_weight', '!=', $input['finals_weight']);
+                })->update([
+                    'midterm_weight' => $input['midterm_weight'],
+                    'finals_weight' => $input['finals_weight'],
+                    'version' => DB::raw('version + 1'),
+                    'updated_at' => now(),
+                ]);
+            $this->grading->audit($request->user(), 'grade_final_weights.configured', null, null, [
+                'old' => $old,
+                'new' => ['midterm_weight' => $input['midterm_weight'], 'finals_weight' => $input['finals_weight']],
+                'version' => $current->version + 1,
+            ]);
+
+            return DB::table('grade_final_weight_configurations')->where('id', 1)->first();
+        });
+
+        return $this->ok($configuration);
+    }
+
     public function periods(Request $request)
     {
         $input = $request->validate(['academic_year_id' => 'nullable|integer', 'semester_id' => 'nullable|integer', 'status' => ['nullable', Rule::in(['active', 'archived'])]]);
@@ -372,13 +420,6 @@ class GradingController extends Controller
         $input = $request->validate(['zero_score_policy' => ['required', Rule::in(GradingWorkflowService::ZERO_POLICIES)], 'version' => 'required|integer|min:1']);
 
         return $this->ok($this->workflow->updateZeroPolicy($request->user(), $gradeSheet, $input['zero_score_policy'], (int) $input['version']));
-    }
-
-    public function finalWeights(Request $request, GradeSheet $gradeSheet)
-    {
-        $input = $request->validate(['midterm_weight' => 'required|numeric|min:0|max:100', 'finals_weight' => 'required|numeric|min:0|max:100', 'version' => 'required|integer|min:1']);
-
-        return $this->ok($this->workflow->updateFinalWeights($request->user(), $gradeSheet, $input));
     }
 
     public function submit(Request $request, GradeSheet $gradeSheet)

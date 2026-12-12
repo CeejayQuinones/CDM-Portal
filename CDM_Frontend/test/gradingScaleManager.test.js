@@ -14,7 +14,9 @@ test('grading scale manager compiles and is mounted on the Grading Scale tab', (
   assert.deepEqual(errors, [])
   compileScript(descriptor, { id: 'scale-manager' })
   assert.deepEqual(compileTemplate({ source: descriptor.template.content, filename: 'GradingScaleManager.vue', id: 'scale-manager' }).errors, [])
-  assert.match(view, /<template v-else-if="staffTab==='scales'"><GradingScaleManager ref="scaleManager" @saved="reloadScales" \/>/)
+  assert.match(view, /<template v-else-if="staffTab==='scales'"><section v-if="finalWeightConfiguration"[^\n]*<GradingScaleManager ref="scaleManager" @saved="reloadScales" \/>/)
+  assert.match(view, /@submit\.prevent="saveRegistrarFinalWeights"/)
+  assert.match(service, /finalWeightConfiguration: \(\) => apiClient\.get/)
 })
 
 test('the whole scale is previewed and checked for gaps and overlaps before it replaces the active scale', () => {

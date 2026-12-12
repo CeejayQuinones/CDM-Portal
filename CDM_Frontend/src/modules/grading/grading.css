@@ -4652,9 +4652,25 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
 .grading-page .grade-final-weights label { align-items: center; display: inline-flex; gap: .35rem; font-size: .85rem; }
 .grading-page .grade-final-weights label span { color: var(--text-secondary); }
 .grading-page .grade-final-weights input { padding: .4rem .45rem; text-align: right; width: 4.4rem; }
+.grading-page .grade-final-weights input[readonly],
+.grading-page .grading-final-weights input[readonly] { background: var(--bg-surface-alt); color: var(--text-secondary); cursor: default; }
 .grade-final-weights em { color: var(--text-secondary); font-style: normal; }
 .grade-final-weights .grading-button { min-height: 36px; padding: .45rem .85rem; }
 .grade-final-weights small.grade-entry-midterm-blocked { color: var(--warning); font-weight: 700; }
+
+.registrar-final-weight-configuration {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  margin-bottom: 1rem;
+  padding: 1rem;
+}
+.registrar-final-weight-configuration h2,
+.registrar-final-weight-configuration p { margin: 0 0 .5rem; }
+.registrar-final-weight-fields { align-items: end; display: flex; flex-wrap: wrap; gap: .75rem; }
+.registrar-final-weight-fields label { width: 9rem; }
+.registrar-final-weight-fields input { width: 100%; }
+.registrar-final-weight-fields span[data-valid="false"] { color: var(--danger); }
 
 /* Grade Submission: read-only list of what the Professor sent to the Registrar. */
 .grade-submission-list-page .grade-entry-header { align-items: flex-end; display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; }

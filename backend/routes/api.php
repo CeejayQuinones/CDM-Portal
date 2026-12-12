@@ -134,6 +134,8 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
     });
     Route::prefix('grading')->middleware('professor.web')->group(function (): void {
         Route::middleware('role.registrar-or-admin')->group(function (): void {
+            Route::get('/final-weight-configuration', [GradingController::class, 'finalWeightConfiguration']);
+            Route::put('/final-weight-configuration', [GradingController::class, 'updateFinalWeightConfiguration']);
             Route::get('/scales', [GradingScaleController::class, 'index']);
             Route::get('/scales/options', [GradingScaleController::class, 'options']);
             Route::put('/scales', [GradingScaleController::class, 'replace'])->middleware('throttle:20,1,grading-scale-replace');
@@ -181,7 +183,6 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
             Route::post('/sheets/{gradeSheet}/workbook/preview', [GradingController::class, 'previewWorkbook'])->middleware('throttle:20,1');
             Route::post('/sheets/{gradeSheet}/workbook/apply', [GradingController::class, 'applyWorkbook'])->middleware('throttle:10,1');
             Route::put('/sheets/{gradeSheet}/weights/{period}', [GradingController::class, 'weights']);
-            Route::put('/sheets/{gradeSheet}/final-weights', [GradingController::class, 'finalWeights']);
             Route::put('/sheets/{gradeSheet}/zero-policy', [GradingController::class, 'zeroPolicy']);
             Route::get('/sheets/{gradeSheet}/readiness', [GradingController::class, 'readiness']);
             Route::post('/sheets/{gradeSheet}/midterm/submit', [GradingMidtermController::class, 'submit']);

@@ -53,7 +53,7 @@ test('Grade Submission is website-only and Professor-only', async () => {
   assert.match(access, /activeRoutes: \['grading-submission'\]/)
 })
 
-test('Final grades use the existing readiness, weights and submit APIs with confirmation, from Grade Entry', async () => {
+test('Final grades show Registrar-controlled weights read-only and retain submission confirmation', async () => {
   const [view, submission, service] = await Promise.all([
     read('src/modules/grading/GradingView.vue'),
     read('src/modules/grading/ProfessorGradeSubmissionView.vue'),
@@ -61,12 +61,17 @@ test('Final grades use the existing readiness, weights and submit APIs with conf
   ])
 
   assert.match(view, /gradingService\.readiness/)
-  assert.match(view, /gradingService\.saveFinalWeights/)
+  assert.doesNotMatch(view, /gradingService\.saveFinalWeights|v-model\.number="workspace\.sheet\.(?:midterm|finals)_weight"/)
+  assert.match(view, /:value="workspace\.sheet\.midterm_weight" type="text" readonly/)
+  assert.match(view, /:value="workspace\.sheet\.finals_weight" type="text" readonly/)
+  assert.match(view, /saveRegistrarFinalWeights/)
+  assert.match(view, /Final grade weights/)
   assert.match(view, /gradingService\.submit\(/)
   assert.match(view, /window\.confirm/)
   assert.match(view, /Show what is missing/)
   assert.match(view, /Final Grade =/)
-  assert.match(service, /saveFinalWeights: \(sheet, payload\) => apiClient\.put/)
+  assert.match(service, /updateFinalWeightConfiguration: \(payload\) => apiClient\.put/)
+  assert.doesNotMatch(service, /saveFinalWeights:/)
   assert.match(service, /submit: \(sheet, version\) => apiClient\.post/)
   assert.match(service, /submissions: \(\) => apiClient\.get\('\/grading\/submissions'\)/)
   assert.match(view, /late_submission_extension\?\.is_active/)

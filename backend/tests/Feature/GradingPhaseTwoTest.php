@@ -90,6 +90,63 @@ class GradingPhaseTwoTest extends TestCase
         return $this->withHeader('X-CDM-Client', 'desktop')->postJson('/api/grading/reviews/'.$this->sheet->id.'/approve', ['version' => $submitted['version']])->assertOk()->json('data');
     }
 
+    public function test_registrar_controls_final_weights_and_professor_cannot_change_them(): void
+    {
+        Sanctum::actingAs($this->f['professorUser']);
+        $this->getJson('/api/grading/final-weight-configuration')->assertForbidden();
+        $this->putJson('/api/grading/final-weight-configuration', [
+            'midterm_weight' => 50, 'finals_weight' => 50, 'version' => 1,
+        ])->assertForbidden();
+        $this->putJson('/api/grading/sheets/'.$this->sheet->id.'/final-weights', [
+            'midterm_weight' => 50, 'finals_weight' => 50, 'version' => 1,
+        ])->assertNotFound();
+
+        Sanctum::actingAs($this->f['registrar']);
+        $this->withHeader('X-CDM-Client', 'desktop')
+            ->getJson('/api/grading/final-weight-configuration')
+            ->assertOk()->assertJsonPath('data.midterm_weight', 40);
+        $this->withHeader('X-CDM-Client', 'desktop')
+            ->putJson('/api/grading/final-weight-configuration', [
+                'midterm_weight' => 50, 'finals_weight' => 40, 'version' => 1,
+            ])->assertUnprocessable();
+        $this->withHeader('X-CDM-Client', 'desktop')
+            ->putJson('/api/grading/final-weight-configuration', [
+                'midterm_weight' => 50, 'finals_weight' => 50, 'version' => 1,
+            ])->assertOk()->assertJsonPath('data.version', 2);
+        $this->assertSame(50.0, $this->sheet->fresh()->midterm_weight);
+        $this->assertSame(50.0, $this->sheet->fresh()->finals_weight);
+        $this->withHeader('X-CDM-Client', 'desktop')
+            ->putJson('/api/grading/final-weight-configuration', [
+                'midterm_weight' => 30, 'finals_weight' => 70, 'version' => 1,
+            ])->assertConflict();
+
+        Sanctum::actingAs($this->f['professorUser']);
+        $this->withHeader('X-CDM-Client', 'web')
+            ->postJson('/api/grading/classes/'.$this->sheet->sectionSubject->id.'/workspace')
+            ->assertOk()->assertJsonPath('data.sheet.midterm_weight', 50)
+            ->assertJsonPath('data.sheet.finals_weight', 50);
+        $submitted = $this->submit();
+        Sanctum::actingAs($this->f['registrar']);
+        $this->withHeader('X-CDM-Client', 'desktop')
+            ->putJson('/api/grading/final-weight-configuration', [
+                'midterm_weight' => 30, 'finals_weight' => 70, 'version' => 2,
+            ])->assertOk();
+        $this->assertSame(50.0, $this->sheet->fresh()->midterm_weight);
+        $this->assertSame($submitted['version'], $this->sheet->fresh()->version);
+        $this->assertSame(50.0, (float) $this->sheet->submissions()->firstOrFail()->midterm_weight);
+
+        $otherClass = SectionSubject::create([
+            'section_id' => $this->f['section']->id,
+            'subject_id' => $this->f['subjects'][1]->id,
+            'professor_id' => $this->f['professor']->id,
+        ]);
+        Sanctum::actingAs($this->f['professorUser']);
+        $this->withHeader('X-CDM-Client', 'web')
+            ->postJson('/api/grading/classes/'.$otherClass->id.'/workspace')
+            ->assertOk()->assertJsonPath('data.sheet.midterm_weight', 30)
+            ->assertJsonPath('data.sheet.finals_weight', 70);
+    }
+
     private function configureOfficialOutcomes(): void
     {
         GradingScale::create(['min_percentage' => 0, 'max_percentage' => 74.99, 'grade_point' => 5, 'remark' => 'FAILED', 'is_active' => true]);
@@ -284,7 +341,7 @@ class GradingPhaseTwoTest extends TestCase
         $score = GradeScore::where('grade_assessment_id', $assessment->id)->first();
         $this->putJson('/api/grading/sheets/'.$this->sheet->id.'/scores', ['assessment_id' => $assessment->id, 'scores' => [['enrollment_subject_id' => $this->enrollmentSubject->id, 'score' => 75, 'version' => $score->version]]])->assertConflict();
         $this->postJson('/api/grading/sheets/'.$this->sheet->id.'/assessments', ['period' => 'midterm', 'label' => 'Extra', 'category' => 'Quiz', 'max_score' => 20, 'display_order' => 20])->assertConflict();
-        $this->putJson('/api/grading/sheets/'.$this->sheet->id.'/final-weights', ['midterm_weight' => 50, 'finals_weight' => 50, 'version' => $submitted['version']])->assertConflict();
+        $this->putJson('/api/grading/sheets/'.$this->sheet->id.'/final-weights', ['midterm_weight' => 50, 'finals_weight' => 50, 'version' => $submitted['version']])->assertNotFound();
         $weights = $this->sheet->weights()->where('period', 'midterm')->get()->map(fn ($weight) => ['category' => $weight->category, 'weight_percentage' => $weight->weight_percentage, 'version' => $weight->version])->all();
         $this->putJson('/api/grading/sheets/'.$this->sheet->id.'/weights/midterm', ['weights' => $weights])->assertConflict();
     }

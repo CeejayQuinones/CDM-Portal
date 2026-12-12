@@ -6,7 +6,7 @@ Phase 2 turns the Phase 1 Professor draft into a controlled review and publicati
 
 ## Computation and rounding
 
-The server is authoritative. The client sends assessment scores, category weights, and the Midterm/Finals weighting; it never sends an accepted final grade.
+The server is authoritative. Professors send assessment scores and category weights, but cannot set the Midterm/Finals weighting or send an accepted final grade. Registrar Staff and Admin configure those weights separately.
 
 For each Student, period, and category:
 
@@ -18,7 +18,7 @@ The period grade is the sum of its category grades. The final numeric grade is:
 
 Every score, maximum, weight, intermediate weighted category result, period result, and final result is handled as integer hundredths. Division and the final weighted combination use deterministic half-up rounding. This avoids browser-specific floating-point results and preserves two-decimal snapshots.
 
-Each sheet initially uses the reference-derived 40% Midterm and 60% Finals weighting. The Professor may configure these values while the sheet is Draft or Returned, and the server requires them to total 100%. The four Phase 1 category weights must exist for both periods and each period must total 100%.
+The Registrar's Final grade weights configuration initially uses 40% Midterm and 60% Finals. Registrar Staff and Admin may change the global weights, which must total 100%. New sheets receive the current configuration; saving it updates existing Draft and Returned sheets. The migration aligns existing Draft and Returned sheets with the initial 40/60 configuration. Submitted, Approved, and Published sheets and their submission snapshots keep their recorded weights. Professors see the formula read-only. The four Phase 1 category weights must exist for both periods and each period must total 100%.
 
 The portal has no approved institutional grade-point or passing-remark scale. The official numeric grade remains authoritative. `grade_point` and `remarks` are stored as `null` in every submission snapshot and displayed as not configured. Phase 2 does not infer a pass/fail outcome.
 
@@ -58,7 +58,7 @@ Grade sheets and release schedules use optimistic `version` checks for browser s
 
 Phase 2 adds these audit actions:
 
-- `grade_final_weights.updated`
+- `grade_final_weights.configured`
 - `grade_sheet.submitted`
 - `grade_sheet.resubmitted`
 - `grade_sheet.returned`

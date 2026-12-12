@@ -81,7 +81,12 @@ class GradingService
         $sheet = DB::transaction(function () use ($user, $assignment, $professor) {
             $locked = SectionSubject::lockForUpdate()->findOrFail($assignment->id);
             abort_unless($locked->professor_id === $professor->id, 409, 'The class assignment changed. Reload before continuing.');
-            $sheet = GradeSheet::firstOrCreate(['section_subject_id' => $locked->id], ['professor_id' => $professor->id]);
+            $finalWeights = DB::table('grade_final_weight_configurations')->where('id', 1)->lockForUpdate()->first();
+            $sheet = GradeSheet::firstOrCreate(['section_subject_id' => $locked->id], [
+                'professor_id' => $professor->id,
+                'midterm_weight' => $finalWeights->midterm_weight,
+                'finals_weight' => $finalWeights->finals_weight,
+            ]);
             abort_unless($sheet->professor_id === $professor->id, 409, 'The grade sheet belongs to another Professor assignment.');
             if ($sheet->wasRecentlyCreated) {
                 foreach (['midterm', 'finals'] as $period) {

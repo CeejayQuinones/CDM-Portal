@@ -199,24 +199,6 @@ class GradingWorkflowService
         });
     }
 
-    public function updateFinalWeights(User $actor, GradeSheet $sheet, array $input): GradeSheet
-    {
-        $professor = $this->grading->professor($actor);
-        abort_unless(abs(((float) $input['midterm_weight'] + (float) $input['finals_weight']) - 100) < 0.001, 422, 'Midterm and Finals weights must total 100%.');
-
-        return DB::transaction(function () use ($actor, $sheet, $input, $professor) {
-            $locked = GradeSheet::lockForUpdate()->findOrFail($sheet->id);
-            abort_unless($locked->professor_id === $professor->id, 404, 'Grade sheet not found.');
-            abort_unless(in_array($locked->status, ['draft', 'returned'], true), 409, 'This grade sheet is locked for review or publication.');
-            abort_unless($locked->version === (int) $input['version'], 409, 'This grade sheet changed. Reload before saving weights.');
-            $old = ['midterm_weight' => $locked->midterm_weight, 'finals_weight' => $locked->finals_weight];
-            $locked->forceFill(['midterm_weight' => $input['midterm_weight'], 'finals_weight' => $input['finals_weight'], 'version' => $locked->version + 1])->save();
-            $this->grading->audit($actor, 'grade_final_weights.updated', $locked, null, ['old' => $old, 'new' => ['midterm_weight' => $locked->midterm_weight, 'finals_weight' => $locked->finals_weight], 'version' => $locked->version]);
-
-            return $locked;
-        });
-    }
-
     public function reviewList(array $filters)
     {
         $query = GradeSheet::with(['sectionSubject.subject', 'sectionSubject.section.course', 'sectionSubject.section.academicYear', 'sectionSubject.section.semester', 'professor.user.profile', 'latestSubmission' => fn ($q) => $q->withCount('students')]);

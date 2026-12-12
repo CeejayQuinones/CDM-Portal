@@ -76,7 +76,7 @@ test('adding, editing or removing an assessment refreshes the sheet in place, wi
   const refresh = view.match(/async function refreshWorkspace\(\)\{[^\n]*/)?.[0] || ''
   assert.ok(refresh, 'refreshWorkspace must exist')
   assert.doesNotMatch(refresh, /loading\.value=true|search\.value=''|highlightedRows/)
-  for (const fn of ['addAssessment', 'toggle', 'saveWeights', 'saveFinalWeights', 'archiveAssessment']) {
+  for (const fn of ['addAssessment', 'toggle', 'saveWeights', 'archiveAssessment']) {
     const body = view.split(/\r?\n/).find((line) => line.startsWith(`async function ${fn}(`)) || ''
     assert.match(body, /await refreshWorkspace\(\)/, `${fn} should refresh in place`)
     assert.doesNotMatch(body, /openClass\(workspace\.value\.class\)/, `${fn} should not reopen the class`)

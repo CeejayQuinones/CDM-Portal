@@ -50,7 +50,7 @@ test('Grade Entry keeps the authoritative readiness and submit rules for final g
   const view = await read('src/modules/grading/GradingView.vue')
 
   assert.match(view, /finalIssueGroups=computed\(\(\)=>groupReadinessIssues\(readiness\.value\?\.errors/)
-  assert.match(view, /@submit\.prevent="saveFinalWeights"/)
+  assert.match(view, /Final grade weights set by the Registrar/)
   assert.match(view, /@click="submitSheet"/)
   assert.match(view, /canSubmit=computed\(\(\)=>readiness\.value\?\.ready&&\['Open','Late access'\]\.includes\(submissionWindow\.value\)/)
 })
