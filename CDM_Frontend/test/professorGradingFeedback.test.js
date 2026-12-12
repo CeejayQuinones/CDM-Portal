@@ -6,12 +6,16 @@ import { gradeScaleRows } from '../src/modules/grading/gradeScaleRows.js'
 import { cartIsComplete } from '../src/modules/document-request/documentRequestCart.js'
 import { professorPdfBundle, PDF_BUNDLE_LIMIT } from '../src/modules/grading/professorClassGroups.js'
 
-test('the Final Grade summary shows only the Midterm and Final grades', async () => {
-  const view = await read('src/modules/grading/GradingView.vue')
+test('the Final Grade summary shows Midterm, Finals and Final grades in distinct columns', async () => {
+  const [view, styles] = await Promise.all([
+    read('src/modules/grading/GradingView.vue'),
+    read('src/modules/grading/grading.css'),
+  ])
   const summary = view.slice(view.indexOf('<table class="grade-final-live-table">'), view.indexOf('</table>', view.indexOf('<table class="grade-final-live-table">')))
-  assert.match(summary, /Midterm Grade/)
-  assert.match(summary, /Final Grade/)
-  assert.doesNotMatch(summary, /Finals Grade|result\.preview\.finals/)
+  assert.match(summary, /data-grade-kind="midterm">Midterm Grade<\/th><th data-grade-kind="finals">Finals Grade<\/th><th data-grade-kind="final-grade">Final Grade/)
+  assert.match(summary, /data-grade-kind="finals">\{\{displayLiveGrade\(result\.preview\.finals\)\}\}<\/td>/)
+  assert.match(styles, /--grade-kind-finals: #1d5fa8/)
+  assert.match(styles, /\.grade-final-live-table \{[^}]*min-width: 900px;/)
 })
 
 test('students pick from the Registrar\'s purposes, and the Registrar can add, edit and delete them', async () => {

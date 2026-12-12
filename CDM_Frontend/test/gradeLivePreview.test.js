@@ -87,6 +87,16 @@ test('missing and invalid scores never claim an official final result', () => {
   assert.equal(displayLiveGrade(invalid.final), '—')
 })
 
+test('Finals Grade shows a placeholder before Finals scores are entered', () => {
+  const noFinalsScores = {
+    ...sheet,
+    assessments: sheet.assessments.map(assessment => ({ ...assessment, scores: [] })),
+  }
+  const result = calculateLiveGradeResult({ student, sheet: noFinalsScores, drafts: { '1:11': '80' }, scales })
+  assert.equal(displayLiveGrade(result.finals), '—')
+  assert.equal(displayLiveGrade(result.final), '—')
+})
+
 test('subpassing percentage receives only the configured failed remark', () => {
   const result = preview({ '1:11': '30' })
   assert.equal(displayLiveGrade(result.final), '66.00')

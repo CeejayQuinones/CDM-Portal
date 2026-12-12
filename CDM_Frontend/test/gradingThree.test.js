@@ -54,16 +54,30 @@ test('Grade Submission is website-only and Professor-only', async () => {
 })
 
 test('Final grades show Registrar-controlled weights read-only and retain submission confirmation', async () => {
-  const [view, submission, service] = await Promise.all([
+  const [view, submission, service, styles] = await Promise.all([
     read('src/modules/grading/GradingView.vue'),
     read('src/modules/grading/ProfessorGradeSubmissionView.vue'),
     read('src/modules/grading/gradingService.js'),
+    read('src/modules/grading/grading.css'),
   ])
 
   assert.match(view, /gradingService\.readiness/)
   assert.doesNotMatch(view, /gradingService\.saveFinalWeights|v-model\.number="workspace\.sheet\.(?:midterm|finals)_weight"/)
-  assert.match(view, /:value="workspace\.sheet\.midterm_weight" type="text" readonly/)
-  assert.match(view, /:value="workspace\.sheet\.finals_weight" type="text" readonly/)
+  assert.match(view, /<output class="grade-final-weight-value">\{\{ workspace\.sheet\.midterm_weight \}\}<\/output>/)
+  assert.match(view, /<output class="grade-final-weight-value">\{\{ workspace\.sheet\.finals_weight \}\}<\/output>/)
+  const professorFinalWeights = view.match(/<div class="grade-final-weights".*?<\/div>/)?.[0]
+  assert.ok(professorFinalWeights)
+  assert.doesNotMatch(professorFinalWeights, /<input/)
+  const periodToolbar = view.match(/<div v-if="isWebsitePresentation" class="grade-period-toolbar"[\s\S]*?<\/div>\s*<nav v-else/)?.[0]
+  assert.ok(periodToolbar)
+  assert.match(periodToolbar, /<nav class="grading-tabs"/)
+  assert.match(periodToolbar, /class="grade-final-weights"/)
+  assert.match(periodToolbar, /v-if="activePeriod==='final'" class="grading-button primary grade-pdf-action"/)
+  assert.doesNotMatch(periodToolbar, /Set by the Registrar · read-only|<input/)
+  assert.doesNotMatch(view, /class="grading-button secondary grade-pdf-action"/)
+  assert.match(styles, /\.grade-period-toolbar \{[^}]*border: 1px solid var\(--border-strong\);[^}]*display: grid;[^}]*grid-template-columns:/)
+  assert.match(styles, /\.grade-final-weights \{[^}]*flex-wrap: nowrap;/)
+  assert.doesNotMatch(styles, /\.grade-final-weight-value \{[^}]*border:/)
   assert.match(view, /saveRegistrarFinalWeights/)
   assert.match(view, /Final grade weights/)
   assert.match(view, /gradingService\.submit\(/)

@@ -4232,17 +4232,15 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
 
 .grade-final-live-section { min-width: 0; }
 .grade-final-live-section .grading-table-wrap { overflow-x: auto; }
-.grade-final-live-table { font-variant-numeric: tabular-nums; min-width: 780px; width: 100%; }
+.grade-final-live-table { font-variant-numeric: tabular-nums; min-width: 900px; width: 100%; }
 
 @media (max-width: 620px) {
   .website-professor-grading .grade-sheet-toolbar .grade-find-control { grid-template-columns: minmax(0, 1fr); }
   .website-professor-grading .grade-command-caption { display: none; }
-  /* Four actions do not fit one phone row: two rows (Add + Excel, then PDF + Tools) so labels never run into each other. */
+  /* Grade-entry actions can wrap on phones so labels never overlap. */
   .website-professor-grading .grade-sheet-toolbar .grade-command-strip { flex-wrap: wrap; row-gap: 0; }
   .website-professor-grading .grade-sheet-toolbar .grade-add-action,
-  .website-professor-grading .grade-sheet-toolbar .grade-excel-action,
-  .website-professor-grading .grade-sheet-toolbar .grade-pdf-action { flex: 1 1 calc(50% - 1px); padding-inline: .55rem; }
-  .website-professor-grading .grade-sheet-toolbar .grade-pdf-action { border-top: 1px solid var(--border-color); }
+  .website-professor-grading .grade-sheet-toolbar .grade-excel-action { flex: 1 1 calc(50% - 1px); padding-inline: .55rem; }
   .website-professor-grading .grade-sheet-toolbar .grade-entry-tools-menu { border-top: 1px solid var(--border-color); flex: 1 1 calc(50% - 1px); }
   .website-professor-grading .grade-sheet-toolbar .grade-entry-tools-menu .grade-more-tools { width: 100%; }
   .website-professor-grading .grade-command-copy small,
@@ -4419,18 +4417,6 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
   gap: .65rem;
   text-align: left;
 }
-.website-professor-grading .grade-sheet-toolbar .grade-pdf-action {
-  background: transparent;
-  border: 0;
-  border-left: 1px solid var(--border-color);
-  border-radius: 0;
-  color: var(--text-primary);
-  min-height: 58px;
-  padding: .4rem .9rem;
-}
-.website-professor-grading .grade-sheet-toolbar .grade-pdf-action:hover:not(:disabled) { background: var(--bg-hover); }
-.website-professor-grading .grade-sheet-toolbar .grade-pdf-action:disabled { opacity: .5; }
-.website-professor-grading .grade-sheet-toolbar .grade-pdf-action:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .website-professor-grading .grade-pdf-action svg { fill: none; height: 17px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; width: 17px; }
 .website-professor-grading .grade-pdf-action .grade-command-icon { background: color-mix(in srgb, var(--danger) 14%, var(--bg-surface)); color: var(--danger); }
 .website-professor-grading .grade-final-actions .grade-pdf-action small { color: inherit; opacity: .8; }
@@ -4646,15 +4632,17 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
 .grade-entry-final-issues strong { font-size: .8rem; }
 .grade-entry-final-issues ul { color: var(--text-secondary); margin: .15rem 0 .35rem; padding-left: 1.15rem; }
 
-/* "Final Grade = Midterm __% + Finals __%" on the Final Grade tab (moved here from Grade Submission). */
+/* Registrar-controlled final-grade formula shared by the Professor's period tabs. */
 .grade-final-actions { align-items: center; flex-wrap: wrap; gap: .6rem; justify-content: space-between; }
-.grade-final-weights { align-items: center; display: flex; flex-wrap: wrap; gap: .45rem .6rem; font-size: .88rem; font-weight: 750; }
-.grading-page .grade-final-weights label { align-items: center; display: inline-flex; gap: .35rem; font-size: .85rem; }
-.grading-page .grade-final-weights label span { color: var(--text-secondary); }
-.grading-page .grade-final-weights input { padding: .4rem .45rem; text-align: right; width: 4.4rem; }
-.grading-page .grade-final-weights input[readonly],
+.grade-period-toolbar { align-items: center; background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: 12px; display: grid; gap: 1rem; grid-template-columns: minmax(220px, 1fr) max-content minmax(150px, 1fr); margin: .8rem 0 .6rem; max-width: 100%; overflow-x: auto; padding: .5rem .65rem; }
+html.website-ui-2-client .website-ui-2-shell .grade-period-toolbar .grading-tabs { background: transparent; border: 0; margin: 0; overflow: visible; padding: 0; width: max-content; }
+.grade-period-toolbar .grade-pdf-action { justify-self: end; white-space: nowrap; }
+.grade-final-weights { align-items: center; display: flex; flex-wrap: nowrap; gap: .45rem .6rem; font-size: .88rem; font-weight: 750; white-space: nowrap; }
+.grading-page .grade-final-weight-term { align-items: center; display: inline-flex; gap: .35rem; font-size: .85rem; }
+.grading-page .grade-final-weight-term > span { color: var(--text-secondary); }
+.grading-page .grade-final-weight-value { color: var(--text-primary); cursor: default; display: inline-block; font-variant-numeric: tabular-nums; text-align: right; user-select: none; }
 .grading-page .grading-final-weights input[readonly] { background: var(--bg-surface-alt); color: var(--text-secondary); cursor: default; }
-.grade-final-weights em { color: var(--text-secondary); font-style: normal; }
+.grade-final-weights em { background: none; color: var(--text-secondary); font-size: inherit; font-style: normal; padding: 0; }
 .grade-final-weights .grading-button { min-height: 36px; padding: .45rem .85rem; }
 .grade-final-weights small.grade-entry-midterm-blocked { color: var(--warning); font-weight: 700; }
 
