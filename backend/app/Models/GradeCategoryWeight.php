@@ -8,7 +8,7 @@ class GradeCategoryWeight extends Model
 {
     protected $guarded = ['id'];
 
-    protected $attributes = ['version' => 1];
+    protected $attributes = ['version' => 1, 'status' => 'active'];
 
     protected function casts(): array
     {

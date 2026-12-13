@@ -18,6 +18,8 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 
 class GradingService
 {
@@ -117,12 +119,14 @@ class GradingService
     public function saveAssessment(User $user, GradeSheet $sheet, array $input, ?GradeAssessment $assessment = null): GradeAssessment
     {
         $this->ownedSheet($user, $sheet);
-        $this->assertOpen($sheet, $input['period'] ?? $assessment?->period);
+        abort_if($assessment && $input['period'] !== $assessment->period, 422, 'The assessment grading period cannot be changed.');
+        $this->assertOpen($sheet, $assessment?->period ?? $input['period']);
 
         return DB::transaction(function () use ($user, $sheet, $input, $assessment) {
             $lockedSheet = GradeSheet::query()->lockForUpdate()->findOrFail($sheet->id);
             $this->ownedSheet($user, $lockedSheet);
-            $categories = GradeCategoryWeight::query()->where('grade_sheet_id', $sheet->id)->lockForUpdate()->pluck('category')->unique()->values();
+            $categoryRows = GradeCategoryWeight::query()->where('grade_sheet_id', $sheet->id)->lockForUpdate()->get();
+            $categories = $categoryRows->pluck('category')->unique()->values();
             $category = trim($input['category']);
             $existingCategory = $categories->first(fn ($value) => mb_strtolower($value) === mb_strtolower($category));
             if (! empty($input['create_category'])) {
@@ -134,6 +138,7 @@ class GradingService
                 $this->audit($user, 'grade_category.created', $sheet, null, ['category' => $category]);
             } else {
                 abort_unless($existingCategory === $category, 422, 'Choose a category already configured for this grade sheet.');
+                abort_unless($categoryRows->where('category', $category)->every(fn ($row) => $row->status === 'active'), 422, 'This category is archived. Restore it before adding an assessment.');
             }
             if ($assessment) {
                 $row = GradeAssessment::lockForUpdate()->where('grade_sheet_id', $sheet->id)->findOrFail($assessment->id);
@@ -176,7 +181,7 @@ class GradingService
             abort_if($labels->intersect($existingLabels)->isNotEmpty(), 409, 'An assessment with the same label already exists in this grading period.');
 
             $created = [];
-            $categories = GradeCategoryWeight::query()->where('grade_sheet_id', $lockedSheet->id)->where('period', $input['period'])->pluck('category')->all();
+            $categories = GradeCategoryWeight::query()->where('grade_sheet_id', $lockedSheet->id)->where('period', $input['period'])->where('status', 'active')->pluck('category')->all();
             foreach ($input['assessments'] as $assessment) {
                 abort_unless(in_array($assessment['category'], $categories, true), 422, 'Bulk entry uses a category that is not configured for this grade sheet.');
                 $created[] = GradeAssessment::create($assessment + [
@@ -202,6 +207,9 @@ class GradingService
         return DB::transaction(function () use ($user, $sheet, $assessment, $input) {
             $row = GradeAssessment::lockForUpdate()->where('grade_sheet_id', $sheet->id)->findOrFail($assessment->id);
             abort_unless($row->version === (int) $input['version'], 409, 'This assessment changed. Reload before continuing.');
+            if ($input['status'] === 'active') {
+                abort_unless(GradeCategoryWeight::query()->where('grade_sheet_id', $sheet->id)->where('period', $row->period)->where('category', $row->category)->where('status', 'active')->exists(), 422, 'Restore this category before restoring its assessment.');
+            }
             $row->status = $input['status'];
             $row->version++;
             $row->save();
@@ -317,17 +325,65 @@ class GradingService
         abort_unless(abs(array_sum(array_column($weights, 'weight_percentage')) - 100) < 0.001, 422, 'Category weights must total 100%.');
 
         return DB::transaction(function () use ($user, $sheet, $period, $weights) {
-            $configured = GradeCategoryWeight::query()->where('grade_sheet_id', $sheet->id)->where('period', $period)->lockForUpdate()->pluck('category')->sort()->values()->all();
+            $configured = GradeCategoryWeight::query()->where('grade_sheet_id', $sheet->id)->where('period', $period)->where('status', 'active')->lockForUpdate()->pluck('category')->sort()->values()->all();
             $submitted = collect($weights)->pluck('category')->sort()->values()->all();
             abort_unless($submitted === $configured, 422, 'Include every configured category exactly once.');
             foreach ($weights as $input) {
-                $row = GradeCategoryWeight::lockForUpdate()->where(['grade_sheet_id' => $sheet->id, 'period' => $period, 'category' => $input['category']])->firstOrFail();
+                $row = GradeCategoryWeight::lockForUpdate()->where(['grade_sheet_id' => $sheet->id, 'period' => $period, 'category' => $input['category'], 'status' => 'active'])->firstOrFail();
                 abort_unless($row->version === (int) $input['version'], 409, 'Category weights changed. Reload before continuing.');
                 $row->update(['weight_percentage' => $input['weight_percentage'], 'version' => $row->version + 1]);
             }
             $this->audit($user, 'grade_weights.updated', $sheet, null, ['period' => $period]);
 
-            return $sheet->weights()->where('period', $period)->orderBy('id')->get()->all();
+            return $sheet->weights()->where('period', $period)->where('status', 'active')->orderBy('id')->get()->all();
+        });
+    }
+
+    public function archiveCategory(User $user, GradeSheet $sheet, array $input): array
+    {
+        $this->ownedSheet($user, $sheet);
+        $this->assertOpen($sheet, $input['period']);
+        if (! Hash::check($input['password'], $user->password)) {
+            throw ValidationException::withMessages(['password' => ['The password is incorrect.']]);
+        }
+
+        return DB::transaction(function () use ($user, $sheet, $input): array {
+            $locked = GradeSheet::query()->lockForUpdate()->findOrFail($sheet->id);
+            $this->ownedSheet($user, $locked);
+            $this->assertOpen($locked, $input['period']);
+            $category = $input['category'];
+            abort_unless(! in_array($category, self::CATEGORIES, true), 422, 'The four built-in grading categories cannot be archived.');
+            $rows = GradeCategoryWeight::query()->where('grade_sheet_id', $locked->id)->where('category', $category)->lockForUpdate()->get();
+            abort_unless($rows->count() === 2 && $rows->pluck('period')->unique()->count() === 2, 404, 'Category not found.');
+            abort_unless($rows->every(fn ($row) => $row->status === 'active'), 409, 'This category has already been archived. Reload the grade sheet.');
+            abort_unless($rows->every(fn ($row) => (float) $row->weight_percentage === 0.0), 422, 'Set this category to 0% in both Midterm and Finals before archiving it.');
+            abort_unless(! GradeAssessment::query()->where('grade_sheet_id', $locked->id)->where('category', $category)->where('status', 'active')->exists(), 422, 'Archive all active assessment columns in this category before archiving the category.');
+            foreach ($rows as $row) {
+                $row->update(['status' => 'archived', 'version' => $row->version + 1]);
+            }
+            $this->audit($user, 'grade_category.archived', $locked, null, ['category' => $category]);
+
+            return $rows->all();
+        });
+    }
+
+    public function restoreCategory(User $user, GradeSheet $sheet, array $input): array
+    {
+        $this->ownedSheet($user, $sheet);
+        $this->assertOpen($sheet, $input['period']);
+
+        return DB::transaction(function () use ($user, $sheet, $input): array {
+            $locked = GradeSheet::query()->lockForUpdate()->findOrFail($sheet->id);
+            $this->ownedSheet($user, $locked);
+            $this->assertOpen($locked, $input['period']);
+            $rows = GradeCategoryWeight::query()->where('grade_sheet_id', $locked->id)->where('category', $input['category'])->lockForUpdate()->get();
+            abort_unless($rows->count() === 2 && $rows->every(fn ($row) => $row->status === 'archived'), 404, 'Archived category not found.');
+            foreach ($rows as $row) {
+                $row->update(['status' => 'active', 'version' => $row->version + 1]);
+            }
+            $this->audit($user, 'grade_category.restored', $locked, null, ['category' => $input['category']]);
+
+            return $rows->all();
         });
     }
 
@@ -559,7 +615,7 @@ class GradingService
         $sheet->load(['assessments.scores', 'weights']);
         $schedule = GradePeriodSchedule::where(['academic_year_id' => $assignment->section->academic_year_id, 'semester_id' => $assignment->section->semester_id])->first();
 
-        return ['class' => $this->classData($assignment, $roster->count(), $schedule), 'sheet' => $sheet, 'roster' => $roster, 'schedule' => $this->scheduleData($schedule), 'late_submission_extension' => $this->lateExtensionData($this->activeLateExtension($sheet)), 'categories' => collect(self::CATEGORIES)->merge($sheet->weights->pluck('category'))->unique()->values()->all(), 'grade_scales' => GradingScale::query()->where('is_active', true)->orderByDesc('min_percentage')->get(['min_percentage', 'max_percentage', 'grade_point', 'remark', 'is_active'])];
+        return ['class' => $this->classData($assignment, $roster->count(), $schedule), 'sheet' => $sheet, 'roster' => $roster, 'schedule' => $this->scheduleData($schedule), 'late_submission_extension' => $this->lateExtensionData($this->activeLateExtension($sheet)), 'categories' => collect(self::CATEGORIES)->merge($sheet->weights->where('status', 'active')->pluck('category'))->unique()->values()->all(), 'grade_scales' => GradingScale::query()->where('is_active', true)->orderByDesc('min_percentage')->get(['min_percentage', 'max_percentage', 'grade_point', 'remark', 'is_active'])];
     }
 
     private function classData(SectionSubject $assignment, ?int $count = null, ?GradePeriodSchedule $schedule = null): array

@@ -7,7 +7,7 @@ const validScore = (value, maximum) => value !== '' && value !== null && value !
 export function calculatePeriodPreview({ student, period, assessments, weights, drafts }) {
   const active = assessments.filter(item => item.period === period && item.status === 'active')
   if (!active.length) return { value: null, state: 'empty' }
-  const periodWeights = weights.filter(item => item.period === period)
+  const periodWeights = weights.filter(item => item.period === period && item.status !== 'archived')
   if (Math.abs(periodWeights.reduce((sum, item) => sum + Number(item.weight_percentage), 0) - 100) > 0.005) {
     return { value: null, state: 'criteria' }
   }

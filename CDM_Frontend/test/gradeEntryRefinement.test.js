@@ -47,6 +47,7 @@ test('website toolbar keeps assessment and Excel actions visible while grouping 
 
   assert.match(view, /class="grading-button primary grade-add-action"[^>]*>[\s\S]*?<strong>Add Assessment<\/strong>/)
   assert.match(view, /class="grading-button secondary workbook-launch grade-excel-action"/)
+  assert.doesNotMatch(view, /<small>New score column<\/small>|<small>Workbook mode<\/small>/)
   assert.match(view, /class="grading-toolbar-actions grade-command-strip"/)
   assert.match(view, /class="grade-entry-tools-menu"/)
   assert.match(view, /aria-label="More grade sheet tools"/)
@@ -60,6 +61,43 @@ test('website toolbar keeps assessment and Excel actions visible while grouping 
   assert.match(css, /@media \(max-width: 820px\)[\s\S]*\.website-professor-grading \.grade-sheet-toolbar[\s\S]*grid-template-columns: 1fr;/)
 })
 
+test('period sign separates open Midterm entry from later combined Registrar submission', async () => {
+  const [view, css] = await Promise.all([
+    read('src/modules/grading/GradingView.vue'),
+    read('src/modules/grading/grading.css'),
+  ])
+
+  assert.match(view, /v-if="!\['Open','Late access'\]\.includes\(submissionWindow\)" class="grade-entry-window-sign"/)
+  assert.match(view, /<b>Midterm entry<\/b>/)
+  assert.match(view, /<b>Finals entry<\/b>/)
+  assert.match(view, /<b>Registrar submission<\/b>/)
+  assert.match(view, /Registrar submission opens with Finals on/)
+  assert.match(view, /Midterm score entry follows its own window/)
+  assert.match(view, /tabindex="0" aria-describedby="midterm-entry-info"/)
+  assert.match(view, /tabindex="0" aria-describedby="finals-entry-info"/)
+  assert.match(view, /tabindex="0" aria-describedby="registrar-submission-info"/)
+  assert.match(view, /<span id="registrar-submission-info" class="grade-entry-status-tooltip" role="tooltip">\{\{submissionWindowInfo\}\}<\/span>/)
+  assert.match(view, /v-if="finalBlockNote&&\['Open','Late access'\]\.includes\(submissionWindow\)"/)
+  assert.match(css, /\.grade-entry-window-sign \[data-state='Open'\] strong/)
+  assert.match(css, /\.grade-entry-window-sign > span:hover \.grade-entry-status-tooltip/)
+  assert.match(css, /\.grade-entry-window-sign > span:focus-visible \.grade-entry-status-tooltip/)
+})
+
+test('disabled Add Assessment explains period and draft blockers on hover or focus', async () => {
+  const [view, css] = await Promise.all([
+    read('src/modules/grading/GradingView.vue'),
+    read('src/modules/grading/grading.css'),
+  ])
+
+  assert.match(view, /const addAssessmentDisabledReason=computed/)
+  assert.match(view, /grade entry opens \$\{fmt\(periodState\.value\.opens_at\)\}/)
+  assert.match(view, /class="grade-add-action-wrap" :tabindex="addAssessmentDisabledReason\?0:-1"/)
+  assert.match(view, /:disabled="!editable\|\|recoveryPending\|\|dirtyScoreCount"/)
+  assert.match(view, /v-if="addAssessmentDisabledReason" class="grade-utility-tooltip"/)
+  assert.match(css, /\.grade-add-action-wrap:hover \.grade-utility-tooltip/)
+  assert.match(css, /\.grade-add-action-wrap:focus-visible \.grade-utility-tooltip/)
+})
+
 test('save strip distinguishes saved, dirty, and invalid score states without changing save behavior', async () => {
   const [view, css] = await Promise.all([
     read('src/modules/grading/GradingView.vue'),
@@ -70,6 +108,9 @@ test('save strip distinguishes saved, dirty, and invalid score states without ch
   assert.match(view, /dirtyScoreCount\.value===1\?'score':'changes'/)
   assert.match(view, /All score changes are saved\./)
   assert.match(view, /class="grade-save-actions"/)
+  assert.match(view, /<button v-if="dirtyScoreCount&&!editingColumns"[^>]*@click="discardScoreChanges"/)
+  assert.match(view, /<button v-if="dirtyScoreCount&&!editingColumns"[^>]*@click="saveAllScores"/)
+  assert.match(view, /class="grading-button secondary grade-sheet-fullscreen-toggle"/)
   assert.match(view, /@click="discardScoreChanges"/)
   assert.match(view, /@click="saveAllScores"/)
   assert.match(css, /\.grade-sheet-savebar\[data-state='dirty'\]/)

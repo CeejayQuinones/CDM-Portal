@@ -64,6 +64,15 @@ test('adding and archiving assessments recalculates spans without phantom column
   assert.equal(afterArchive.columnCount, before.columnCount)
 })
 
+test('an active custom category remains selectable after its last column is archived', () => {
+  const model = buildGradeTableModel([assessment(9, 'Notes', 'Notes 1', 'archived')], 'midterm', ['Quiz', 'Activity', 'Recitation', 'Major Exam', 'Notes'])
+  const notes = model.assessmentGroups.find(group => group.label === 'Notes')
+
+  assert.equal(notes.columns.length, 1)
+  assert.equal(notes.columns[0].kind, 'assessment-placeholder')
+  assert.equal(model.assessmentColumns.length, 0)
+})
+
 test('long assessment labels do not change deterministic column geometry', () => {
   const short = buildGradeTableModel([assessment(1, 'Quiz', 'Q1')])
   const long = buildGradeTableModel([assessment(1, 'Quiz', 'Comprehensive Quiz With A Very Long Registrar Label')])
@@ -93,7 +102,7 @@ test('period sheets expose only the active period result while Final Grade keeps
   assert.equal(buildGradeTableModel([], 'finals').periodResultColumn.field, 'finals_grade')
   assert.match(view, /gradeTableModel\.periodResultColumn\.label/)
   assert.match(view, /displayLiveGrade\(periodPreviewFor\(s\)\)/)
-  assert.match(view, /<th>No\.<\/th><th>Student No\.<\/th><th>Student Name<\/th><th data-grade-kind="midterm">Midterm Grade<\/th><th data-grade-kind="final-grade">Final Grade<\/th><th>Grade Point<\/th><th>Remarks<\/th>/)
+  assert.match(view, /<th>No\.<\/th><th>Student No\.<\/th><th>Student Name<\/th><th data-grade-kind="midterm">Midterm Grade<\/th><th data-grade-kind="finals">Finals Grade<\/th><th data-grade-kind="final-grade">Final Grade<\/th><th>Grade Point<\/th><th>Remarks<\/th>/)
 })
 
 test('the rendered table uses one colgroup model for header, body, and width styles', async () => {
@@ -114,7 +123,7 @@ test('period changes rebuild the model from the currently filtered assessment re
   const view = await read('src/modules/grading/GradingView.vue')
 
   assert.match(view, /assessments=computed\(\(\)=>workspace\.value\?\.sheet\.assessments\.filter\(a=>a\.period===activePeriod\.value\)/)
-  assert.match(view, /gradeTableModel=computed\(\(\)=>buildGradeTableModel\(gridAssessments\.value,activePeriod\.value\)\)/)
+  assert.match(view, /gradeTableModel=computed\(\(\)=>buildGradeTableModel\(gridAssessments\.value,activePeriod\.value,workspace\.value\?\.categories\|\|\[\]\)\)/)
   assert.match(view, /activePeriod\.value=period/)
 })
 

@@ -28,8 +28,11 @@ function jump(row) {
   const element = props.scroller
   const target = element?.querySelector(`[data-row-id="${CSS.escape(String(row.id))}"]`)
   if (!element || !target) return
-  const header = element.querySelector('thead')?.offsetHeight || 0
-  element.scrollTo({ top: Math.max(0, target.offsetTop - header - 8), behavior: 'smooth' })
+  target.scrollIntoView({
+    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    block: 'center',
+    inline: 'nearest',
+  })
 }
 </script>
 

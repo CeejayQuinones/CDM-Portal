@@ -410,6 +410,27 @@ class GradingController extends Controller
         return $this->ok($this->grading->updateWeights($request->user(), $gradeSheet, $period, $input['weights']));
     }
 
+    public function archiveCategory(Request $request, GradeSheet $gradeSheet)
+    {
+        $input = $request->validate([
+            'period' => ['required', Rule::in(['midterm', 'finals'])],
+            'category' => ['required', 'string', 'max:30'],
+            'password' => ['required', 'string'],
+        ]);
+
+        return $this->ok($this->grading->archiveCategory($request->user(), $gradeSheet, $input));
+    }
+
+    public function restoreCategory(Request $request, GradeSheet $gradeSheet)
+    {
+        $input = $request->validate([
+            'period' => ['required', Rule::in(['midterm', 'finals'])],
+            'category' => ['required', 'string', 'max:30'],
+        ]);
+
+        return $this->ok($this->grading->restoreCategory($request->user(), $gradeSheet, $input));
+    }
+
     public function readiness(Request $request, GradeSheet $gradeSheet)
     {
         return $this->ok($this->workflow->readiness($request->user(), $gradeSheet));

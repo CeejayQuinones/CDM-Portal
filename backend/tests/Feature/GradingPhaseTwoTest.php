@@ -249,6 +249,38 @@ class GradingPhaseTwoTest extends TestCase
         ])->assertUnprocessable();
     }
 
+    public function test_custom_category_archive_requires_password_and_preserves_grading_history(): void
+    {
+        $base = '/api/grading/sheets/'.$this->sheet->id;
+        $assessment = $this->postJson($base.'/assessments', [
+            'period' => 'midterm', 'label' => 'Notes 1', 'category' => 'Notes', 'create_category' => true,
+            'max_score' => 100, 'display_order' => 99,
+        ])->assertCreated()->json('data');
+        $this->putJson($base.'/scores', [
+            'assessment_id' => $assessment['id'],
+            'scores' => [['enrollment_subject_id' => $this->enrollmentSubject->id, 'score' => 86]],
+        ])->assertOk();
+
+        $this->postJson($base.'/categories/archive', ['period' => 'midterm', 'category' => 'Notes'])->assertUnprocessable();
+        $this->postJson($base.'/categories/archive', ['period' => 'midterm', 'category' => 'Notes', 'password' => 'wrong'])->assertUnprocessable();
+        $this->postJson($base.'/categories/archive', ['period' => 'midterm', 'category' => 'Quiz', 'password' => 'password'])->assertUnprocessable();
+        $this->postJson($base.'/categories/archive', ['period' => 'midterm', 'category' => 'Notes', 'password' => 'password'])->assertUnprocessable();
+
+        $this->patchJson($base.'/assessments/'.$assessment['id'].'/status', ['version' => $assessment['version'], 'status' => 'archived'])->assertOk();
+        $this->postJson($base.'/categories/archive', ['period' => 'midterm', 'category' => 'Notes', 'password' => 'password'])->assertOk();
+        $this->assertDatabaseHas('grade_category_weights', ['grade_sheet_id' => $this->sheet->id, 'period' => 'midterm', 'category' => 'Notes', 'status' => 'archived']);
+        $this->assertDatabaseHas('grade_category_weights', ['grade_sheet_id' => $this->sheet->id, 'period' => 'finals', 'category' => 'Notes', 'status' => 'archived']);
+        $this->assertDatabaseHas('grade_scores', ['grade_assessment_id' => $assessment['id'], 'score' => 86]);
+        $workspace = $this->postJson('/api/grading/classes/'.$this->sheet->section_subject_id.'/workspace')->assertOk()->json('data');
+        $this->assertNotContains('Notes', $workspace['categories']);
+        $this->assertTrue(app(GradingWorkflowService::class)->compute($this->sheet)['ready']);
+        $this->patchJson($base.'/assessments/'.$assessment['id'].'/status', ['version' => $assessment['version'] + 1, 'status' => 'active'])->assertUnprocessable();
+
+        $this->postJson($base.'/categories/restore', ['period' => 'midterm', 'category' => 'Notes'])->assertOk();
+        $this->assertDatabaseHas('grade_category_weights', ['grade_sheet_id' => $this->sheet->id, 'period' => 'finals', 'category' => 'Notes', 'status' => 'active']);
+        $this->patchJson($base.'/assessments/'.$assessment['id'].'/status', ['version' => $assessment['version'] + 1, 'status' => 'active'])->assertOk();
+    }
+
     public function test_zero_score_is_a_real_score_that_lowers_the_grade_and_can_be_submitted(): void
     {
         // School policy (2026-12-07): a 0 (e.g. absent from an exam) counts as a score, not as INC.

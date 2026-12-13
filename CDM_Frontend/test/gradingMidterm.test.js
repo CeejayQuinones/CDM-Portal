@@ -57,6 +57,7 @@ test('a marker bar beside both grade tables shows highlighted, error and failed 
   compileScript(descriptor, { id: 'row-markers' })
   assert.deepEqual(compileTemplate({ source: descriptor.template.content, filename: 'GradeRowMarkers.vue', id: 'row-markers' }).errors, [])
   assert.match(markers, /querySelector\(`\[data-row-id="\$\{CSS\.escape\(String\(row\.id\)\)\}"\]`\)/)
+  assert.match(markers, /target\.scrollIntoView\(\{/)
   assert.match(view, /<GradeRowMarkers :rows="scoreRowMarkers" :total="roster\.length" :scroller="gradeSheetScroller" \/>/)
   assert.match(view, /<GradeRowMarkers :rows="finalRowMarkers" :total="finalGradeResults\.length" :scroller="finalTableScroller" \/>/)
   const { bindings } = compileScript(parse(view, { filename: 'GradingView.vue' }).descriptor, { id: 'grading-view-markers' })

@@ -87,7 +87,7 @@ test('Submit to Registrar explains what is missing instead of letting the server
   const view = await read('src/modules/grading/GradingView.vue')
   assert.match(view, /return count\?`\$\{count\} \$\{count===1\?'requirement is':'requirements are'\} left before you can submit\.`:'The grades are not complete yet\.'/)
   assert.match(view, /if\(!canSubmit\.value\)\{error\.value=finalBlockNote\.value\|\|'These grades cannot be submitted yet\.';return\}/)
-  assert.match(view, /<span v-if="finalBlockNote" class="grade-entry-midterm-blocked">\{\{finalBlockNote\}\}<\/span>/)
+  assert.match(view, /<span v-if="finalBlockNote&&\['Open','Late access'\]\.includes\(submissionWindow\)" class="grade-entry-midterm-blocked">\{\{finalBlockNote\}\}<\/span>/)
   assert.match(view, /<summary>Show what is missing<\/summary>/)
 })
 

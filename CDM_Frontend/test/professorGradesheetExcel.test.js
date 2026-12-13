@@ -14,6 +14,8 @@ test('Website Professor Grade Entry exposes one guided Edit in Excel action usin
   assert.match(view, /isWebsitePresentation\?assessments\.value\.filter/)
   assert.match(view, /<strong>Edit in Excel<\/strong>/)
   assert.match(view, /class="grading-button secondary workbook-launch grade-excel-action"/)
+  assert.equal([...view.matchAll(/<strong>Edit in Excel<\/strong>/g)].length, 1)
+  assert.doesNotMatch(view, /<small>Workbook mode<\/small>/)
   assert.doesNotMatch(view, />Export Excel<\/button>/)
   assert.doesNotMatch(view, />Import Excel<\/button>/)
   assert.match(view, /modal\.value='excel-workflow'/)

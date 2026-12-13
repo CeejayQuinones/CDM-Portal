@@ -36,10 +36,36 @@ test('Grade Entry preserves score validation, one save action, column management
   assert.match(view, /@click="saveAllScores"/)
   assert.match(view, /clearSavedScoreBatch/)
   assert.match(view, /remain.*unsaved/)
-  assert.match(view, /@click="requestAssessmentArchive/)
+  assert.match(view, /@click="requestAssessmentArchive\(column\.assessment,\$event\)"/)
   assert.match(view, /onBeforeRouteLeave/)
   assert.match(view, /unsaved score changes/)
   assert.match(view, /Save or discard pending score changes before opening Grade Submission/)
+})
+
+test('the website grade sheet expands as one scrolling page with a smooth, accessible exit', async () => {
+  const [view, styles] = await Promise.all([
+    read('src/modules/grading/GradingView.vue'),
+    read('src/modules/grading/grading.css'),
+  ])
+
+  assert.match(view, /<section ref="gradeEntrySheet" class="grade-entry-sheet" :class="\{'is-expanded':scoreSheetFullscreen\}"/)
+  assert.match(view, /<RegistrarGradesheetHeader v-if="isWebsitePresentation&&!scoreSheetFullscreen"/)
+  assert.match(view, /<section ref="gradeEntrySheet" class="grade-entry-sheet"[^>]*>\s*<RegistrarGradesheetHeader v-if="scoreSheetFullscreen" class="grade-fullscreen-header"/)
+  assert.match(view, /class="grade-fullscreen-header"[^>]*:class-context="workspace\.class"[^>]*:grade-scales="workspace\.grade_scales\|\|\[\]"/)
+  assert.match(view, /class="grading-button secondary grade-sheet-fullscreen-toggle" :aria-label="scoreSheetFullscreen\?'Exit full screen table':'Full screen table'" :aria-pressed="scoreSheetFullscreen"/)
+  const saveActions = view.slice(view.indexOf('<div class="grade-save-actions">'), view.indexOf('</div>', view.indexOf('<div class="grade-save-actions">')))
+  assert.ok(saveActions.indexOf('@click="saveAllScores"') < saveActions.indexOf('class="grading-button secondary grade-sheet-fullscreen-toggle"'))
+  assert.match(view, /<svg v-if="scoreSheetFullscreen"[\s\S]*<svg v-else[\s\S]*id="grade-fullscreen-help" class="grade-utility-tooltip"/)
+  assert.match(view, /sheet\.animate\(frames,\{duration:280,easing:'cubic-bezier\(\.22,1,\.36,1\)'/)
+  assert.match(view, /prefers-reduced-motion: reduce/)
+  assert.match(view, /document\.addEventListener\('keydown',closeExpandedGradeSheetOnEscape\)/)
+  assert.match(view, /restoreGradeSheetPageScroll\(\)/)
+  assert.doesNotMatch(view, /requestFullscreen|exitFullscreen/)
+  assert.match(styles, /\.grade-entry-sheet\.is-expanded \{[^}]*height: 100dvh;[^}]*overflow-y: auto;[^}]*position: fixed;/)
+  assert.match(styles, /\.grade-entry-sheet\.is-expanded \.grade-sheet-scroll \{[^}]*max-height: none;[^}]*overflow-x: auto;[^}]*overflow-y: hidden;/)
+  assert.match(styles, /\.grade-entry-sheet\.is-expanded \.grade-fullscreen-header \{[^}]*max-height: none;[^}]*overflow: hidden;/)
+  assert.match(styles, /\.grade-sheet-fullscreen-toggle:hover \.grade-utility-tooltip/)
+  assert.match(styles, /\.website-professor-grading \.grade-entry-sheet \.grade-sheet-savebar \{[^}]*position: relative;[^}]*z-index: 20;/)
 })
 
 test('Grade Submission is website-only and Professor-only', async () => {

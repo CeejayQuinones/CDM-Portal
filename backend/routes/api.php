@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\LegacyMigrationUploadController;
 use App\Http\Controllers\Api\PortalNoticeController;
 use App\Http\Controllers\Api\PushTokenController;
 use App\Http\Controllers\Api\RegistrarAppointmentBlockedDateController;
+use App\Http\Controllers\Api\RegistrarActivityLogController;
 use App\Http\Controllers\Api\RegistrarCabinetController;
 use App\Http\Controllers\Api\RegistrarDashboardController;
 use App\Http\Controllers\Api\RegistrarDocumentRequestBatchController;
@@ -73,7 +74,7 @@ Route::post('/student-account/verify-code', [StudentAccountActivationController:
 Route::post('/student-account/activate', [StudentAccountActivationController::class, 'activate'])->middleware('throttle:student-account-activate');
 Route::post('/student-account/visit-requests', [StudentAccountVisitController::class, 'store'])->middleware('throttle:visit-request');
 Route::get('/student-account/visit-requests/{reference}', [StudentAccountVisitController::class, 'show'])->whereUuid('reference')->middleware('throttle:visit-status');
-Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void {
+Route::middleware(['auth:sanctum', 'client.platform', 'registrar.activity'])->group(function (): void {
     Route::prefix('admin')->middleware('role.admin')->group(function (): void {
         Route::get('/dashboard', AdminDashboardController::class);
         Route::get('/registrars', [AccountProvisioningController::class, 'registrars']);
@@ -85,6 +86,7 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
         Route::patch('/system-health/errors/{event}/reopen', [SystemHealthController::class, 'reopen'])->whereNumber('event');
     });
     Route::prefix('registrar')->middleware('role.registrar-staff')->group(function (): void {
+        Route::get('/activity-logs', [RegistrarActivityLogController::class, 'index'])->middleware('throttle:60,1');
         Route::get('/legacy-migration/batches', [LegacyMigrationReviewController::class, 'index']);
         Route::get('/legacy-migration/batches/{batch}', [LegacyMigrationReviewController::class, 'show']);
         Route::post('/legacy-migration/batches/{batch}/approve', [LegacyMigrationReviewController::class, 'approve'])->middleware(['step-up', 'throttle:5,1,legacy-approve']);
@@ -183,6 +185,8 @@ Route::middleware(['auth:sanctum', 'client.platform'])->group(function (): void 
             Route::post('/sheets/{gradeSheet}/workbook/preview', [GradingController::class, 'previewWorkbook'])->middleware('throttle:20,1');
             Route::post('/sheets/{gradeSheet}/workbook/apply', [GradingController::class, 'applyWorkbook'])->middleware('throttle:10,1');
             Route::put('/sheets/{gradeSheet}/weights/{period}', [GradingController::class, 'weights']);
+            Route::post('/sheets/{gradeSheet}/categories/archive', [GradingController::class, 'archiveCategory'])->middleware('throttle:5,1');
+            Route::post('/sheets/{gradeSheet}/categories/restore', [GradingController::class, 'restoreCategory'])->middleware('throttle:10,1');
             Route::put('/sheets/{gradeSheet}/zero-policy', [GradingController::class, 'zeroPolicy']);
             Route::get('/sheets/{gradeSheet}/readiness', [GradingController::class, 'readiness']);
             Route::post('/sheets/{gradeSheet}/midterm/submit', [GradingMidtermController::class, 'submit']);

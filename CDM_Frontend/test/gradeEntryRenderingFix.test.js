@@ -52,7 +52,7 @@ test('website gradesheet fits the page width as one fixed-layout table and wraps
   assert.match(canonical, /@media \(max-width: 760px\) \{[\s\S]*min-width: var\(--grade-table-width\);/)
   assert.match(css, /\.grade-entry-sheet \.grade-sheet-scroll \{[\s\S]*scrollbar-gutter: stable;/)
   // Headings wrap between words only: a word is never split mid-letter in the narrower fitted columns.
-  assert.match(canonical, /\.grade-category-heading > span \{[\s\S]*-webkit-line-clamp: 2;[\s\S]*overflow-wrap: normal;[\s\S]*white-space: normal;[\s\S]*word-break: normal;/)
+  assert.match(canonical, /\.grade-category-heading \.grade-category-action > span \{[\s\S]*-webkit-line-clamp: 2;[\s\S]*overflow-wrap: normal;[\s\S]*white-space: normal;[\s\S]*word-break: normal;/)
   assert.match(canonical, /\.grade-sheet-assessment > span \{[\s\S]*overflow-wrap: normal;[\s\S]*white-space: normal;[\s\S]*word-break: normal;/)
   assert.doesNotMatch(canonical, /overflow-wrap: anywhere/)
   assert.doesNotMatch(canonical, /--grade-sticky-left|position: sticky|text-overflow: ellipsis/)

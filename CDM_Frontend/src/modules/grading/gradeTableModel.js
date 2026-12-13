@@ -47,13 +47,21 @@ export function compareFinalGradeResults(left, right) {
     || gradeCollator.compare(String(left?.student_number || '').trim(), String(right?.student_number || '').trim())
 }
 
-export function buildGradeTableModel(assessments = [], period = 'midterm') {
+export function buildGradeTableModel(assessments = [], period = 'midterm', configuredCategories = []) {
   const identityColumns = identityDefinitions.map(column => ({ ...column, kind: 'identity' }))
   const renderedAssessments = assessments.filter(assessment => assessment && assessment.status !== 'archived')
   const groups = GRADE_ASSESSMENT_CATEGORIES.map(label => ({ key: categoryKey(label), label, columns: [] }))
   const groupsByKey = new Map()
 
   for (const group of groups) groupsByKey.set(group.key, group)
+
+  for (const label of configuredCategories) {
+    const key = categoryKey(label)
+    if (!key || groupsByKey.has(key)) continue
+    const group = { key, label: String(label).trim(), columns: [] }
+    groupsByKey.set(key, group)
+    groups.push(group)
+  }
 
   for (const assessment of renderedAssessments) {
     const category = categoryIdentity(assessment)

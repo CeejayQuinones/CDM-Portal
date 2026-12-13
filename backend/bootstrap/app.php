@@ -10,6 +10,7 @@ use App\Http\Middleware\EnsureRegistrarOrAdminRole;
 use App\Http\Middleware\EnsureRegistrarStaffRole;
 use App\Http\Middleware\EnsureStudentRole;
 use App\Http\Middleware\RequireStepUpAuthentication;
+use App\Http\Middleware\RecordRegistrarActivity;
 use App\Services\Monitoring\ErrorMonitor;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -45,6 +46,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role.student' => EnsureStudentRole::class,
             'role.registrar-or-admin' => EnsureRegistrarOrAdminRole::class,
             'step-up' => RequireStepUpAuthentication::class,
+            'registrar.activity' => RecordRegistrarActivity::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

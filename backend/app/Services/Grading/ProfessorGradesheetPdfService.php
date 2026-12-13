@@ -210,7 +210,7 @@ class ProfessorGradesheetPdfService
         if ($active->isEmpty()) {
             return ['value' => null, 'state' => 'empty'];
         }
-        $weights = $sheet->weights->where('period', $period);
+        $weights = $sheet->weights->where('period', $period)->where('status', 'active');
         if (abs($weights->sum(fn ($weight) => (float) $weight->weight_percentage) - 100) > 0.005) {
             return ['value' => null, 'state' => 'criteria'];
         }

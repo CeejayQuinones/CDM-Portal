@@ -45,6 +45,7 @@ const PhysicalRecordsView = () => import('../modules/student-management/Physical
 const StudentRecordReportsView = () => import('../modules/student-management/StudentRecordReportsView.vue')
 const DocumentSubmissionsView = () => import('../modules/student-management/DocumentSubmissionsView.vue')
 const RegistrarDashboardView = () => import('../modules/registrar-dashboard/RegistrarDashboardView.vue')
+const RegistrarActivityLogsView = () => import('../modules/registrar-dashboard/RegistrarActivityLogsView.vue')
 const AccountProvisioningView = () => import('../modules/account-management/AccountProvisioningView.vue')
 const CampusNoticesView = () => import('../modules/campus-notices/CampusNoticesView.vue')
 
@@ -158,6 +159,12 @@ const routes = [
           title: 'Registrar Dashboard',
           roles: ROUTE_ROLES['registrar-dashboard'],
         },
+      }),
+      protectedRoute({
+        path: 'registrar/logs',
+        name: 'registrar-logs',
+        component: RegistrarActivityLogsView,
+        meta: { title: 'Registrar Logs', roles: ROUTE_ROLES['registrar-logs'], platforms: ['desktop'] },
       }),
       protectedRoute({
         path: 'admin-dashboard',

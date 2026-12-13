@@ -44,7 +44,7 @@ class GradingWorkflowService
             'professor.user.profile',
             'assessments' => fn ($q) => $q->where('status', 'active')->orderBy('period')->orderBy('display_order'),
             'assessments.scores',
-            'weights',
+            'weights' => fn ($q) => $q->where('status', 'active'),
         ]);
         $errors = [];
         $finalWeights = ['midterm' => $this->scaled($sheet->midterm_weight), 'finals' => $this->scaled($sheet->finals_weight)];

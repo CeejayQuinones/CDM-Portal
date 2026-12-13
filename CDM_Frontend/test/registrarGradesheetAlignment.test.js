@@ -10,7 +10,7 @@ test('website Grade Entry renders an institutional gradesheet header from verifi
     read('src/modules/grading/RegistrarGradesheetHeader.vue'),
   ])
 
-  assert.match(view, /<RegistrarGradesheetHeader v-if="isWebsitePresentation"/)
+  assert.match(view, /<RegistrarGradesheetHeader v-if="isWebsitePresentation&&!scoreSheetFullscreen"/)
   assert.match(header, /CDMSeal/)
   assert.match(header, /institutionProfile\.location/)
   assert.match(header, /institutionProfile\.name/)
@@ -28,7 +28,7 @@ test('Registrar-inspired spreadsheet has the requested identity, period, and ass
 
   assert.match(view, /class="professor-grade-sheet grouped-grade-sheet registrar-inspired-grid"/)
   assert.match(view, /scope="colgroup">Student Information/)
-  assert.match(view, /scope="colgroup"><span :title="group\.label">\{\{group\.label\}\}<\/span>/)
+  assert.match(view, /scope="colgroup"><button[^>]*class="grade-category-action"[^>]*>[\s\S]*?<span>\{\{group\.label\}\}<\/span>/)
   assert.match(view, /gradeTableModel\.periodResultColumn\.label/)
   assert.match(view, /gradeTableModel\.studentInformationColumns/)
   assert.match(model, /label: 'Student No\.'/)
@@ -42,7 +42,7 @@ test('assessment groups and score columns remain generated from real workspace r
     read('src/modules/grading/gradeTableModel.js'),
   ])
 
-  assert.match(view, /gradeTableModel=computed\(\(\)=>buildGradeTableModel\(gridAssessments\.value,activePeriod\.value\)\)/)
+  assert.match(view, /gradeTableModel=computed\(\(\)=>buildGradeTableModel\(gridAssessments\.value,activePeriod\.value,workspace\.value\?\.categories\|\|\[\]\)\)/)
   assert.match(view, /v-for="group in gradeTableModel\.assessmentGroups"/)
   assert.match(view, /v-for="column in gradeTableModel\.periodColumns"/)
   assert.match(view, /<template v-for="column in gradeTableModel\.periodColumns"/)

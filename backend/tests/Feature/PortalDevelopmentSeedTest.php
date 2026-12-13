@@ -97,7 +97,8 @@ class PortalDevelopmentSeedTest extends TestCase
         $this->assertStringStartsWith('%PDF', $this->get('/api/students/'.$legacy.'/history/export?format=pdf')->assertOk()->getContent());
         DB::enableQueryLog();
         $this->getJson('/api/students')->assertOk()->assertJsonCount(7, 'data');
-        $queries = count(DB::getQueryLog());
+        $queries = count(array_filter(DB::getQueryLog(), static fn (array $query): bool =>
+            ! str_contains($query['query'], 'registrar_activity_logs')));
         DB::disableQueryLog();
         $this->assertLessThanOrEqual(14, $queries);
         Sanctum::actingAs(User::where('username', 'dev_enr_01')->firstOrFail());
