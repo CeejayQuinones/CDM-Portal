@@ -357,31 +357,258 @@ html[data-student-theme='dark'] .website-home-seal-lockup strong { color: #6ee7b
 .website-home-header nav .website-home-app-link { display: inline-flex; align-items: center; gap: 6px; margin-left: 4px; border: 1px solid rgba(217, 169, 62, .55); border-radius: 10px; padding-inline: 13px; color: #efca69; }
 .website-home-header nav .website-home-app-link svg { width: 15px; height: 15px; }
 .website-home-header nav .website-home-app-link:hover { border-color: var(--home-gold); background: rgba(217, 169, 62, .12); color: #ffe7a6; }
-.website-home-app { background: var(--home-surface-soft); scroll-margin-top: 78px; }
-.website-home-app-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(280px, .9fr); gap: clamp(40px, 7vw, 96px); align-items: center; }
-.website-home-app-copy h2 { margin: 0; color: var(--home-ink); font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.25rem, 4.2vw, 4rem); font-weight: 500; letter-spacing: -.035em; line-height: 1.04; }
-.website-home-app-copy .website-home-lead { margin: 24px 0 18px; color: var(--home-ink); font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.1rem, 1.8vw, 1.4rem); line-height: 1.55; }
-.website-home-app-points { display: grid; gap: 10px; margin: 0 0 28px; padding: 0; list-style: none; color: var(--home-muted); font-size: .9rem; }
-.website-home-app-points li { display: flex; align-items: center; gap: 10px; }
-.website-home-app-points li::before { content: ''; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--home-emerald); }
-.website-home-app-download { display: grid; justify-items: start; gap: 12px; }
+.website-home-app { display: grid; align-items: center; min-height: calc(100svh - 78px); padding: clamp(16px, 3svh, 36px) 0; background: #071c14; scroll-margin-top: 78px; }
+.website-home-app-showcase { display: flex; flex-direction: column; gap: clamp(16px, 2.5svh, 28px); min-width: 0; border: 1px solid rgba(217, 169, 62, .22); border-radius: 24px; padding: clamp(18px, 2.5vw, 34px); background: radial-gradient(circle at 100% 0%, rgba(16, 185, 129, .18), transparent 44%), linear-gradient(125deg, #0a3021, #09251b 65%, #071b14); color: #f4f8f2; box-shadow: 0 24px 60px rgba(0, 0, 0, .22); }
+.website-home-app-intro { display: flex; justify-content: space-between; align-items: end; gap: 20px 32px; }
+.website-home-app-intro > div:first-child { min-width: 0; }
+.website-home-app-intro .website-home-section-label { margin-bottom: 8px; color: #5ad4a3; }
+.website-home-app-intro h2 { margin: 0; color: #f5f8f2; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2rem, 3.3vw, 3.1rem); font-weight: 500; letter-spacing: -.035em; line-height: 1.05; }
+.website-home-app-intro .website-home-lead { max-width: 62ch; margin: 10px 0 0; color: #c5d7cb; font-size: .88rem; line-height: 1.5; }
+.website-home-app-action { flex: 0 0 min(27vw, 260px); }
+.website-home-app-download { display: grid; gap: 8px; }
 .website-home-app-download a { text-decoration: none; }
+.website-home-app-download .website-home-button { width: 100%; min-height: 46px; }
 .website-home-app-download svg { width: 18px; height: 18px; }
-.website-home-app-download small { max-width: 440px; color: var(--home-muted); font-size: .76rem; line-height: 1.6; }
-.website-home-app-note { max-width: 460px; margin: 0; border: 1px dashed var(--home-border); border-radius: 12px; padding: 14px 16px; color: var(--home-muted); font-size: .85rem; line-height: 1.6; }
-.website-home-app-note strong { color: var(--home-ink); }
-.website-home-app-visual { display: grid; place-items: center; }
-.website-home-app-phone { position: relative; width: min(260px, 70vw); aspect-ratio: 9 / 18.5; border: 10px solid #0b1712; border-radius: 38px; background: linear-gradient(160deg, var(--home-deep-green), var(--home-forest)); box-shadow: var(--home-shadow), 0 0 0 1px rgba(217, 169, 62, .25); }
-.website-home-app-notch { position: absolute; top: 8px; left: 50%; width: 70px; height: 16px; transform: translateX(-50%); border-radius: 0 0 12px 12px; background: #0b1712; }
-.website-home-app-screen { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 54px 22px 22px; color: #fff; }
-.website-home-app-screen img { width: 64px; height: 64px; object-fit: contain; }
-.website-home-app-screen strong { font-family: Georgia, "Times New Roman", serif; font-size: 1.1rem; }
-.website-home-app-placeholder { width: 100%; flex: 1; display: grid; place-items: center; border: 1px dashed rgba(255, 255, 255, .3); border-radius: 14px; color: rgba(255, 255, 255, .55); font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-align: center; text-transform: uppercase; }
-.website-home-app-bar { width: 100%; height: 10px; border-radius: 6px; background: rgba(255, 255, 255, .14); }
-.website-home-app-bar.short { width: 62%; }
+.website-home-app-download small { color: #b6c9be; font-size: .72rem; line-height: 1.35; text-align: center; }
+.website-home-app-note { margin: 0; border: 1px solid rgba(217, 169, 62, .32); border-radius: 11px; padding: 12px 14px; color: #d8e4da; font-size: .8rem; line-height: 1.45; }
+.website-home-app-note strong { color: #f8e5a5; }
+.website-home-app-stage { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(210px, .6fr); gap: clamp(18px, 2.4vw, 32px); min-height: clamp(345px, calc(100svh - 340px), 500px); }
+.website-home-app-guide { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; border: 1px solid var(--home-border); border-radius: 18px; padding: clamp(16px, 2vw, 25px); background: var(--home-surface); color: var(--home-ink); }
+.website-home-app-guide-heading { display: flex; align-items: end; justify-content: space-between; gap: 8px 18px; }
+.website-home-app-guide-heading .website-home-section-label { margin-bottom: 5px; }
+.website-home-app-guide-heading h3 { margin: 0; color: var(--home-ink); font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.3rem, 1.8vw, 1.65rem); font-weight: 500; line-height: 1.15; }
+.website-home-app-guide-heading > p { max-width: 175px; margin: 0; color: var(--home-muted); font-size: .75rem; line-height: 1.45; }
+.website-home-app-guide-heading strong { color: var(--home-ink); }
+.website-home-app-carousel { display: grid; grid-template-columns: minmax(110px, .55fr) minmax(0, 1fr); gap: clamp(14px, 2vw, 30px); align-items: center; min-width: 0; }
+.website-home-app-carousel-copy { min-width: 0; }
+.website-home-app-step-count { display: inline-block; margin-bottom: 8px; color: var(--home-emerald); font-size: .7rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.website-home-app-carousel-copy h4 { margin: 0 0 8px; color: var(--home-ink); font-size: clamp(1.12rem, 1.6vw, 1.4rem); line-height: 1.2; }
+.website-home-app-carousel-copy p { margin: 0; color: var(--home-muted); font-size: .83rem; line-height: 1.5; }
+.website-home-app-carousel-phone { height: min(36svh, 310px); aspect-ratio: 624 / 1386; justify-self: center; overflow: hidden; border: 5px solid #0b1712; border-radius: 18px; background: #0b1712; box-shadow: 0 12px 30px rgb(0 0 0 / 19%); }
+.website-home-app-carousel-phone img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.website-home-app-visual { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-width: 0; border: 1px solid rgba(255, 255, 255, .12); border-radius: 18px; background: rgba(255, 255, 255, .045); }
+.website-home-app-phone { height: min(48svh, 435px); aspect-ratio: 624 / 1386; overflow: hidden; border: 6px solid #03150e; border-radius: 25px; background: #03150e; box-shadow: 0 15px 35px rgba(0, 0, 0, .3); }
+.website-home-app-screenshot { display: block; width: 100%; height: 100%; object-fit: cover; }
+.website-home-app-visual > span { color: #b6c9be; font-size: .72rem; text-align: center; }
+.website-home-app-slide-enter-active,.website-home-app-slide-leave-active { transition: opacity .18s ease, transform .18s ease; }
+.website-home-app-slide-enter-from { opacity: 0; transform: translateX(12px); }
+.website-home-app-slide-leave-to { opacity: 0; transform: translateX(-12px); }
+.website-home-app-carousel-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.website-home-app-carousel-controls > button { min-width: 84px; min-height: 36px; border: 1px solid var(--home-border); border-radius: 9px; padding: 6px 12px; background: var(--home-surface); color: var(--home-ink); cursor: pointer; font-size: .81rem; font-weight: 750; }
+.website-home-app-carousel-controls > button:hover:not(:disabled) { border-color: var(--home-emerald); color: var(--home-emerald); }
+.website-home-app-carousel-controls > button:disabled { opacity: .45; cursor: default; }
+.website-home-app-carousel-dots { display: flex; justify-content: center; gap: 9px; }
+.website-home-app-carousel-dots button { width: 12px; height: 12px; border: 0; border-radius: 50%; padding: 0; background: var(--home-border); cursor: pointer; }
+.website-home-app-carousel-dots button[aria-pressed='true'] { background: var(--home-emerald); box-shadow: 0 0 0 3px color-mix(in srgb, var(--home-emerald) 20%, transparent); }
+.website-home-app-carousel-dots button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-height: 720px) and (min-width: 781px) {
+  .website-home-app { padding: 10px 0; }
+  .website-home-app-showcase { gap: 10px; padding: 16px 22px; }
+  .website-home-app-intro .website-home-section-label { margin-bottom: 4px; }
+  .website-home-app-intro h2 { font-size: 2.25rem; }
+  .website-home-app-intro .website-home-lead { margin-top: 6px; font-size: .8rem; line-height: 1.35; }
+  .website-home-app-stage { min-height: 270px; }
+  .website-home-app-guide { padding: 12px 16px; }
+  .website-home-app-guide-heading .website-home-section-label { margin-bottom: 3px; }
+  .website-home-app-guide-heading h3 { font-size: 1.2rem; }
+  .website-home-app-carousel-phone { height: min(24svh, 155px); }
+  .website-home-app-phone { height: min(32svh, 230px); }
+  .website-home-app-visual { gap: 6px; }
+  .website-home-app-carousel-controls { margin-top: 6px; }
+  .website-home-app-carousel-controls > button { min-height: 31px; }
+}
 @media (max-width: 900px) {
   .website-home-header nav .website-home-app-link { justify-content: center; margin: 5px 0 0; }
-  .website-home-app-grid { grid-template-columns: minmax(0, 1fr); }
-  .website-home-app-visual { order: -1; }
-  .website-home-app-phone { width: min(200px, 56vw); }
+}
+@media (max-width: 780px) {
+  .website-home-app-stage { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .website-home-app-visual { display: none; }
+}
+@media (max-width: 680px) {
+  .website-home-app { min-height: calc(100svh - 70px); padding: 18px 0; }
+  .website-home-app-showcase { width: min(100% - 28px, 520px); gap: 16px; border-radius: 18px; padding: 17px; }
+  .website-home-app-intro { display: grid; gap: 13px; }
+  .website-home-app-intro h2 { font-size: clamp(1.8rem, 7.5vw, 2.3rem); }
+  .website-home-app-intro .website-home-lead { margin-top: 7px; font-size: .8rem; }
+  .website-home-app-action { width: 100%; }
+  .website-home-app-download { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+  .website-home-app-download .website-home-button { min-height: 42px; }
+  .website-home-app-download small { max-width: 120px; text-align: left; }
+  .website-home-app-guide { gap: 16px; padding: 15px; }
+  .website-home-app-guide-heading > p { display: none; }
+  .website-home-app-carousel { grid-template-columns: minmax(90px, .45fr) minmax(0, 1fr); gap: 12px; }
+  .website-home-app-carousel-phone { height: min(31svh, 235px); }
+  .website-home-app-carousel-copy h4 { font-size: 1rem; }
+  .website-home-app-carousel-copy p { font-size: .76rem; line-height: 1.4; }
+}
+@media (max-width: 420px) {
+  .website-home-app-download { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .website-home-app-download small { max-width: none; text-align: center; }
+  .website-home-app-carousel-controls { gap: 7px; }
+  .website-home-app-carousel-controls > button { min-width: 64px; padding: 5px 8px; font-size: .74rem; }
+  .website-home-app-carousel-dots { gap: 6px; }
+  .website-home-app-carousel-dots button { width: 9px; height: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .website-home-app-slide-enter-active,.website-home-app-slide-leave-active { transition: none; }
+}
+
+/* Editorial Android download area: walkthrough on the left, app preview on the right. */
+.website-home-app { min-height: calc(100svh - 78px); padding: clamp(18px, 3svh, 36px) 0; background: #f5f2e9; color: #10251a; }
+.website-home-app-layout { display: grid; gap: clamp(14px, 2svh, 24px); }
+.website-home-app-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px 32px; }
+.website-home-app-heading > div:first-child { min-width: 0; }
+.website-home-app-heading .website-home-section-label { margin-bottom: 7px; color: #087752; }
+.website-home-app-heading h2 { margin: 0; color: #10251a; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.15rem, 3.4vw, 3.35rem); font-weight: 500; letter-spacing: -.04em; line-height: 1.05; }
+.website-home-app-heading p:not(.website-home-section-label):not(.website-home-app-note) { max-width: 68ch; margin: 9px 0 0; color: #53665b; font-size: .89rem; line-height: 1.45; }
+.website-home-app-action { flex: 0 0 min(27vw, 255px); }
+.website-home-app-download { display: grid; gap: 6px; }
+.website-home-app-download a { text-decoration: none; }
+.website-home-app-download .website-home-button { width: 100%; min-height: 46px; }
+.website-home-app-download small { color: #53665b; font-size: .72rem; text-align: center; }
+.website-home-app-note { margin: 0; border: 0; border-left: 3px solid #c99c30; border-radius: 0; padding: 7px 0 7px 12px; color: #3e5549; font-size: .81rem; line-height: 1.45; }
+.website-home-app-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, .33fr); gap: clamp(14px, 2vw, 28px); min-width: 0; }
+.website-home-app-guide { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-height: clamp(350px, calc(100svh - 340px), 510px); margin: 0; border: 1px solid #dddcd0; border-radius: 18px; padding: clamp(18px, 2vw, 28px); background: #fffefa; color: #10251a; box-shadow: 0 18px 40px rgba(22, 48, 32, .07); }
+.website-home-app-guide-heading { display: block; }
+.website-home-app-guide-kicker { display: block; margin-bottom: 5px; color: #ad7e16; font-size: .69rem; font-weight: 850; letter-spacing: .14em; text-transform: uppercase; }
+.website-home-app-guide-heading h3 { margin: 0; color: #10251a; font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.45rem, 2vw, 1.9rem); font-weight: 500; letter-spacing: -.025em; line-height: 1.15; }
+.website-home-app-step-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; border-bottom: 1px solid #e2e3d9; }
+.website-home-app-step-tabs button { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 43px; border: 0; border-bottom: 3px solid transparent; padding: 7px 6px; background: transparent; color: #637267; text-align: left; cursor: pointer; font-size: .79rem; font-weight: 750; }
+.website-home-app-step-tabs button span { color: #a7802c; font-size: .7rem; font-weight: 850; }
+.website-home-app-step-tabs button:hover { color: #07573d; }
+.website-home-app-step-tabs button[aria-current='step'] { border-bottom-color: #087752; color: #064b35; }
+.website-home-app-step-tabs button[aria-current='step'] span { color: #087752; }
+.website-home-app-carousel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(135px, .62fr); gap: clamp(14px, 2vw, 30px); align-items: center; min-width: 0; flex: 1; }
+.website-home-app-carousel-copy { display: flex; flex-direction: column; align-items: start; min-width: 0; }
+.website-home-app-step-count { display: inline-flex; align-items: center; justify-content: center; min-width: 46px; min-height: 32px; margin: 0 0 13px; border-radius: 8px; background: #e8f3eb; color: #087752; font-size: .76rem; font-weight: 850; letter-spacing: 0; }
+.website-home-app-carousel-copy h4 { margin: 0 0 9px; color: #10251a; font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.35rem, 2vw, 1.85rem); font-weight: 600; line-height: 1.12; }
+.website-home-app-carousel-copy p { margin: 0; color: #53665b; font-size: .86rem; line-height: 1.55; }
+.website-home-app-carousel-phone { height: min(40svh, 340px); aspect-ratio: 624 / 1386; justify-self: center; overflow: hidden; border: 5px solid #10251a; border-radius: 22px; background: #10251a; box-shadow: 0 14px 32px rgba(5, 34, 20, .18); }
+.website-home-app-carousel-phone img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.website-home-app-carousel-controls { display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin-top: 20px; }
+.website-home-app-carousel-controls > button { min-width: 76px; min-height: 38px; border: 1px solid #b8c8bc; border-radius: 8px; padding: 6px 12px; background: #fffefa; color: #07573d; cursor: pointer; font-size: .79rem; font-weight: 800; }
+.website-home-app-carousel-controls > button:last-child { border-color: #087752; background: #087752; color: #fff; }
+.website-home-app-carousel-controls > button:hover:not(:disabled) { filter: brightness(.94); }
+.website-home-app-carousel-controls > button:disabled { opacity: .42; cursor: default; }
+.website-home-app-visual { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-width: 0; border: 0; border-radius: 18px; padding: 16px; background: #0b3425; }
+.website-home-app-phone { height: min(52svh, 440px); aspect-ratio: 624 / 1386; overflow: hidden; border: 6px solid #03150e; border-radius: 25px; background: #03150e; box-shadow: 0 14px 32px rgba(0, 0, 0, .3); }
+.website-home-app-screenshot { display: block; width: 100%; height: 100%; object-fit: cover; }
+.website-home-app-preview-copy { display: grid; gap: 3px; color: #c8ddd0; text-align: center; font-size: .76rem; line-height: 1.4; }
+.website-home-app-preview-copy strong { color: #fff; font-family: Georgia, "Times New Roman", serif; font-size: 1.08rem; font-weight: 600; }
+.website-home-app-safety { margin: 0; color: #52665a; font-size: .75rem; line-height: 1.4; }
+.website-home-app-safety strong { color: #07573d; }
+@media (max-height: 720px) and (min-width: 781px) {
+  .website-home-app { padding: 10px 0; }
+  .website-home-app-layout { gap: 9px; }
+  .website-home-app-heading .website-home-section-label { margin-bottom: 3px; }
+  .website-home-app-heading h2 { font-size: 2.25rem; }
+  .website-home-app-heading p:not(.website-home-section-label):not(.website-home-app-note) { margin-top: 5px; font-size: .79rem; }
+  .website-home-app-guide { min-height: 270px; gap: 7px; padding: 12px 18px; }
+  .website-home-app-guide-kicker { margin-bottom: 2px; }
+  .website-home-app-guide-heading h3 { font-size: 1.25rem; }
+  .website-home-app-step-tabs button { min-height: 32px; padding-block: 4px; font-size: .72rem; }
+  .website-home-app-carousel-phone { height: min(24svh, 155px); }
+  .website-home-app-carousel-copy h4 { font-size: 1.18rem; }
+  .website-home-app-carousel-copy p { font-size: .76rem; line-height: 1.38; }
+  .website-home-app-step-count { min-height: 26px; margin-bottom: 7px; }
+  .website-home-app-carousel-controls { margin-top: 10px; }
+  .website-home-app-carousel-controls > button { min-height: 32px; }
+  .website-home-app-phone { height: min(32svh, 230px); }
+  .website-home-app-visual { gap: 6px; }
+  .website-home-app-preview-copy { font-size: .69rem; }
+  .website-home-app-preview-copy strong { font-size: .92rem; }
+}
+@media (max-width: 780px) {
+  .website-home-app-body { grid-template-columns: minmax(0, 1fr); }
+  .website-home-app-visual { display: none; }
+}
+@media (max-width: 680px) {
+  .website-home-app { min-height: calc(100svh - 70px); padding: 18px 0; }
+  .website-home-app-layout { width: min(100% - 28px, 540px); gap: 13px; }
+  .website-home-app-heading { display: grid; gap: 12px; }
+  .website-home-app-heading h2 { font-size: clamp(1.9rem, 7.5vw, 2.45rem); }
+  .website-home-app-heading p:not(.website-home-section-label):not(.website-home-app-note) { margin-top: 7px; font-size: .81rem; }
+  .website-home-app-action { width: 100%; }
+  .website-home-app-guide { min-height: 0; gap: 12px; padding: 15px; }
+  .website-home-app-guide-heading h3 { font-size: 1.3rem; }
+  .website-home-app-step-tabs button { display: grid; gap: 2px; min-height: 43px; padding: 5px 2px; font-size: .7rem; }
+  .website-home-app-carousel { grid-template-columns: minmax(0, 1fr) minmax(90px, .55fr); gap: 12px; }
+  .website-home-app-carousel-phone { height: min(30svh, 230px); }
+  .website-home-app-carousel-copy h4 { font-size: 1.12rem; }
+  .website-home-app-carousel-copy p { font-size: .75rem; line-height: 1.4; }
+  .website-home-app-step-count { min-height: 26px; margin-bottom: 7px; }
+  .website-home-app-carousel-controls { margin-top: 10px; }
+  .website-home-app-carousel-controls > button { min-width: 60px; min-height: 32px; padding: 5px 7px; font-size: .72rem; }
+}
+@media (max-width: 420px) {
+  .website-home-app-download { grid-template-columns: minmax(0, 1fr); }
+  .website-home-app-download small { max-width: none; }
+}
+
+/* Single, immersive five-slide app carousel. */
+.website-home-app { display: grid; align-items: center; min-height: calc(100svh - 78px); padding: clamp(16px, 3svh, 36px) 0; background: radial-gradient(circle at 55% 50%, #15543b 0, #0a3022 38%, #061b14 100%); color: #f4f8f2; }
+.website-home-app-experience { display: grid; gap: 12px; }
+.website-home-app-deck { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(220px, .72fr) minmax(140px, .32fr); gap: clamp(16px, 3vw, 46px); align-items: center; min-width: 0; min-height: clamp(400px, calc(100svh - 235px), 650px); border: 1px solid rgba(217, 169, 62, .24); border-radius: 26px; padding: clamp(20px, 3vw, 40px); background: linear-gradient(120deg, #0b3c2a, #0a2c20 62%, #08261c); box-shadow: 0 24px 60px rgba(0, 0, 0, .25); }
+.website-home-app-story { display: flex; flex-direction: column; align-items: start; min-width: 0; }
+.website-home-app-story .website-home-section-label { margin-bottom: clamp(16px, 4svh, 38px); color: #7fe6b8; }
+.website-home-app-index { display: inline-block; margin-bottom: 11px; color: #e6bd59; font-size: .73rem; font-weight: 850; letter-spacing: .16em; }
+.website-home-app-story h2 { max-width: 11ch; margin: 0; color: #fffdf5; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.5rem, 4.6vw, 4.65rem); font-weight: 500; letter-spacing: -.045em; line-height: .99; }
+.website-home-app-description { max-width: 48ch; margin: 18px 0 0; color: #c5d9cb; font-size: clamp(.88rem, 1.1vw, 1rem); line-height: 1.6; }
+.website-home-app-story .website-home-app-download { display: flex; flex-direction: column; align-items: start; gap: 8px; margin-top: 24px; }
+.website-home-app-story .website-home-app-download .website-home-button { width: auto; min-height: 48px; }
+.website-home-app-story .website-home-app-download a { text-decoration: none; }
+.website-home-app-story .website-home-app-download small { color: #a9c1b1; font-size: .73rem; text-align: left; }
+.website-home-app-availability { max-width: 40ch; margin: 24px 0 0; border-left: 2px solid #d9a93e; padding: 4px 0 4px 12px; color: #d5e6d9; font-size: .86rem; line-height: 1.5; }
+.website-home-app-navigation { display: flex; align-items: center; gap: 16px; margin-top: clamp(22px, 5svh, 46px); }
+.website-home-app-navigation button { width: 41px; height: 41px; border: 1px solid rgba(236, 244, 236, .5); border-radius: 50%; background: transparent; color: #fff; cursor: pointer; font-size: 1.15rem; }
+.website-home-app-navigation button:hover:not(:disabled) { border-color: #e6bd59; background: rgba(230, 189, 89, .14); }
+.website-home-app-navigation button:disabled { opacity: .32; cursor: default; }
+.website-home-app-navigation > span { color: #d6e5d9; font-size: .78rem; font-weight: 800; letter-spacing: .12em; }
+.website-home-app-navigation > span span { color: #78a48a; }
+.website-home-app-device { display: grid; place-items: center; align-self: stretch; min-width: 0; background: radial-gradient(ellipse at center, rgba(95, 212, 151, .2), transparent 65%); }
+.website-home-app-device-screen { height: min(64svh, 520px); aspect-ratio: 624 / 1386; overflow: hidden; border: 8px solid #06110c; border-radius: 30px; background: #06110c; box-shadow: 0 28px 70px rgba(0, 0, 0, .44), 0 0 0 1px rgba(230, 189, 89, .27); }
+.website-home-app-device-screen img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.website-home-app-rail { display: grid; align-content: center; border-left: 1px solid rgba(207, 232, 211, .18); }
+.website-home-app-rail button { display: grid; gap: 4px; border: 0; border-left: 3px solid transparent; padding: 11px 0 11px 17px; background: transparent; color: #a9c4b1; text-align: left; cursor: pointer; }
+.website-home-app-rail button span { color: #81ad92; font-size: .68rem; font-weight: 800; letter-spacing: .12em; }
+.website-home-app-rail button strong { font-size: .85rem; font-weight: 750; }
+.website-home-app-rail button:hover { color: #fff; }
+.website-home-app-rail button[aria-current='true'] { border-left-color: #e6bd59; color: #fff; }
+.website-home-app-rail button[aria-current='true'] span { color: #e6bd59; }
+.website-home-app-experience .website-home-app-safety { margin: 0; color: #9bb9a5; font-size: .73rem; line-height: 1.4; }
+.website-home-app-experience .website-home-app-safety strong { color: #e6bd59; }
+@media (max-height: 720px) and (min-width: 761px) {
+  .website-home-app { padding: 10px 0; }
+  .website-home-app-deck { min-height: 380px; padding: 16px 22px; }
+  .website-home-app-story .website-home-section-label { margin-bottom: 14px; }
+  .website-home-app-story h2 { font-size: clamp(2.15rem, 3.8vw, 3.25rem); }
+  .website-home-app-description { margin-top: 10px; font-size: .81rem; line-height: 1.45; }
+  .website-home-app-story .website-home-app-download,.website-home-app-availability { margin-top: 14px; }
+  .website-home-app-navigation { margin-top: 16px; }
+  .website-home-app-device-screen { height: min(56svh, 355px); }
+  .website-home-app-rail button { padding-block: 7px; }
+}
+@media (max-width: 900px) {
+  .website-home-app-deck { grid-template-columns: minmax(0, 1fr) minmax(190px, .7fr); gap: 18px; }
+  .website-home-app-rail { grid-column: 1 / -1; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid rgba(207, 232, 211, .18); border-left: 0; }
+  .website-home-app-rail button { border-top: 3px solid transparent; border-left: 0; padding: 10px 5px; }
+  .website-home-app-rail button[aria-current='true'] { border-top-color: #e6bd59; border-left-color: transparent; }
+}
+@media (max-width: 600px) {
+  .website-home-app { min-height: calc(100svh - 70px); padding: 18px 0; }
+  .website-home-app-experience { width: min(100% - 32px, 500px); gap: 12px; }
+  .website-home-app-deck { grid-template-columns: minmax(0, 1fr); gap: 12px; min-height: 0; border-radius: 18px; padding: 18px; }
+  .website-home-app-story .website-home-section-label { margin-bottom: 12px; }
+  .website-home-app-story h2 { max-width: none; font-size: clamp(2rem, 9vw, 2.7rem); line-height: 1.03; }
+  .website-home-app-description { margin-top: 8px; font-size: .81rem; line-height: 1.45; }
+  .website-home-app-story .website-home-app-download,.website-home-app-availability { margin-top: 12px; }
+  .website-home-app-story .website-home-app-download .website-home-button { min-height: 42px; }
+  .website-home-app-navigation { margin-top: 13px; }
+  .website-home-app-navigation button { width: 35px; height: 35px; }
+  .website-home-app-device { grid-row: 2; }
+  .website-home-app-device-screen { height: min(36svh, 300px); border-width: 5px; border-radius: 20px; }
+  .website-home-app-rail { grid-row: 3; }
+  .website-home-app-rail button { gap: 3px; padding: 7px 2px; }
+  .website-home-app-rail button strong { font-size: .63rem; line-height: 1.2; }
+  .website-home-app-experience .website-home-app-safety { font-size: .68rem; }
 }

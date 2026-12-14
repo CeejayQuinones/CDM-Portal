@@ -13,18 +13,7 @@ import { formatExactDateTime, requestReference } from './documentRequestPresenta
 import { DOCUMENT_REQUEST_PURPOSES, documentRequestPurpose } from './documentRequestPurpose'
 import { addCartDocument, cartIsComplete, cartSubmissionPayload, estimatedCartFee, estimatedItemFee } from './documentRequestCart'
 import { documentRequestService as api } from './documentRequestService'
-
-const guideInstructions = [
-  'Select Request a Document, choose one or more available documents, and set their quantities.',
-  'Choose a shared purpose, review any document-specific purpose and estimated fee, then submit.',
-  'Use My Requests to follow status and appointment details; open a request to review updates or cancel when allowed.',
-]
-const guideSteps = [
-  { selector: '.dr-page-header .dr-page-actions', title: 'Start a request', description: 'Request a Document opens the form for available document types.', details: ['Choose documents and quantities, then provide a purpose.', 'Review processing requirements and the estimated fee before submitting.'] },
-  { selector: '.student-request-summary', title: 'See your request totals', description: 'These cards summarize active requests, upcoming appointments, and released documents.', details: ['Counts change as the Registrar processes your requests.'] },
-  { selector: '.student-request-filter', title: 'Find a past request', description: 'Search by request ID or document type and filter by status.', details: ['Reset returns to all statuses.'] },
-  { selector: '.student-requests-panel', title: 'Track each document', description: 'My Requests lists the status and latest update for each document.', details: ['Open View to see the appointment, Registrar remarks, and available next actions.', 'Grouped submissions still keep separate statuses for each document.'] },
-]
+import { STUDENT_DOCUMENT_REQUEST_TOUR_EVENT, documentRequestGuideInstructions, documentRequestGuideSteps } from './studentDocumentRequestGuide'
 
 const route = useRoute()
 const router = useRouter()
@@ -312,6 +301,11 @@ async function openRequestForm() {
   } finally {
     requestFormLoading.value = false
   }
+}
+
+async function prepareRequestTour() {
+  if (!showRequestForm.value) await openRequestForm()
+  await nextTick()
 }
 
 function closeRequestForm(force = false) {
@@ -703,7 +697,14 @@ onMounted(refresh)
           </form>
   </DocumentRequestDialog>
 
-  <HowToUseGuide id="student-requests-help" title="Document Requests" :instructions="guideInstructions" :steps="guideSteps" />
+  <HowToUseGuide
+    id="student-requests-help"
+    title="How to Request a Document"
+    :instructions="documentRequestGuideInstructions"
+    :steps="documentRequestGuideSteps"
+    :before-start="prepareRequestTour"
+    :start-event="STUDENT_DOCUMENT_REQUEST_TOUR_EVENT"
+  />
 </template>
 
 <style scoped src="./documentRequest.css"></style>

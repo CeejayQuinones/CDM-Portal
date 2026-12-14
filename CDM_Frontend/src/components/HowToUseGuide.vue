@@ -1,16 +1,35 @@
 <script setup>
-import { ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import GuidedTour from './GuidedTour.vue'
 
-defineProps({
+const props = defineProps({
   id: { type: String, required: true },
   title: { type: String, required: true },
   instructions: { type: Array, required: true },
   steps: { type: Array, required: true },
   inline: { type: Boolean, default: false },
+  beforeStart: { type: Function, default: null },
+  startEvent: { type: String, default: '' },
 })
 
 const tourOpen = ref(false)
+const starting = ref(false)
+
+async function startTour() {
+  if (starting.value || tourOpen.value) return
+  starting.value = true
+  try {
+    await props.beforeStart?.()
+    await nextTick()
+    tourOpen.value = true
+  } finally {
+    starting.value = false
+  }
+}
+
+function handleStartEvent() { void startTour() }
+onMounted(() => { if (props.startEvent) window.addEventListener(props.startEvent, handleStartEvent) })
+onBeforeUnmount(() => { if (props.startEvent) window.removeEventListener(props.startEvent, handleStartEvent) })
 </script>
 
 <template>
@@ -19,7 +38,7 @@ const tourOpen = ref(false)
     <div :id="`${id}-tooltip`" class="how-to-use-guide__tooltip">
       <strong>{{ title }}</strong>
       <ol><li v-for="instruction in instructions" :key="instruction">{{ instruction }}</li></ol>
-      <button type="button" @click="tourOpen = true">Start guided tour</button>
+      <button type="button" :disabled="starting" @click="startTour">{{ starting ? 'Opening guide…' : 'Start guided tour' }}</button>
     </div>
   </aside>
   <GuidedTour v-model="tourOpen" :title="title" :steps="steps" />

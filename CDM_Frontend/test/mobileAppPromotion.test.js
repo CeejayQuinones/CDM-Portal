@@ -7,6 +7,7 @@ import { androidApp, canDownloadAndroidApp, detectDevice } from '../src/config/m
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const home = read('../src/components/public/WebsitePublicHome.vue')
+const homeStyles = read('../src/assets/styles/website-public-home.css')
 const viteConfig = read('../vite.config.js')
 
 const pixel = { userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36', platform: 'Linux armv8l', maxTouchPoints: 5 }
@@ -40,7 +41,25 @@ test('the public homepage promotes the app in the nav and in the first section a
   // The promotion is the section right after the hero (the login card).
   assert.ok(home.indexOf('id="mobile-app"') > home.indexOf('id="home"') && home.indexOf('id="mobile-app"') < home.indexOf('id="about"'))
   assert.match(home, /<div v-if="showApkDownload" class="website-home-app-download">\s*<a class="website-home-button primary" :href="androidApp.url" download="CDM-Portal.apk"/)
-  assert.match(home, /<span class="website-home-app-placeholder">App screenshot placeholder<\/span>/)
+  assert.match(home, /import mobileScreenshotUrl from '\.\.\/\.\.\/assets\/styles\/images\/mobileimg\.webp'/)
+  for (let index = 1; index <= 4; index++) assert.match(home, new RegExp(`import downloadStep(?:One|Two|Three|Four)Url from '../../assets/styles/images/step${index}\\.webp'`))
+  assert.match(home, /const downloadSlides = \[\s*\{\s*image: mobileScreenshotUrl,/)
+  assert.match(home, /\.\.\.downloadSteps,/)
+  assert.match(home, /const activeDownloadSlide = ref\(0\)/)
+  assert.match(home, /aria-roledescription="carousel"/)
+  assert.match(home, /:src="currentDownloadSlide\.image" :alt="currentDownloadSlide\.alt"/)
+  assert.match(home, /:disabled="activeDownloadSlide === downloadSlides\.length - 1"/)
+  const mobileSection = home.slice(home.indexOf('<section v-if="promoteApp" id="mobile-app"'), home.indexOf('<section id="about"'))
+  assert.match(mobileSection, /class="website-home-shell website-home-app-experience"/)
+  assert.match(mobileSection, /class="website-home-app-story"/)
+  assert.match(mobileSection, /class="website-home-app-device"/)
+  assert.match(mobileSection, /class="website-home-app-rail"/)
+  assert.equal((mobileSection.match(/class="website-home-app-deck"/g) || []).length, 1)
+  assert.doesNotMatch(mobileSection, /class="website-home-app-guide"/)
+  assert.doesNotMatch(mobileSection, /class="website-home-app-visual"/)
+  assert.match(homeStyles, /Single, immersive five-slide app carousel/)
+  assert.match(homeStyles, /\.website-home-app \{ display: grid; align-items: center;[^}]*background: radial-gradient/)
+  assert.doesNotMatch(home, /App screenshot placeholder/)
 })
 
 test('the APK is served by the website only, never cached by the service worker or copied into the apps', () => {
@@ -59,7 +78,7 @@ test('a site without an APK hides the Android download instead of serving a brok
   assert.equal(canDownloadAndroidApp('android', ''), false)
   assert.equal(canDownloadAndroidApp('android', '/downloads/CDM-Portal.apk'), true)
   const home = read('../src/components/public/WebsitePublicHome.vue')
-  assert.match(home, /<p v-else-if="device === 'android'" class="website-home-app-note">The Android app is not offered on this site\./)
+  assert.match(home, /<p v-else-if="device === 'android'" class="website-home-app-availability">The app download is unavailable here\./)
 })
 
 test('a build without the APK file hides the button unless an address is configured', async () => {

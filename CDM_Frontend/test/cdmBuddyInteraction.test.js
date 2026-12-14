@@ -7,6 +7,7 @@ import {
   buddyPositionStorageKey,
   clampBuddyPoint,
   isBuddyDrag,
+  isBuddyFixedObstacle,
   nearestBuddyDock,
 } from '../src/composables/useBuddyPosition.js'
 
@@ -26,6 +27,13 @@ test('tap and Android-like pointer movement are distinguished', () => {
   const start = { x: 200, y: 500 }
   assert.equal(isBuddyDrag(start, { x: 204, y: 503 }), false)
   assert.equal(isBuddyDrag(start, { x: 220, y: 530 }), true)
+})
+
+test('page content does not block top dragging, but fixed navigation does', () => {
+  assert.equal(isBuddyFixedObstacle('static'), false)
+  assert.equal(isBuddyFixedObstacle('relative'), false)
+  assert.equal(isBuddyFixedObstacle('fixed'), true)
+  assert.equal(isBuddyFixedObstacle('sticky'), true)
 })
 
 test('dragging clamps to the visual viewport and docks to the nearest safe edge', () => {
@@ -65,6 +73,8 @@ test('component keeps automatic docking, pointer capture, reduced motion, and gl
   assert.match(position, /setPointerCapture/)
   assert.match(position, /visualViewport/)
   assert.match(position, /orientationchange/)
+  assert.match(position, /isBuddyFixedObstacle\(window\.getComputedStyle\(obstacle\)\.position\)/)
+  assert.match(buddy, /\.cdm-buddy\.dragging \.buddy-card \{ opacity: 0; pointer-events: none; \}/)
   assert.match(buddy, /touch-action: none/)
   assert.match(buddy, /background: transparent/)
   assert.match(layout, /<\/main>\s*<CDMBuddy \/>/)

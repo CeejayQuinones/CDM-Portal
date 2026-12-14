@@ -85,12 +85,12 @@ test('manual mascot interaction remains available while muted', async () => {
   assert.match(buddy, /@click="toggle"/)
 })
 
-test('rapid navigation cancels stale work and same-module route changes do not duplicate greetings', async () => {
+test('rapid navigation cancels stale work while Student pages can greet individually', async () => {
   const proactive = await read('src/composables/useBuddyProactive.js')
   assert.match(proactive, /transitionGeneration \+= 1/)
   assert.match(proactive, /generation !== transitionGeneration/)
-  assert.match(proactive, /if \(module && module !== previous\) schedule\(\)/)
-  assert.match(proactive, /Date\.now\(\) - \(lastShown\.get\(module\) \|\| 0\) < BUDDY_MODULE_COOLDOWN/)
+  assert.match(proactive, /if \(page && page !== previous\) schedule\(\)/)
+  assert.match(proactive, /!unref\(repeatOnNavigation\) && Date\.now\(\) - \(lastShown\.get\(unref\(pageKey\)\) \|\| 0\) < BUDDY_MODULE_COOLDOWN/)
   assert.equal(buddyModuleForRoute('enrollment'), buddyModuleForRoute('enrollment-status'))
 })
 

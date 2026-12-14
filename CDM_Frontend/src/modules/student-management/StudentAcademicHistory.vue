@@ -147,4 +147,11 @@ defineExpose({ showRecordActivity: () => { tab.value = 'record activity' } })
 .previous-grades table { min-width: 600px; }
 .academic-history-heading { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
 .academic-history-heading h2 { margin: 0; }
+.information-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; margin: 0; }
+.information-grid > div { min-width: 0; padding: .8rem 0; border-bottom: 1px solid var(--sp-border, var(--border-color, #ddd)); }
+.information-grid strong, .information-grid dt { display: block; color: var(--sp-muted, var(--text-secondary, #667085)); font-size: .78rem; font-weight: 700; }
+.information-grid p, .information-grid dd { margin: .3rem 0 0; color: var(--sp-ink, inherit); font-size: .94rem; line-height: 1.4; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .information-grid { grid-template-columns: minmax(0, 1fr); }
+}
 </style>

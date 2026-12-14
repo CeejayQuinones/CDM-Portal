@@ -12,6 +12,9 @@ import {
 } from '../config/buddyModuleGuidance'
 import { useBuddyPosition } from '../composables/useBuddyPosition'
 import { useBuddyProactive } from '../composables/useBuddyProactive'
+import { studentBuddyTourForRoute } from '../config/studentBuddyTours'
+import { STUDENT_DOCUMENT_REQUEST_TOUR_EVENT } from '../modules/document-request/studentDocumentRequestGuide'
+import GuidedTour from './GuidedTour.vue'
 import { acknowledgePortalNotice, getPortalNotices } from '../services/portalNoticeService'
 import { useAuthStore } from '../stores/authStore'
 
@@ -37,6 +40,7 @@ const openedAutomatically = ref(false)
 const sleeping = ref(false)
 const pageHidden = ref(false)
 const greetingWave = ref(false)
+const tourOpen = ref(false)
 let minimizeTimer
 let peekTimer
 let sleepTimer
@@ -60,7 +64,14 @@ const buddyVisible = computed(() => {
     && !excludedRoutes.has(String(route.name || ''))
 })
 const moduleKey = computed(() => buddyVisible.value ? buddyModuleForRoute(route.name) : null)
-const fallbackNotice = computed(() => buddyGuidanceFor(moduleKey.value || 'portal', authStore.currentRole, accountFirstName.value))
+const pageKey = computed(() => buddyVisible.value && authStore.currentRole === 'Student' ? route.path : moduleKey.value)
+const studentTour = computed(() => authStore.currentRole === 'Student' && buddyVisible.value ? studentBuddyTourForRoute(route.name) : null)
+const fallbackNotice = computed(() => {
+  const guidance = buddyGuidanceFor(moduleKey.value || 'portal', authStore.currentRole, accountFirstName.value)
+  return studentTour.value
+    ? { ...guidance, id: `context-${String(route.name)}-student`, title: studentTour.value.title, message: studentTour.value.message }
+    : guidance
+})
 const displayNotices = computed(() => notices.value.length ? notices.value : [fallbackNotice.value])
 const notice = computed(() => showingContext.value
   ? contextNotice.value || fallbackNotice.value
@@ -137,9 +148,13 @@ function openNotice(reason = 'timer') {
 let guidanceReady = false
 
 function announceModule(module, reason = 'navigation') {
+  const urgentIndex = notices.value.findIndex(item => item.priority === 'urgent' || (item.acknowledgement?.required && !item.acknowledgement?.acknowledged))
   const relevantIndex = notices.value.findIndex(item => noticeMatchesBuddyModule(item, module))
-  if (relevantIndex >= 0) {
-    selected.value = relevantIndex
+  if (authStore.currentRole === 'Student' && urgentIndex < 0) {
+    contextNotice.value = fallbackNotice.value
+    showingContext.value = true
+  } else if (urgentIndex >= 0 || relevantIndex >= 0) {
+    selected.value = urgentIndex >= 0 ? urgentIndex : relevantIndex
     showingContext.value = false
   } else {
     contextNotice.value = buddyGuidanceFor(module, authStore.currentRole, accountFirstName.value)
@@ -162,6 +177,8 @@ const proactive = useBuddyProactive({
   enabled: buddyVisible,
   muted,
   moduleKey,
+  pageKey,
+  repeatOnNavigation: computed(() => authStore.currentRole === 'Student'),
   isBusy: pageIsBusy,
   onOpen: announceModule,
 })
@@ -303,6 +320,19 @@ async function toggle() {
   panel.value?.focus()
 }
 
+async function startPageTour() {
+  if (!studentTour.value) return
+  proactive.cancel()
+  minimize(false)
+  if (route.name === 'student-document-requests' || route.name === 'student-document-appointments') {
+    window.dispatchEvent(new Event(STUDENT_DOCUMENT_REQUEST_TOUR_EVENT))
+    return
+  }
+  await nextTick()
+  trigger.value?.focus()
+  tourOpen.value = true
+}
+
 function minimize(restoreFocus = true) {
   expanded.value = false
   openedAutomatically.value = false
@@ -414,6 +444,7 @@ watch(accountKey, () => {
 watch(moduleKey, (module, previous) => {
   if (module && module !== previous && expanded.value && openedAutomatically.value && !isBlockingNotice.value) minimize(false)
 })
+watch(() => route.fullPath, () => { tourOpen.value = false })
 watch(isAutoPersistent, persistent => { if (!persistent) scheduleMinimize() })
 
 onMounted(() => {
@@ -503,7 +534,7 @@ onBeforeUnmount(() => {
             Effective {{ notice.effective_at ? new Date(notice.effective_at).toLocaleString() : 'now' }}
             <template v-if="notice.expires_at"> until {{ new Date(notice.expires_at).toLocaleString() }}</template>
           </p>
-          <div v-if="isBlockingNotice || notice.link || notice.attribution_url" class="buddy-primary-actions">
+          <div v-if="isBlockingNotice || notice.link || notice.attribution_url || studentTour" class="buddy-primary-actions">
             <button
               v-if="notice.acknowledgement?.required && !notice.acknowledgement?.acknowledged"
               class="primary-action"
@@ -515,8 +546,9 @@ onBeforeUnmount(() => {
               {{ linkLabel }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
             </button>
             <a v-if="notice.attribution_url" class="secondary-action" :href="notice.attribution_url" target="_blank" rel="noopener noreferrer">Weather source</a>
+            <button v-if="studentTour && !isBlockingNotice" class="buddy-tour-action" type="button" @click="startPageTour">Start page tour</button>
           </div>
-          <nav v-else-if="shortcuts.length" class="buddy-shortcuts" aria-label="Quick links">
+          <nav v-if="shortcuts.length" class="buddy-shortcuts" aria-label="Quick links">
             <span>Jump to</span>
             <button v-for="item in shortcuts" :key="item.to" type="button" @click="openShortcut(item.to)">{{ item.label }}</button>
           </nav>
@@ -584,6 +616,7 @@ onBeforeUnmount(() => {
       <span v-if="sleeping && !expanded" class="sleep-mark" aria-hidden="true"><b>z</b><b>z</b></span>
     </button>
   </aside>
+  <GuidedTour v-if="studentTour" v-model="tourOpen" :title="studentTour.title" :steps="studentTour.steps" />
 </template>
 
 <style scoped>
@@ -591,6 +624,7 @@ onBeforeUnmount(() => {
 .cdm-buddy { height: 100px; opacity: 0; pointer-events: none; position: fixed; transition: left .24s cubic-bezier(.2,.8,.2,1), top .24s cubic-bezier(.2,.8,.2,1), transform .24s ease, opacity .12s ease; width: 82px; z-index: 28; }
 .cdm-buddy.positioned { opacity: 1; }
 .cdm-buddy.dragging { transition: none; z-index: 40; }
+.cdm-buddy.dragging .buddy-card { opacity: 0; pointer-events: none; }
 .cdm-buddy.peeking.dock-right { transform: translateX(48px); }
 .cdm-buddy.peeking.dock-left { transform: translateX(-48px); }
 .cdm-buddy > * { pointer-events: auto; }
@@ -655,6 +689,8 @@ onBeforeUnmount(() => {
 .buddy-period { color: var(--website-muted, #607067); font-size: .7rem; margin: -4px 0 10px; }
 .buddy-primary-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .buddy-primary-actions a { text-decoration: none; }
+.buddy-tour-action { background: var(--website-surface-soft, #f2f7f3); border: 1px solid var(--website-emerald, #059669); border-radius: 10px; color: var(--website-deep-green, #065f46); cursor: pointer; font: inherit; font-size: .76rem; font-weight: 800; min-height: 36px; padding: 0 13px; }
+.buddy-tour-action:hover { background: color-mix(in srgb, var(--website-emerald, #059669) 12%, var(--website-surface-elevated, #fff)); }
 .primary-action { align-items: center; background: var(--website-deep-green, #065f46); border: 0; border-radius: 10px; color: var(--website-on-primary, #fff); cursor: pointer; display: inline-flex; font: inherit; font-size: .76rem; font-weight: 800; gap: 6px; min-height: 36px; padding: 0 13px; transition: transform .15s ease, filter .15s ease; }
 .primary-action:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); }
 .primary-action:disabled { cursor: progress; opacity: .7; }

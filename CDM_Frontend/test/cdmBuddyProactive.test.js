@@ -4,7 +4,7 @@ import test from 'node:test'
 
 const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8')
 
-test('Buddy schedules one contextual greeting per module entry and cleans up stale timers', async () => {
+test('Buddy schedules contextual greetings for Student pages and cleans up stale timers', async () => {
   const [buddy, proactive] = await Promise.all([
     read('src/components/CDMBuddy.vue'),
     read('src/composables/useBuddyProactive.js'),
@@ -16,7 +16,8 @@ test('Buddy schedules one contextual greeting per module entry and cleans up sta
   assert.match(buddy, /buddyMuteStorageKey/)
   assert.match(proactive, /pointermove/)
   assert.match(proactive, /transitionGeneration/)
-  assert.match(proactive, /watch\(moduleKey/)
+  assert.match(proactive, /watch\(pageKey/)
+  assert.match(buddy, /repeatOnNavigation: computed\(\(\) => authStore\.currentRole === 'Student'\)/)
   assert.match(proactive, /window\.clearTimeout\(routeTimer\)/)
   assert.match(proactive, /unref\(muted\)/)
   assert.match(buddy, /pageIsBusy\(\)/)

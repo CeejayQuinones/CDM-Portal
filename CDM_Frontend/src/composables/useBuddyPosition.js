@@ -24,6 +24,10 @@ export function isBuddyDrag(start, current, threshold = BUDDY_DRAG_THRESHOLD) {
   return Math.hypot(current.x - start.x, current.y - start.y) >= threshold
 }
 
+export function isBuddyFixedObstacle(position) {
+  return position === 'fixed' || position === 'sticky'
+}
+
 export function nearestBuddyDock(point, viewport, size, margin = BUDDY_SAFE_MARGIN) {
   const center = point.x + (size.width / 2)
   const side = center < viewport.offsetLeft + (viewport.width / 2) ? 'left' : 'right'
@@ -89,7 +93,10 @@ export function useBuddyPosition({ accountKey, triggerRef, enabled, onDragStart 
 
   function avoidObstacles(point, view, size) {
     let safe = clampBuddyPoint(point, view, size)
-    const obstacles = document.querySelectorAll('[data-buddy-obstacle="true"]')
+    // Page headings and hero cards scroll with the content; treating them as fixed
+    // obstacles prevents Buddy from reaching the top half of those pages.
+    const obstacles = Array.from(document.querySelectorAll('[data-buddy-obstacle="true"]'))
+      .filter(obstacle => isBuddyFixedObstacle(window.getComputedStyle(obstacle).position))
     for (const obstacle of obstacles) {
       const rect = obstacle.getBoundingClientRect()
       const overlaps = safe.x < rect.right + BUDDY_SAFE_MARGIN

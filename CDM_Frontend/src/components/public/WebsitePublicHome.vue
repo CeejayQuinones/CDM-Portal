@@ -1,8 +1,13 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import WebsiteLoginLoading from '../website/WebsiteLoginLoading.vue'
 import buildingUrl from '../../assets/styles/images/display/CDM-bdng.webp'
+import mobileScreenshotUrl from '../../assets/styles/images/mobileimg.webp'
+import downloadStepOneUrl from '../../assets/styles/images/step1.webp'
+import downloadStepTwoUrl from '../../assets/styles/images/step2.webp'
+import downloadStepThreeUrl from '../../assets/styles/images/step3.webp'
+import downloadStepFourUrl from '../../assets/styles/images/step4.webp'
 import { androidApp, canDownloadAndroidApp, detectDevice } from '../../config/mobileApp.js'
 import { clientPlatform } from '../../config/clientPlatform.js'
 import {
@@ -27,6 +32,51 @@ const mobileMenuOpen = ref(false)
 const promoteApp = clientPlatform === 'web'
 const device = detectDevice()
 const showApkDownload = canDownloadAndroidApp(device)
+const downloadSteps = [
+  {
+    image: downloadStepOneUrl,
+    shortTitle: 'Open site',
+    title: 'Open the official website',
+    description: 'On your Android phone, enter cdmportal.xyz in the browser address bar. Check the address before continuing.',
+    alt: 'Phone browser address bar with cdmportal.xyz entered',
+  },
+  {
+    image: downloadStepTwoUrl,
+    shortTitle: 'Download',
+    title: 'Tap Download for Android',
+    description: 'Scroll to this section and tap Download for Android. The button appears on Android when the APK is available.',
+    alt: 'CDM Portal mobile section showing the Download for Android button',
+  },
+  {
+    image: downloadStepThreeUrl,
+    shortTitle: 'Confirm',
+    title: 'Confirm the download if asked',
+    description: 'If the file already exists and your browser asks, tap Download. Otherwise, wait for the APK to finish downloading.',
+    alt: 'Android browser confirmation asking whether to download the APK again',
+  },
+  {
+    image: downloadStepFourUrl,
+    shortTitle: 'Install',
+    title: 'Open the APK and install',
+    description: 'Open CDM-Portal.apk from Downloads or Files. If asked, allow installs from your browser, return to the file, then tap Install.',
+    alt: 'Android installation prompt for the CDM Portal app with an Install button',
+  },
+]
+const downloadSlides = [
+  {
+    image: mobileScreenshotUrl,
+    shortTitle: 'App preview',
+    title: 'Your CDM Portal, on Android.',
+    description: 'Use the account you already have to check grades, schedules, enrollment, and document requests from your phone.',
+    alt: 'CDM Portal Android app sign-in screen',
+  },
+  ...downloadSteps,
+]
+const activeDownloadSlide = ref(0)
+const currentDownloadSlide = computed(() => downloadSlides[activeDownloadSlide.value])
+const showDownloadSlide = (index) => {
+  activeDownloadSlide.value = Math.max(0, Math.min(downloadSlides.length - 1, index))
+}
 let revealObserver
 
 const iconPaths = Object.freeze({
@@ -123,38 +173,46 @@ onBeforeUnmount(() => revealObserver?.disconnect())
       </section>
 
       <section v-if="promoteApp" id="mobile-app" class="website-home-section website-home-app" aria-labelledby="mobile-app-title">
-        <div class="website-home-shell website-home-app-grid" data-reveal>
-          <div class="website-home-app-copy">
-            <p class="website-home-section-label">CDM Portal mobile</p>
-            <h2 id="mobile-app-title">Your portal, in your pocket.</h2>
-            <p class="website-home-lead">Check grades, schedules, enrollment and document requests from your phone, with the same account you use here.</p>
-            <ul class="website-home-app-points">
-              <li>Same secure sign-in as the website</li>
-              <li>Built for Students and applicants (Professors use the website)</li>
-              <li>Free to install, no app store needed</li>
-            </ul>
-            <div v-if="showApkDownload" class="website-home-app-download">
-              <a class="website-home-button primary" :href="androidApp.url" download="CDM-Portal.apk" type="application/vnd.android.package-archive">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14" /></svg>
-                Download for Android
-              </a>
-              <small>Version {{ androidApp.version }} · {{ androidApp.size }} · {{ androidApp.minimumAndroid }}. If Android asks, allow your browser to install apps.</small>
-            </div>
-            <p v-else-if="device === 'android'" class="website-home-app-note">The Android app is not offered on this site. Keep using this website — it works in your phone's browser.</p>
-            <p v-else-if="device === 'ios'" class="website-home-app-note">The CDM Portal app is available for Android phones. On iPhone, keep using this website — it works in Safari.</p>
-            <p v-else class="website-home-app-note"><strong>Open this page on your Android phone</strong> to download the app. The download is only offered on phones.</p>
-          </div>
-          <div class="website-home-app-visual" aria-hidden="true">
-            <div class="website-home-app-phone">
-              <span class="website-home-app-notch"></span>
-              <div class="website-home-app-screen">
-                <img :src="logoUrl" alt="" width="1254" height="1254" />
-                <strong>CDM Portal</strong>
-                <span class="website-home-app-placeholder">App screenshot placeholder</span>
-                <span class="website-home-app-bar"></span><span class="website-home-app-bar short"></span><span class="website-home-app-bar"></span>
+        <div class="website-home-shell website-home-app-experience" data-reveal>
+          <div class="website-home-app-deck" role="region" aria-roledescription="carousel" aria-label="CDM Portal Android app and installation guide" @keydown.left.prevent="showDownloadSlide(activeDownloadSlide - 1)" @keydown.right.prevent="showDownloadSlide(activeDownloadSlide + 1)">
+            <div class="website-home-app-story">
+              <p class="website-home-section-label">CDM Portal for Android</p>
+              <span class="website-home-app-index">{{ activeDownloadSlide === 0 ? 'THE APP' : `INSTALL · 0${activeDownloadSlide} / 04` }}</span>
+              <div aria-live="polite" aria-atomic="true">
+                <h2 id="mobile-app-title">{{ currentDownloadSlide.title }}</h2>
+                <p class="website-home-app-description">{{ currentDownloadSlide.description }}</p>
+              </div>
+              <div v-if="showApkDownload" class="website-home-app-download">
+                <a class="website-home-button primary" :href="androidApp.url" download="CDM-Portal.apk" type="application/vnd.android.package-archive">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14" /></svg>
+                  Download for Android
+                </a>
+                <small>{{ androidApp.version }} · {{ androidApp.size }} · {{ androidApp.minimumAndroid }}</small>
+              </div>
+              <p v-else-if="device === 'android'" class="website-home-app-availability">The app download is unavailable here. You can still use CDM Portal in your browser.</p>
+              <p v-else-if="device === 'ios'" class="website-home-app-availability">The app is for Android. On iPhone, use CDM Portal in Safari.</p>
+              <p v-else class="website-home-app-availability">Open cdmportal.xyz on an Android phone to download the app.</p>
+              <div class="website-home-app-navigation" aria-label="Carousel controls">
+                <button type="button" :disabled="activeDownloadSlide === 0" @click="showDownloadSlide(activeDownloadSlide - 1)" aria-label="Previous slide">←</button>
+                <span>{{ activeDownloadSlide + 1 }} <span aria-hidden="true">/</span> {{ downloadSlides.length }}</span>
+                <button type="button" :disabled="activeDownloadSlide === downloadSlides.length - 1" @click="showDownloadSlide(activeDownloadSlide + 1)" aria-label="Next slide">→</button>
               </div>
             </div>
+            <div class="website-home-app-device">
+              <div class="website-home-app-device-screen">
+                <Transition name="website-home-app-slide" mode="out-in">
+                  <img :key="activeDownloadSlide" :src="currentDownloadSlide.image" :alt="currentDownloadSlide.alt" loading="lazy" />
+                </Transition>
+              </div>
+            </div>
+            <div class="website-home-app-rail" aria-label="Choose a carousel slide">
+              <button v-for="(slide, index) in downloadSlides" :key="index" type="button" :aria-label="`Show ${slide.shortTitle}`" :aria-current="activeDownloadSlide === index ? 'true' : undefined" @click="showDownloadSlide(index)">
+                <span>0{{ index + 1 }}</span>
+                <strong>{{ slide.shortTitle }}</strong>
+              </button>
+            </div>
           </div>
+          <p class="website-home-app-safety">Download only from <strong>cdmportal.xyz</strong>. Professors continue using the website.</p>
         </div>
       </section>
 

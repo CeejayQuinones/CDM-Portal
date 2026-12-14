@@ -18,7 +18,7 @@ export function createSingleTrigger(callback) {
   }
 }
 
-export function useBuddyProactive({ accountKey, enabled, muted, moduleKey, isBusy, onOpen }) {
+export function useBuddyProactive({ accountKey, enabled, muted, moduleKey, pageKey = moduleKey, repeatOnNavigation = false, isBusy, onOpen }) {
   const pending = ref(false)
   const lastShown = new Map()
   let routeTimer
@@ -45,7 +45,7 @@ export function useBuddyProactive({ accountKey, enabled, muted, moduleKey, isBus
   function complete(module, reason, generation) {
     if (generation !== transitionGeneration || !pending.value) return false
     pending.value = false
-    lastShown.set(module, Date.now())
+    lastShown.set(unref(pageKey), Date.now())
     window.clearTimeout(routeTimer)
     window.clearTimeout(interactionTimer)
     removeInteractionListeners()
@@ -75,7 +75,7 @@ export function useBuddyProactive({ accountKey, enabled, muted, moduleKey, isBus
     cancel()
     const module = unref(moduleKey)
     if (!module || !unref(enabled) || unref(muted)) return
-    if (!force && Date.now() - (lastShown.get(module) || 0) < BUDDY_MODULE_COOLDOWN) return
+    if (!force && !unref(repeatOnNavigation) && Date.now() - (lastShown.get(unref(pageKey)) || 0) < BUDDY_MODULE_COOLDOWN) return
 
     const generation = transitionGeneration
     pending.value = true
@@ -91,9 +91,9 @@ export function useBuddyProactive({ accountKey, enabled, muted, moduleKey, isBus
     schedule({ force: true })
   }
 
-  watch(moduleKey, (module, previous) => {
-    if (module && module !== previous) schedule()
-    else if (!module) cancel()
+  watch(pageKey, (page, previous) => {
+    if (page && page !== previous) schedule()
+    else if (!page) cancel()
   })
   watch(enabled, value => { if (value) schedule(); else cancel() })
   watch(muted, value => { if (value) cancel(); else schedule({ force: true }) })
