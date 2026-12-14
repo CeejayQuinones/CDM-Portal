@@ -18,6 +18,7 @@ test('desktop Campus Notices compiles as one accessible composer workspace', asy
   assert.match(view, /aria-label="Notice audience"/)
   assert.match(view, /aria-label="Start a new notice"/)
   assert.match(view, /aria-label="Refresh notice history"/)
+  assert.match(view, /\.list-tools\{align-items:flex-end;/)
   assert.match(view, /:value="item">\{\{ label\(item\) \}\}<\/option>/)
   assert.match(view, /form\?\.reportValidity\(\)/)
 })

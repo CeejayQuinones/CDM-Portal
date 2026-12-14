@@ -1180,10 +1180,14 @@ a.overview-metric:focus-visible { outline: 3px solid var(--focus-ring, color-mix
 .overview-metric small { color: var(--color-muted); font-size: .74rem; font-weight: 700; }
 .overview-metric strong { color: var(--color-eerie-black); font-size: 1.5rem; line-height: 1.15; }
 .overview-metric span { color: var(--color-muted); font-size: .74rem; }
-.overview-grid { align-items: start; display: grid; gap: 14px; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); }
-.overview-side { display: grid; gap: 14px; min-width: 0; }
-.student-records-overview .productivity-card { grid-area: auto; }
+.overview-grid { align-items: start; display: grid; gap: 14px; grid-template-areas: 'attention tasks' 'recent activity'; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); }
+.overview-side { display: contents; }
+.student-records-overview .overview-attention { grid-area: attention; }
+.student-records-overview .overview-tasks { grid-area: tasks; }
+.student-records-overview .recent-card { grid-area: recent; }
+.student-records-overview .today-card { grid-area: activity; }
 .overview-attention .compact-records { max-height: 460px; }
+.student-records-overview .recent-card .compact-records { max-height: 460px; }
 .overview-more { background: none; border: 0; border-top: 1px solid var(--color-border); color: var(--color-dartmouth-green); cursor: pointer; font-weight: 800; margin-top: 8px; padding: 10px 0 0; text-align: left; width: 100%; }
 .overview-task-list { display: grid; gap: 6px; margin-top: 10px; }
 .overview-task-list a { border: 1px solid var(--color-border); border-radius: 8px; color: inherit; display: grid; gap: 2px; padding: 9px 11px; text-decoration: none; }
@@ -1193,7 +1197,7 @@ a.overview-metric:focus-visible { outline: 3px solid var(--focus-ring, color-mix
 .overview-task-list span { color: var(--color-muted); font-size: .76rem; }
 .requirements-tab { min-width: 0; }
 .student-records-visits { display: block; }
-@media (max-width: 1100px) { .overview-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .overview-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1100px) { .overview-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .overview-grid { grid-template-areas: 'attention' 'tasks' 'recent' 'activity'; grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) { .overview-metrics { grid-template-columns: minmax(0, 1fr); } }
 
 </style>

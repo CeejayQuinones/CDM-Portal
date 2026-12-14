@@ -42,6 +42,9 @@ test('Registrar Document Requirements uses one student matrix with integrated au
   assert.doesNotMatch(records, /No other Student Records currently need attention\./)
   assert.match(records, /recordsMissingInformation = computed\(\(\) => Math\.max\(0, \(productivity\.attention\.total \|\| 0\) - documentRequirementCount\.value\)\)/)
   assert.match(records, /\.overview-grid \{[^}]*grid-template-columns: minmax\(0, 1\.5fr\) minmax\(280px, 1fr\)/)
+  assert.match(records, /grid-template-areas: 'attention tasks' 'recent activity'/)
+  assert.match(records, /\.overview-side \{ display: contents; \}/)
+  assert.match(records, /grid-template-areas: 'attention' 'tasks' 'recent' 'activity'/)
   assert.match(records, /prefers-reduced-motion: reduce/)
   assert.match(records, /var\(--color-surface\)/)
 
