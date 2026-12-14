@@ -47,6 +47,5 @@ test('toasts float over the page, and screens no longer render inline success bo
   const offenders = files.filter((file) => inline.test(readFileSync(file, 'utf8'))).map((file) => file.slice(src.length))
   assert.deepEqual(offenders, [])
   assert.match(read('modules/grading/GradingScaleManager.vue'), /<StatusToast v-model="notice" \/>/)
-  // The workbook steps still read this flag, so the toast must not clear it.
-  assert.match(read('modules/grading/GradingView.vue'), /<StatusToast :model-value="workbookDownloaded"/)
+  assert.match(read('modules/grading/GradingView.vue'), /<StatusToast v-model="notice" \/>/)
 })

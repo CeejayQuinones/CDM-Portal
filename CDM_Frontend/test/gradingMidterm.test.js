@@ -148,6 +148,6 @@ test('the Final Grade tab follows the Finals window, and phone toolbars wrap so 
   const css = readFileSync(new URL('../src/modules/grading/grading.css', import.meta.url), 'utf8')
   const phone = css.slice(css.indexOf('@media (max-width: 620px)'))
   assert.match(phone, /grade-command-strip \{ flex-wrap: wrap;/)
-  assert.match(phone, /\.grade-excel-action \{ flex: 1 1 calc\(50% - 1px\)/)
+  assert.match(phone, /\.grade-add-action-wrap \{ flex: 1 1 auto;/)
   assert.doesNotMatch(phone, /\.grade-sheet-toolbar \.grade-pdf-action/)
 })

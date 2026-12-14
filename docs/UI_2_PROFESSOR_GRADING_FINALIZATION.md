@@ -33,7 +33,6 @@ The Website Professor grading experience now includes:
 - category-weight criteria editing and readiness calculations;
 - local opt-in draft recovery with conflict review;
 - Find Student with stable-ID search and automatic score-cell navigation;
-- unified Edit in Excel download, preview, review, and transactional draft apply;
 - separate Grade Submission with readiness, deadline, eligibility, confirmation, and Registrar handoff states.
 
 No Event Management feature or new grading policy was introduced.
@@ -88,19 +87,9 @@ Add Assessment, automatic label suggestions, custom labels, Bulk Entry, Edit Col
 
 Pending score drafts block assessment, bulk-entry, and criteria operations that would reload authoritative workspace data. Active column-label edits block class exit, Grade Submission, Vue route navigation, and browser unload. Midterm/Finals changes retain the established history/recovery boundaries. No calculation or policy formula was modified.
 
-## Edit in Excel status
+## Excel workflow removal
 
-The existing five-step Website workflow remains unchanged:
-
-1. Download Gradesheet.
-2. Edit in Microsoft Excel.
-3. Upload Edited File.
-4. Review Changes.
-5. Apply Changes.
-
-The exported workbook keeps assessment score cells editable while protecting identity, metadata, and calculated fields. Preview validates signed metadata, ownership, roster, assessment definitions, versions, numeric bounds, formulas, hyperlinks, and conflicts without writing grades. Applicable proposals are opaque, account/sheet-bound, cache-backed, one-time, and expire after ten minutes.
-
-Apply revalidates under locks inside one database transaction, is idempotent for immediate duplicate retries, writes audit evidence, and saves assessment scores as drafts only. It never submits grades to the Registrar. Existing unsaved browser score/column edits block workflow actions that could overwrite them. Successful apply reloads authoritative workspace/readiness data; failure never displays a false success. If the write succeeds but refresh fails, the UI reports that exact boundary.
+The former Excel download, preview, and apply workflow has been removed. Professors enter scores in Grade Entry, use clipboard editing when needed, and save drafts through the normal Save changes action.
 
 ## Draft recovery safety
 
@@ -110,7 +99,7 @@ Restore applies only eligible browser drafts. Newer or conflicting server values
 
 ## Grade Submission workflow
 
-Grade Submission remains a separate Website-only Professor route and is not part of Save changes or Excel Apply. It displays:
+Grade Submission remains a separate Website-only Professor route and is not part of Save changes. It displays:
 
 - authoritative readiness counts and blockers;
 - missing Midterm/Finals requirements;

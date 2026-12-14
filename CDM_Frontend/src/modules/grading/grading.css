@@ -3239,422 +3239,6 @@
   table-layout: fixed;
 }
 
-.workbook-launch {
-  align-items: center;
-  display: inline-flex;
-  gap: .42rem;
-  white-space: nowrap;
-}
-
-.workbook-launch svg,
-.workbook-download svg,
-.workbook-dropzone svg {
-  fill: none;
-  height: 18px;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
-  width: 18px;
-}
-
-.workbook-workflow-modal {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  max-height: min(92dvh, 820px);
-  overflow: hidden;
-  padding: 0;
-  width: min(920px, 100%);
-}
-
-.workbook-workflow-modal > header {
-  align-items: center;
-  border-bottom: 1px solid var(--border-color);
-  padding: 1rem 1.15rem;
-}
-
-.workbook-workflow-modal > header h2 {
-  font-size: 1.15rem;
-  margin: 0;
-}
-
-.workbook-close {
-  align-items: center;
-  border-radius: 8px !important;
-  display: inline-flex;
-  height: 40px;
-  justify-content: center;
-  width: 40px;
-}
-
-.workbook-workflow {
-  display: grid;
-  gap: .9rem;
-  min-height: 0;
-  min-width: 0;
-  overflow: auto;
-  padding: 1rem 1.15rem 1.15rem;
-}
-
-.workbook-progress {
-  display: grid;
-  gap: .35rem;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-
-.workbook-progress button {
-  align-items: center;
-  background: transparent !important;
-  border: 0 !important;
-  color: var(--text-muted) !important;
-  display: grid;
-  font-size: .66rem;
-  gap: .32rem;
-  justify-items: center;
-  min-width: 0;
-  padding: .35rem .2rem !important;
-  position: relative;
-  text-align: center;
-}
-
-.workbook-progress button::before {
-  background: var(--border-color);
-  content: '';
-  height: 2px;
-  left: calc(-50% + 14px);
-  position: absolute;
-  right: calc(50% + 14px);
-  top: 17px;
-}
-
-.workbook-progress button:first-child::before {
-  display: none;
-}
-
-.workbook-progress button > span {
-  align-items: center;
-  background: var(--bg-surface-alt);
-  border: 1px solid var(--border-strong);
-  border-radius: 50%;
-  display: inline-flex;
-  font-size: .72rem;
-  font-weight: 850;
-  height: 28px;
-  justify-content: center;
-  position: relative;
-  width: 28px;
-  z-index: 1;
-}
-
-.workbook-progress button strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  width: 100%;
-}
-
-.workbook-progress button.active,
-.workbook-progress button.complete {
-  color: var(--accent) !important;
-}
-
-.workbook-progress button.active > span {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--text-on-accent);
-}
-
-.workbook-progress button.complete > span {
-  background: var(--success-bg);
-  border-color: var(--success);
-  color: var(--success);
-}
-
-.workbook-progress button.complete::before,
-.workbook-progress button.active::before {
-  background: color-mix(in srgb, var(--success) 62%, var(--border-color));
-}
-
-.workbook-context {
-  align-items: center;
-  background: color-mix(in srgb, var(--accent) 7%, var(--bg-surface-alt));
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border-color));
-  border-radius: 10px;
-  color: var(--text-secondary);
-  display: flex;
-  flex-wrap: wrap;
-  font-size: .78rem;
-  gap: .45rem 1rem;
-  padding: .65rem .8rem;
-}
-
-.workbook-context span:not(:first-child) {
-  border-left: 1px solid var(--border-color);
-  padding-left: 1rem;
-}
-
-.workbook-step {
-  display: grid;
-  gap: 1rem;
-  min-width: 0;
-}
-
-.workbook-step > div:first-child > :is(h3, p),
-.workbook-step > p,
-.workbook-inline-error p,
-.workbook-preview-blockers p,
-.workbook-draft-boundary p,
-.workbook-pending-warning p {
-  margin: 0;
-}
-
-.workbook-step > div:first-child > h3 {
-  color: var(--text-primary);
-  font-size: 1.15rem;
-  margin-bottom: .3rem;
-  outline: none;
-}
-
-.workbook-step > div:first-child > p {
-  color: var(--text-secondary);
-  line-height: 1.55;
-}
-
-.workbook-step-kicker {
-  color: var(--accent);
-  display: block;
-  font-size: .68rem;
-  font-weight: 850;
-  letter-spacing: .08em;
-  margin-bottom: .2rem;
-  text-transform: uppercase;
-}
-
-.workbook-step footer {
-  align-items: center;
-  border-top: 1px solid var(--border-color);
-  display: flex;
-  flex-wrap: wrap;
-  gap: .55rem;
-  justify-content: flex-end;
-  margin-top: .15rem;
-  padding-top: .9rem;
-}
-
-.workbook-download {
-  align-items: center;
-  display: inline-flex;
-  gap: .5rem;
-  justify-self: start;
-}
-
-.workbook-success,
-.workbook-draft-boundary,
-.workbook-pending-warning,
-.workbook-inline-error,
-.workbook-empty-review {
-  border: 1px solid var(--border-color);
-  border-radius: 9px;
-  padding: .75rem .85rem;
-}
-
-.workbook-success {
-  background: var(--success-bg);
-  border-color: color-mix(in srgb, var(--success) 35%, var(--border-color));
-  color: var(--success);
-}
-
-.workbook-pending-warning,
-.workbook-draft-boundary {
-  background: var(--warning-bg);
-  border-color: color-mix(in srgb, var(--warning) 38%, var(--border-color));
-  color: var(--text-primary);
-}
-
-.workbook-pending-warning p,
-.workbook-draft-boundary p {
-  color: var(--text-secondary);
-  margin-top: .22rem;
-}
-
-.workbook-inline-error {
-  background: var(--danger-bg);
-  border-color: color-mix(in srgb, var(--danger) 38%, var(--border-color));
-  color: var(--danger);
-}
-
-.workbook-guidance {
-  background: var(--bg-surface-alt);
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
-  display: grid;
-  gap: .55rem;
-  line-height: 1.45;
-  margin: 0;
-  padding: 1rem 1rem 1rem 2rem;
-}
-
-.workbook-dropzone {
-  align-items: center;
-  background: var(--bg-surface-alt);
-  border: 2px dashed var(--border-strong);
-  border-radius: 12px;
-  color: var(--text-primary);
-  cursor: pointer;
-  display: grid;
-  gap: .35rem;
-  justify-items: center;
-  min-height: 160px;
-  padding: 1.25rem;
-  text-align: center;
-}
-
-.workbook-dropzone:hover,
-.workbook-dropzone.dragging,
-.workbook-dropzone:focus-visible {
-  background: color-mix(in srgb, var(--accent) 8%, var(--bg-surface));
-  border-color: var(--accent);
-  outline: none;
-}
-
-.workbook-dropzone svg {
-  color: var(--accent);
-  height: 30px;
-  width: 30px;
-}
-
-.workbook-dropzone span,
-.workbook-selected-file {
-  color: var(--text-secondary);
-  font-size: .78rem;
-}
-
-.workbook-selected-file {
-  overflow-wrap: anywhere;
-}
-
-.workbook-progress-status {
-  align-items: center;
-  color: var(--text-secondary);
-  display: flex;
-  gap: .6rem;
-}
-
-.workbook-progress-status > span {
-  animation: workbook-spin .75s linear infinite;
-  border: 2px solid var(--border-strong);
-  border-radius: 50%;
-  border-top-color: var(--accent);
-  height: 18px;
-  width: 18px;
-}
-
-@keyframes workbook-spin {
-  to { transform: rotate(360deg); }
-}
-
-.workbook-preview-summary {
-  display: grid;
-  gap: .65rem;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  margin: 0;
-}
-
-.workbook-preview-summary > div {
-  background: var(--bg-surface-alt);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  padding: .75rem;
-}
-
-.workbook-preview-summary dt {
-  color: var(--text-secondary);
-  font-size: .68rem;
-  font-weight: 800;
-  letter-spacing: .04em;
-  text-transform: capitalize;
-}
-
-.workbook-preview-summary dd {
-  color: var(--text-primary);
-  font-size: 1.2rem;
-  font-weight: 850;
-  margin: .2rem 0 0;
-}
-
-.workbook-preview-blockers {
-  background: var(--danger-bg);
-  border: 1px solid color-mix(in srgb, var(--danger) 38%, var(--border-color));
-  border-radius: 8px;
-  color: var(--danger);
-  padding: .8rem 1rem;
-}
-
-.workbook-preview-blockers ul {
-  margin: .45rem 0 0;
-  padding-left: 1.2rem;
-}
-
-.workbook-preview-table-wrap {
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  max-height: 270px;
-  overflow: auto;
-}
-
-.workbook-preview-table-wrap h3 {
-  background: var(--bg-surface-alt);
-  border-bottom: 1px solid var(--border-color);
-  font-size: .85rem;
-  margin: 0;
-  padding: .7rem .8rem;
-  position: sticky;
-  top: 0;
-  z-index: 1;
-}
-
-.workbook-preview-table-wrap table {
-  border-collapse: collapse;
-  font-size: .75rem;
-  min-width: 640px;
-  width: 100%;
-}
-
-.workbook-preview-table-wrap :is(th, td) {
-  border-bottom: 1px solid var(--border-color);
-  padding: .6rem .7rem;
-  text-align: left;
-  vertical-align: top;
-}
-
-.workbook-preview-table-wrap th {
-  background: var(--bg-surface-alt);
-  color: var(--text-secondary);
-}
-
-.workbook-preview-table-wrap small {
-  margin-top: .15rem;
-}
-
-.workbook-change-status {
-  border-radius: 999px;
-  display: inline-flex;
-  font-size: .68rem;
-  font-weight: 800;
-  padding: .22rem .5rem;
-  text-transform: capitalize;
-}
-
-.workbook-change-status[data-status='ready'] {
-  background: var(--success-bg);
-  color: var(--success);
-}
-
-.workbook-change-status[data-status='conflict'] {
-  background: var(--warning-bg);
-  color: var(--warning);
-}
-
 .grade-entry-criteria :is(th, td) {
   padding: .55rem .5rem;
   vertical-align: middle;
@@ -3769,43 +3353,6 @@
     margin-left: 0;
   }
 
-  .workbook-workflow-modal {
-    border-radius: 12px;
-    max-height: calc(100dvh - 16px);
-    width: calc(100vw - 16px);
-  }
-
-  .workbook-workflow {
-    padding: .8rem;
-  }
-
-  .workbook-progress button strong {
-    display: none;
-  }
-
-  .workbook-context {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .workbook-context span:not(:first-child) {
-    border-left: 0;
-    padding-left: 0;
-  }
-
-  .workbook-dropzone {
-    min-height: 136px;
-  }
-
-  .workbook-step footer > button {
-    flex: 1 1 140px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .workbook-progress-status > span {
-    animation: none;
-  }
 }
 
 /* Electron Registrar Grading — approved reference architecture. */
@@ -4435,35 +3982,9 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
 .website-professor-grading .grade-command-copy strong { font-size: .78rem; line-height: 1.2; }
 .website-professor-grading .grade-command-copy small { color: var(--text-muted); font-size: .64rem; font-weight: 500; line-height: 1.2; }
 .website-professor-grading .grade-sheet-toolbar .grade-add-action:hover:not(:disabled),
-.website-professor-grading .grade-sheet-toolbar .grade-excel-action:hover:not(:disabled),
 .website-professor-grading .grade-more-tools:hover { background: color-mix(in srgb, var(--success) 18%, var(--bg-surface)); border-color: var(--success); }
-.website-professor-grading .grade-sheet-toolbar .grade-add-action:disabled,
-.website-professor-grading .grade-sheet-toolbar .grade-excel-action:disabled { opacity: .5; }
-.website-professor-grading .grade-sheet-toolbar .grade-add-action:focus-visible,
-.website-professor-grading .grade-sheet-toolbar .grade-excel-action:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
-.website-professor-grading .grade-sheet-toolbar .grade-excel-action {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  border-left: 1px solid var(--border-color);
-  border-radius: 0;
-  color: var(--text-primary);
-  display: inline-flex;
-  gap: .65rem;
-  min-height: 58px;
-  padding: .4rem .9rem;
-  text-align: left;
-}
-.website-professor-grading .grade-excel-action svg {
-  fill: none;
-  height: 17px;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
-  width: 17px;
-}
-.website-professor-grading .grade-excel-action .grade-command-icon { background: var(--success-bg); color: var(--success); }
+.website-professor-grading .grade-sheet-toolbar .grade-add-action:disabled { opacity: .5; }
+.website-professor-grading .grade-sheet-toolbar .grade-add-action:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .website-professor-grading .grade-entry-tools-menu { align-self: center; border-left: 1px solid var(--border-color); margin-left: 0; padding: 0 .45rem; position: relative; }
 .website-professor-grading .grade-more-tools {
   align-items: center;
@@ -4578,8 +4099,7 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
   .website-professor-grading .grade-command-caption { display: none; }
   /* Grade-entry actions can wrap on phones so labels never overlap. */
   .website-professor-grading .grade-sheet-toolbar .grade-command-strip { flex-wrap: wrap; row-gap: 0; }
-  .website-professor-grading .grade-sheet-toolbar .grade-add-action-wrap,
-  .website-professor-grading .grade-sheet-toolbar .grade-excel-action { flex: 1 1 calc(50% - 1px); padding-inline: .55rem; }
+  .website-professor-grading .grade-sheet-toolbar .grade-add-action-wrap { flex: 1 1 auto; padding-inline: .55rem; }
   .website-professor-grading .grade-sheet-toolbar .column-edit-actions { gap: .45rem; }
   .website-professor-grading .column-edit-actions .column-edit-status { flex-basis: 100%; }
   .website-professor-grading .grade-sheet-toolbar .grade-add-action-wrap { padding-inline: 0; }
@@ -5111,3 +4631,80 @@ html.website-ui-2-client .website-ui-2-shell .grade-period-toolbar .grading-tabs
 .grade-submission-list-page .grade-submission-title { display: grid; gap: .15rem; min-width: 0; }
 .grade-submission-list-page .grade-submission-title > p:last-child { color: var(--text-muted); margin: .2rem 0 0; max-width: 60ch; }
 .grade-submission-list-page .submission-track-note { color: var(--text-muted); font-size: .8rem; margin: .35rem 0 0; }
+
+/* Keep grading feedback in context without a permanent full-width notification. */
+.website-professor-grading .grade-entry-midterm > div > .grade-entry-return-feedback {
+  color: var(--text-secondary);
+  flex-basis: 100%;
+  font-size: .78rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* Review sheets should fit the dialog width; long rosters may still scroll vertically. */
+.grading-modal.grade-review-modal {
+  box-sizing: border-box;
+  max-width: calc(100vw - 32px);
+  width: min(1050px, calc(100vw - 32px));
+}
+.grade-review-modal .grading-review-detail { gap: 12px; min-width: 0; }
+.grade-review-modal .grading-summary {
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.grade-review-modal .grading-summary > div {
+  gap: 3px;
+  min-height: 0;
+  min-width: 0;
+  padding: 10px 12px;
+}
+.grade-review-modal .grading-summary small { font-size: .67rem; letter-spacing: .04em; }
+.grade-review-modal .grading-summary strong {
+  font-size: .91rem;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.grade-review-modal .grade-review-table { min-width: 0; overflow-x: clip; }
+.grade-review-modal .grade-review-table table {
+  min-width: 0;
+  table-layout: fixed;
+  width: 100%;
+}
+.grade-review-modal .grade-review-table :is(th, td) {
+  font-size: .79rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  padding: 9px 7px;
+}
+.grade-review-modal .grade-review-table th { font-size: .68rem; letter-spacing: .02em; }
+.grade-review-modal .grade-review-table th:nth-child(1) { width: 14%; }
+.grade-review-modal .grade-review-table th:nth-child(2) { width: 25%; }
+.grade-review-modal .grade-review-table th:nth-child(3) { width: 10%; }
+.grade-review-modal .grade-review-table th:nth-child(4) { width: 9%; }
+.grade-review-modal .grade-review-table th:nth-child(5) { width: 11%; }
+.grade-review-modal .grade-review-table th:nth-child(6) { width: 12%; }
+.grade-review-modal .grade-review-table th:nth-child(7) { width: 19%; }
+.registrar-review-table em[data-state] { text-transform: capitalize; }
+
+@media (max-width: 700px) {
+  .grade-review-modal .grading-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grade-review-modal .grade-review-table thead { display: none; }
+  .grade-review-modal .grade-review-table tbody { display: grid; gap: 8px; }
+  .grade-review-modal .grade-review-table tbody tr {
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: hidden;
+  }
+  .grade-review-modal .grade-review-table td { border-bottom: 0; display: grid; gap: 3px; min-width: 0; }
+  .grade-review-modal .grade-review-table td::before {
+    color: var(--text-secondary);
+    content: attr(data-label);
+    font-size: .65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .grade-review-modal .grade-review-table td:last-child { grid-column: 1 / -1; }
+}

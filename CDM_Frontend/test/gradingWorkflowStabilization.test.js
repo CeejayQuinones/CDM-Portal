@@ -34,10 +34,10 @@ test('column editing is protected across class, route, and submission navigation
   assert.match(view, /dirtyScoreCount\.value\|\|columnLabelChanges\.value\.length/)
 })
 
-test('Excel Apply and direct save report refresh failure without undoing confirmed server success', async () => {
+test('direct score save reports refresh failure without undoing confirmed server success', async () => {
   const view = await read('src/modules/grading/GradingView.vue')
 
-  assert.match(view, /const refreshed=await openClass\(activeClass\);if\(!refreshed\)\{workbookBusy\.value=false/)
+  assert.doesNotMatch(view, /workbookBusy|applyWorkbook/)
   assert.match(view, /Scores were saved, but Grade Entry could not refresh\. Reload the class before continuing\./)
   assert.match(view, /const recoveryScope=currentRecoveryScope\(\),activeClass=workspace\.value\.class/)
   assert.match(view, /notice\.value=`\$\{savedCount\}[^`]+saved\.`;const refreshed=await openClass\(activeClass\);if\(!refreshed\)error\.value=/)

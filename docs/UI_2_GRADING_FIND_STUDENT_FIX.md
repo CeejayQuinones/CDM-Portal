@@ -2,7 +2,7 @@
 
 ## Scope
 
-Phase 4B.1 repaired the Website Professor Grade Entry Find Student workflow. Phase 5.1 removes the redundant Jump button and navigates immediately after deliberate Student selection or a selected-assessment change. Neither phase changes grade calculations, score saving, clipboard editing, undo/redo, draft recovery, Edit in Excel, Grade Submission, permissions, backend contracts, or Android/Electron presentation.
+Phase 4B.1 repaired the Website Professor Grade Entry Find Student workflow. Phase 5.1 removes the redundant Jump button and navigates immediately after deliberate Student selection or a selected-assessment change. Neither phase changes grade calculations, score saving, clipboard editing, undo/redo, draft recovery, Grade Submission, permissions, backend contracts, or Android/Electron presentation. The former Excel workflow was subsequently removed.
 
 ## Confirmed cause
 
@@ -133,6 +133,6 @@ The previous Phase 4B checkpoint and all three Git stashes remain untouched.
 9. With a changed roster or removed assessment fixture, confirm automatic navigation reports an unavailable target and never focuses another Student.
 10. Press `Ctrl+F`/`Cmd+F` inside and outside the gradesheet. Confirm Grade Entry Find receives focus only inside its scope.
 11. Exercise a roughly 300-Student, 40-assessment fixture and inspect typing, result opening, jump, horizontal scroll, and focus using browser Performance tools.
-12. Recheck copy/paste, undo/redo, draft recovery, Save changes, period switching, Edit in Excel, and Grade Submission.
+12. Recheck copy/paste, undo/redo, draft recovery, Save changes, period switching, and Grade Submission.
 13. Verify Light, Dark, and System themes.
 14. Confirm Android and Electron retain their prior Grade Entry presentation and do not show the Website-only control.

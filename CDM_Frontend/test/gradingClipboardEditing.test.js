@@ -178,7 +178,7 @@ test('100-cell paste planning and 300-student selection stay within a practical 
   assert.ok(performance.now() - started < 1500)
 })
 
-test('Website Grade Entry owns clipboard shortcuts, history boundaries, and selection styling without changing Edit in Excel', async () => {
+test('Website Grade Entry owns clipboard shortcuts, history boundaries, and selection styling', async () => {
   const [view, styles] = await Promise.all([
     read('src/modules/grading/GradingView.vue'),
     read('src/modules/grading/grading.css'),
@@ -195,8 +195,7 @@ test('Website Grade Entry owns clipboard shortcuts, history boundaries, and sele
   assert.match(view, /function resetScoreInteraction/)
   assert.match(view, /function clearScoreHistory/)
   assert.match(view, /Undo history was reset at the saved-data boundary/)
-  assert.match(view, /<strong>Edit in Excel<\/strong>/)
-  assert.match(view, /Step 5 of 5/)
+  assert.doesNotMatch(view, /<strong>Edit in Excel<\/strong>/)
   assert.match(view, /<template v-else><section class="grading-window"/)
   assert.match(view, /keys=new Set\(selected\.map\(cell=>cell\.key\)\);selectedScoreKeys\.value=keys/)
   assert.match(view, /element\.classList\.toggle\('is-selected',isSelected\)/)

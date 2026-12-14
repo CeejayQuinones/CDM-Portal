@@ -47,6 +47,7 @@ const isActive = module => props.activeModule?.name === module.name
 const destinationActive = destination => destinationContainsDesktopRoute(destination, route)
 const primaryModules = computed(() => props.modules.filter(module => !['settings', 'registrar-settings'].includes(module.name)))
 const utilityModules = computed(() => props.modules.filter(module => ['settings', 'registrar-settings'].includes(module.name)))
+const staffLabel = computed(() => props.appearanceRole === 'Admin' ? 'Admin' : 'Registrar')
 
 watch(() => [props.activeModule?.name, route.fullPath], () => {
   if (props.registrarPresentation) expandedModule.value = props.activeModule?.destinations.length > 1 ? props.activeModule.name : null
@@ -76,13 +77,13 @@ defineExpose({ focusDrawerClose: () => nextTick(() => drawerClose.value?.focus()
 </script>
 
 <template>
-  <aside v-if="registrarPresentation" id="desktop-registrar-navigation" ref="sidebar" class="desktop-registrar-sidebar" :class="{ 'drawer-open': drawerOpen }" :role="mobileDrawer && drawerOpen ? 'dialog' : undefined" :aria-modal="mobileDrawer && drawerOpen ? 'true' : undefined" aria-label="Registrar workspace navigation" @keydown="trapDrawerFocus">
+  <aside v-if="registrarPresentation" id="desktop-registrar-navigation" ref="sidebar" class="desktop-registrar-sidebar" :class="{ 'drawer-open': drawerOpen }" :role="mobileDrawer && drawerOpen ? 'dialog' : undefined" :aria-modal="mobileDrawer && drawerOpen ? 'true' : undefined" :aria-label="`${staffLabel} workspace navigation`" @keydown="trapDrawerFocus">
     <header class="registrar-sidebar-brand">
       <img :src="logoUrl" alt="Colegio de Montalban seal" />
-      <div><strong>CDM Portal</strong><span>Registrar’s Office</span></div>
-      <button ref="drawerClose" type="button" class="registrar-sidebar-close" aria-label="Close Registrar navigation" @click="closeDrawer">×</button>
+      <div><strong>CDM Portal</strong><span>{{ staffLabel === 'Admin' ? 'Administration' : 'Registrar’s Office' }}</span></div>
+      <button ref="drawerClose" type="button" class="registrar-sidebar-close" :aria-label="`Close ${staffLabel} navigation`" @click="closeDrawer">×</button>
     </header>
-    <nav class="registrar-sidebar-nav" aria-label="Registrar pages">
+    <nav class="registrar-sidebar-nav" :aria-label="`${staffLabel} pages`">
       <p class="registrar-sidebar-section">Workspace</p>
       <template v-for="module in primaryModules" :key="module.name">
         <RouterLink v-if="module.destinations.length === 1" :to="module.destinations[0].path" class="registrar-sidebar-entry" :class="{ active: isActive(module) }" :aria-current="isActive(module) ? 'page' : undefined" @click="closeDrawer">
@@ -107,7 +108,7 @@ defineExpose({ focusDrawerClose: () => nextTick(() => drawerClose.value?.focus()
         </template>
       </template>
     </nav>
-    <nav class="registrar-sidebar-footer" aria-label="Registrar account">
+    <nav class="registrar-sidebar-footer" :aria-label="`${staffLabel} account`">
       <p class="registrar-sidebar-section">Account</p>
       <button class="registrar-theme-shortcut" type="button" :aria-label="themeAction" :aria-pressed="effectiveDark" :title="themeAction" @click="toggleTheme">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z" /></svg>

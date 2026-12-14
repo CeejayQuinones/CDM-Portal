@@ -20,9 +20,9 @@ test('Guest dashboard offers result only after official publication', () => {
   assert.deepEqual(guestDashboardActionAvailability({ result: { published: true } }), { exam: false, result: true })
 })
 
-test('Professor grade tools keep Excel and criteria accessible without bulk entry', async () => {
+test('Professor grade tools keep criteria accessible without Excel or bulk entry', async () => {
   const grading = await source('src/modules/grading/GradingView.vue')
-  assert.match(grading, /<strong>Edit in Excel<\/strong>/)
+  assert.doesNotMatch(grading, /<strong>Edit in Excel<\/strong>/)
   assert.match(grading, /<summary ref="criteriaToggle"/)
   assert.match(grading, /aria-controls="grading-criteria-panel"/)
   assert.doesNotMatch(grading, /Bulk Entry|Bulk Assessment Entry/)

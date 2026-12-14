@@ -14,12 +14,12 @@ const guideInstructions = [
   'Search the list to find a type; use its status switch to stop new requests without losing history.',
   'Use Actions to edit or delete a type. Undo delete is available immediately after deletion.',
 ]
-const guideSteps = [
+const guideSteps = computed(() => [
   { selector: '.dr-page-header .dr-page-actions', title: 'Add a document type', description: 'Create a document students may request or upload.', details: ['Choose official issuance or supporting record, then set its fee, processing days, appointment and physical-retrieval requirements.', 'Student request and upload permissions determine which actions are available to students.'] },
   { selector: '.document-type-filter', title: 'Find a document type', description: 'Search by document name, description, or status.', details: ['Reset clears the current search.'] },
   { selector: '.document-types-records-table', title: 'Review document settings', description: 'Each row shows the workflow, Registrar window, requirements, processing time, and current status.', details: ['The status switch disables future use without removing existing request history.', 'Actions lets you edit or delete a document type.'] },
-  { selector: '.document-type-undo-dock', title: 'Undo an accidental delete', description: 'After a successful delete, Undo delete restores the most recently deleted type.', details: ['Review the type before deleting; older historical requests are handled separately.'] },
-]
+  ...(deletedType.value ? [{ selector: '.document-type-undo-button', title: 'Undo an accidental delete', description: 'Restore the most recently deleted document type.', details: ['Undo is available after a successful delete and disappears once the type is restored.'] }] : []),
+])
 
 const types = ref([])
 const editing = ref(null)
@@ -122,6 +122,7 @@ const restorablePayload = (type) => ({
   requires_physical_retrieval: Boolean(type.requires_physical_retrieval),
   student_requestable: Boolean(type.student_requestable),
   student_uploadable: Boolean(type.student_uploadable),
+  physical_copy_required: Boolean(type.physical_copy_required),
   processing_fee: Number(type.processing_fee),
   processing_days: Number(type.processing_days),
   registrar_window: type.registrar_window || null,
@@ -205,8 +206,8 @@ async function remove(type) {
   clearMessage()
   clearError()
   try {
-    deletedType.value = await api.deleteDocumentType(type.id)
-    showMessage(`“${type.document_name}” was deleted.`)
+    const snapshot = await api.deleteDocumentType(type.id)
+    deletedType.value = { ...type, ...snapshot }
     await refresh()
   } catch (err) {
     showError(err)
@@ -276,15 +277,14 @@ onBeforeUnmount(() => {
   >
     <template #actions>
       <button type="button" class="dr-button dr-button--primary" @click="openCreate">Add Document Type</button>
+      <HowToUseGuide id="document-types-help" inline title="Document Types" :instructions="guideInstructions" :steps="guideSteps" />
     </template>
   </DocumentRequestPageHeader>
 
   <div class="document-type-toast-region" aria-live="polite" aria-atomic="true">
     <StatusToast v-model="message" />
     <Transition name="document-type-toast"><p v-if="error" class="notice error" role="alert">{{ error }}</p></Transition>
-  </div>
-  <div class="document-type-undo-dock">
-    <button type="button" class="dr-button dr-button--secondary" :disabled="!deletedType || undoing" :title="deletedType ? `Restore ${deletedType.document_name}` : 'No deleted document type to restore'" @click="undoDelete">{{ undoing ? 'Restoring…' : '↶ Undo delete' }}</button>
+    <Transition name="document-type-toast"><div v-if="deletedType" class="document-type-undo-notice"><span>Deleted {{ deletedType.document_name }}.</span><button type="button" class="dr-button dr-button--secondary document-type-undo-button" :disabled="undoing" :title="`Restore ${deletedType.document_name}`" @click="undoDelete">{{ undoing ? 'Restoring…' : 'Undo delete' }}</button></div></Transition>
   </div>
 
   <section class="dr-filter-bar document-type-filter" aria-label="Document type filters">
@@ -368,7 +368,6 @@ onBeforeUnmount(() => {
       </footer>
     </form>
   </DocumentRequestDialog>
-  <HowToUseGuide id="document-types-help" title="Document Types" :instructions="guideInstructions" :steps="guideSteps" />
 </template>
 
 <style scoped src="./documentRequest.css"></style>

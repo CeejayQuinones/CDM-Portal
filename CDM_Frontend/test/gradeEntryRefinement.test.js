@@ -39,14 +39,14 @@ test('student identity, score, total, and result columns use balanced spreadshee
   assert.doesNotMatch(css, /--grade-sticky-left/)
 })
 
-test('website toolbar keeps assessment and Excel actions visible while grouping secondary tools', async () => {
+test('website toolbar keeps assessment action visible while grouping secondary tools', async () => {
   const [view, css] = await Promise.all([
     read('src/modules/grading/GradingView.vue'),
     read('src/modules/grading/grading.css'),
   ])
 
   assert.match(view, /class="grading-button primary grade-add-action"[^>]*>[\s\S]*?<strong>Add Assessment<\/strong>/)
-  assert.match(view, /class="grading-button secondary workbook-launch grade-excel-action"/)
+  assert.doesNotMatch(view, /grade-excel-action/)
   assert.doesNotMatch(view, /<small>New score column<\/small>|<small>Workbook mode<\/small>/)
   assert.match(view, /class="grading-toolbar-actions grade-command-strip"/)
   assert.match(view, /class="grade-entry-tools-menu"/)

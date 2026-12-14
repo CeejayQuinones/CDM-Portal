@@ -95,11 +95,11 @@ test('Registrar redesign does not alter protected Professor Grade Entry contract
 
   assert.match(view, /website-professor-grading/)
   assert.doesNotMatch(view, /ProfessorGradeMessages|Grade Messages/)
-  assert.match(view, /openWorkbookWorkflow/)
+  assert.doesNotMatch(view, /openWorkbookWorkflow/)
   assert.match(service, /\/grading\/reviews/)
   assert.match(service, /\/grading\/scales/)
   assert.match(service, /\/grading\/releases/)
-  assert.match(service, /\/grading\/sheets\/\$\{sheet\}\/workbook\/apply/)
+  assert.doesNotMatch(service, /\/grading\/sheets\/\$\{sheet\}\/workbook\/apply/)
 })
 
 test('old Professor Repository links land on Account Management', async () => {

@@ -2,14 +2,12 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { getAdminDashboard } from './dashboardService'
-import CdmButton from '../../design-system/CdmButton.vue'
-import CdmCard from '../../design-system/CdmCard.vue'
 import CdmLoadingState from '../../design-system/CdmLoadingState.vue'
-import CdmPageHeader from '../../design-system/CdmPageHeader.vue'
 import './adminDashboard.css'
 
 const loading = ref(true)
 const error = ref('')
+const loadedAt = ref(null)
 const dashboard = ref({
   summary: {},
   admissions: { by_status: {}, total: 0 },
@@ -54,6 +52,7 @@ async function loadDashboard() {
   error.value = ''
   try {
     dashboard.value = await getAdminDashboard()
+    loadedAt.value = new Date()
   } catch (reason) {
     error.value = reason.response?.data?.message || 'The Admin Dashboard could not be loaded. Please try again.'
   } finally {
@@ -65,8 +64,11 @@ onMounted(loadDashboard)
 </script>
 
 <template>
-  <main class="admin-dashboard">
-    <CdmPageHeader eyebrow="System administration" title="Admin Dashboard" description="A live overview of accounts, academic workflows, and work awaiting review."><template v-if="error" #actions><CdmButton variant="outline" :disabled="loading" @click="loadDashboard">Try again</CdmButton></template></CdmPageHeader>
+  <section class="admin-dashboard">
+    <header class="ledger-page-header admin-dashboard__header">
+      <div><h1>Admin Dashboard</h1><p>Accounts, academic workflows, and work awaiting review.</p></div>
+      <div class="admin-dashboard__refresh"><small v-if="loadedAt">Updated {{ loadedAt.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }) }}</small><button type="button" class="ledger-button" :disabled="loading" aria-label="Refresh Admin dashboard" @click="loadDashboard">{{ loading ? 'Refreshing…' : 'Refresh' }}</button></div>
+    </header>
 
     <p v-if="error" class="admin-dashboard__error" role="alert">{{ error }}</p>
     <CdmLoadingState v-if="loading" label="Loading current administrative data…" />
@@ -77,10 +79,10 @@ onMounted(loadDashboard)
         <small v-if="!loading">Updated {{ formatDateTime(dashboard.generated_at) }}</small>
       </div>
       <div class="admin-summary" :aria-busy="loading">
-        <CdmCard v-for="card in summaryCards" :key="card.key" class="admin-summary__card">
+        <div v-for="card in summaryCards" :key="card.key" class="admin-summary__card">
           <strong>{{ loading ? '—' : Number(card.value).toLocaleString() }}</strong>
           <span>{{ card.label }}</span>
-        </CdmCard>
+        </div>
       </div>
     </section>
 
@@ -158,5 +160,5 @@ onMounted(loadDashboard)
         </RouterLink>
       </nav>
     </section>
-  </main>
+  </section>
 </template>

@@ -6,7 +6,7 @@ import test from 'node:test'
 import { build } from 'esbuild'
 import { compileScript, parse } from '@vue/compiler-sfc'
 
-test('Registrar sidebar keeps labels visible, navigates, and leaves Admin icon-only', async () => {
+test('Registrar and Admin share labeled sidebar navigation without sharing permissions', async () => {
   const root = fileURLToPath(new URL('../', import.meta.url))
   const bundle = await build({
     absWorkingDir: root, bundle: true, write: false, platform: 'node', format: 'cjs',
@@ -99,16 +99,15 @@ test('Registrar sidebar keeps labels visible, navigates, and leaves Admin icon-o
 
   const adminTree = node('root')
   const adminApp = renderer.createApp({ setup() {
-    return () => h(Rail, { modules: menu, activeModule: menu[0], registrarPresentation: false })
+    return () => h(Rail, { modules: menu, activeModule: menu[0], registrarPresentation: true, appearanceRole: 'Admin' })
   } })
   adminApp.use(router)
   adminApp.mount(adminTree)
-  const adminAside = byClass(adminTree, 'desktop-primary-rail')[0]
+  const adminAside = byClass(adminTree, 'desktop-registrar-sidebar')[0]
   assert.ok(adminAside)
-  assert.equal(byClass(adminTree, 'desktop-registrar-sidebar').length, 0)
-  assert.equal(byClass(adminTree, 'desktop-rail-action').length, 3)
-  assert.equal(byClass(adminTree, 'desktop-theme-shortcut')[0].type, 'button')
-  assert.equal(byClass(adminTree, 'desktop-theme-shortcut')[0].children.some(child => child.type === 'span'), false)
+  assert.equal(adminAside.props['aria-label'], 'Admin workspace navigation')
+  assert.equal(byClass(adminTree, 'desktop-primary-rail').length, 0)
+  assert.equal(byClass(adminTree, 'registrar-theme-shortcut')[0].children.some(child => child.type === 'span'), true)
   adminApp.unmount()
 
   const mobileTree = node('root')

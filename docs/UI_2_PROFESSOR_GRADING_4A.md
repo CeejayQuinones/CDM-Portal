@@ -2,7 +2,7 @@
 
 ## Scope and safety
 
-Phase 4A adds website-only spreadsheet interactions to Professor Grade Entry. It does not change Laravel, grading formulas, authorization, database structure, Grade Submission, or the Phase 3 **Edit in Excel** services and workflow. Clipboard edits continue to use the existing `scoreDrafts` state and remain browser-local until the Professor chooses **Save changes**.
+Phase 4A adds website-only spreadsheet interactions to Professor Grade Entry. It does not change Laravel, grading formulas, authorization, database structure, or Grade Submission. The separate Excel import workflow described in the original phase has since been removed. Clipboard edits continue to use the existing `scoreDrafts` state and remain browser-local until the Professor chooses **Save changes**.
 
 Recovery checkpoint created before implementation:
 
@@ -150,7 +150,7 @@ Actual 300-row browser scrolling and paint smoothness still require manual UAT o
 11. Switch Midterm/Finals and classes. Confirm old history cannot affect the new scope.
 12. Simulate a fully failed save and confirm drafts/history remain. For any partially saved request, confirm remaining drafts stay visible and the UI reports the history reset boundary.
 13. Confirm locked periods reject paste and all score inputs remain disabled.
-14. Confirm **Edit in Excel** still completes download, upload, preview, review, and apply exactly as Phase 3 defined.
+14. Confirm the removed Excel import workflow is not available in Grade Entry.
 15. Confirm Grade Submission remains separate and calculated/identity cells remain protected.
 16. Repeat with approximately 30, 100, and 300 generated/demo rows; inspect typing latency, keyboard navigation, paste latency, and horizontal/vertical scrolling.
 17. Verify Android and Electron Grade Entry presentation has no new selection UI or layout changes.

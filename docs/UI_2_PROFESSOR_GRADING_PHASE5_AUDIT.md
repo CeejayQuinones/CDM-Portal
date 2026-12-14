@@ -20,7 +20,6 @@ The current Professor grading workspace includes:
 - direct score entry with validation, save/discard controls, clipboard copy/paste, keyboard navigation, selection, undo, and redo;
 - local draft recovery with account/class/period scope and server-version conflict review;
 - explicit Find Student selection and Jump to score;
-- Edit in Excel download, upload preview, conflict review, and transactional draft apply;
 - criteria/weight editing and calculated readiness feedback;
 - a separate Grade Submission route and Registrar review/publication status.
 
@@ -40,7 +39,7 @@ Direct score save and transactional Excel apply now inspect the refresh result. 
 
 ### Protection for pending browser score edits
 
-Add Assessment, Bulk Entry, and Criteria save can refresh the authoritative workspace. These actions are now blocked while unsaved score drafts exist, with a concrete instruction to save or discard them first. Relevant Website controls are disabled during that state. Edit in Excel's existing pending-edit protection remains unchanged.
+Add Assessment, Bulk Entry, and Criteria save can refresh the authoritative workspace. These actions are now blocked while unsaved score drafts exist, with a concrete instruction to save or discard them first. Relevant Website controls are disabled during that state. The former Excel workflow was subsequently removed.
 
 ### Protection for pending column-label edits
 
@@ -127,7 +126,7 @@ Use a non-production local test account and disposable test data. Do not perform
 6. Save scores while simulating a failed refresh (for example, take the local API offline only after the save response). Confirm the message says the server save succeeded but refresh failed and never says unsaved data was saved when the save itself failed.
 7. Enable draft recovery, create edits, reload, and review restore/discard behavior. Then change the same scores on the server and confirm version-conflict review prevents blind restoration.
 8. Search by student number and name. Confirm typing alone does not enable Jump; explicitly choose a result, select an assessment, and confirm the exact cell scrolls into view and receives focus/highlight.
-9. Complete Edit in Excel download, desktop Excel edit, preview, and apply. Check blank versus zero, expired proposal, repeated apply prevention, conflict handling, and refresh after success.
+9. Confirm the retired Excel import workflow is absent; direct score entry, clipboard edits, and Grade Submission remain available.
 10. Confirm imported scores remain drafts and Grade Submission is still required before Registrar review.
 11. Exercise Light, Dark, and System themes at 1440, 1024, 768, 390, and 320 px. Check wide-table scrolling, search suggestions, dialogs, focus rings, error announcements, and critical actions not covered by CDM Buddy.
 12. Open Android and Electron builds and confirm their established presentation has not adopted the Website-only grading workspace changes.

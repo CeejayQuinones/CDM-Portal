@@ -6,7 +6,6 @@ import { apiClient } from '../../services/apiClient'
 import StatusToast from '../../components/StatusToast.vue'
 import CdmButton from '../../design-system/CdmButton.vue'
 import CdmLoadingState from '../../design-system/CdmLoadingState.vue'
-import CdmPageHeader from '../../design-system/CdmPageHeader.vue'
 import './adminDashboard.css'
 
 const SOURCES = { server: 'Server', web: 'Website', desktop: 'Desktop app', mobile: 'Android app' }
@@ -16,6 +15,7 @@ const page = ref(1)
 const loading = ref(true)
 const error = ref('')
 const notice = ref('')
+const loadedAt = ref(null)
 const busyId = ref(null)
 const expanded = ref(null)
 const data = ref({ summary: { open: 0, new_today: 0, seen_today: 0, by_source: {} }, items: [], meta: { current_page: 1, last_page: 1, total: 0 } })
@@ -35,6 +35,7 @@ const load = async () => {
   try {
     const { data: response } = await apiClient.get('/admin/system-health/errors', { params: { status: status.value, source: source.value || undefined, page: page.value } })
     data.value = response.data
+    loadedAt.value = new Date()
   } catch (err) {
     error.value = err.response?.data?.message || 'System health could not be loaded.'
   } finally {
@@ -62,10 +63,11 @@ onMounted(load)
 </script>
 
 <template>
-  <main class="admin-dashboard system-health">
-    <CdmPageHeader eyebrow="System administration" title="System health" description="Errors on the server, Website, Desktop app and Android app. Each kind of error is listed once with how often it happened.">
-      <template #actions><CdmButton variant="outline" :disabled="loading" @click="load">Refresh</CdmButton></template>
-    </CdmPageHeader>
+  <section class="admin-dashboard system-health">
+    <header class="ledger-page-header admin-dashboard__header">
+      <div><h1>System Health</h1><p>Errors across the server, website, desktop, and Android app.</p></div>
+      <div class="admin-dashboard__refresh"><small v-if="loadedAt">Updated {{ loadedAt.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }) }}</small><button type="button" class="ledger-button" :disabled="loading" aria-label="Refresh system health" @click="load">{{ loading ? 'Refreshing…' : 'Refresh' }}</button></div>
+    </header>
 
     <p v-if="error" class="admin-dashboard__error" role="alert">{{ error }}</p>
     <StatusToast v-model="notice" />
@@ -121,7 +123,7 @@ onMounted(load)
         <CdmButton variant="outline" size="sm" :disabled="page >= data.meta.last_page || loading" @click="page++">Next</CdmButton>
       </div>
     </section>
-  </main>
+  </section>
 </template>
 
 <style scoped>

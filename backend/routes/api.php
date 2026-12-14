@@ -178,12 +178,9 @@ Route::middleware(['auth:sanctum', 'client.platform', 'registrar.activity'])->gr
             Route::put('/sheets/{gradeSheet}/scores', [GradingController::class, 'scores']);
             Route::get('/sheets/{gradeSheet}/score-history', [GradingController::class, 'scoreHistory']);
             Route::post('/sheets/{gradeSheet}/score-history/{save}/restore', [GradingController::class, 'restoreScores'])->middleware('throttle:10,1');
-            Route::get('/sheets/{gradeSheet}/workbook', [GradingController::class, 'exportWorkbook'])->middleware('throttle:20,1');
             Route::get('/sheets/{gradeSheet}/pdf', [GradingController::class, 'exportPdf'])->middleware('throttle:20,1');
             Route::get('/pdf-bundle', [GradingController::class, 'exportPdfBundle'])->middleware('throttle:10,1');
             Route::get('/submissions', [GradingController::class, 'submissions']);
-            Route::post('/sheets/{gradeSheet}/workbook/preview', [GradingController::class, 'previewWorkbook'])->middleware('throttle:20,1');
-            Route::post('/sheets/{gradeSheet}/workbook/apply', [GradingController::class, 'applyWorkbook'])->middleware('throttle:10,1');
             Route::put('/sheets/{gradeSheet}/weights/{period}', [GradingController::class, 'weights']);
             Route::post('/sheets/{gradeSheet}/categories/archive', [GradingController::class, 'archiveCategory'])->middleware('throttle:5,1');
             Route::post('/sheets/{gradeSheet}/categories/restore', [GradingController::class, 'restoreCategory'])->middleware('throttle:10,1');

@@ -62,7 +62,7 @@ test('Grading highlights only the current query destination while other accordio
   assert.equal(desktopModuleContainsRoute(enrollment, { name: 'enrollment-petitions', path: '/enrollment/petitions', fullPath: '/enrollment/petitions', query: {} }), true)
 })
 
-test('Electron retains Admin contextual navigation while Registrar uses its authorized sidebar', async () => {
+test('Electron shares the labeled staff sidebar while retaining contextual fallback navigation', async () => {
   const [layout, shell, rail, panel, header] = await Promise.all([
     read('src/layouts/DashboardLayout.vue'),
     read('src/layouts/DesktopAppShell.vue'),
@@ -93,12 +93,12 @@ test('Electron retains Admin contextual navigation while Registrar uses its auth
   assert.doesNotMatch(shell, /<Navbar/)
   assert.match(rail, /aria-label="Primary workspace navigation"/)
   assert.match(rail, /desktop-rail-tooltip/)
-  assert.match(rail, /aria-label="Registrar workspace navigation"/)
+  assert.match(rail, /:aria-label="`\$\{staffLabel\} workspace navigation`"/)
   assert.match(rail, /class="registrar-sidebar-section">Workspace</)
   assert.match(rail, /module\.destinations\.length === 1/)
   assert.match(rail, /:aria-expanded="expandedModule === module\.name"/)
   assert.match(rail, /drawerOpen/)
-  assert.match(shell, /auth\.currentRole === 'Registrar Staff'/)
+  assert.match(shell, /\['Registrar Staff', 'Admin'\]\.includes\(auth\.currentRole\)/)
   assert.match(shell, /!registrarRail && activeModule && hasContextPanel && modulePanelOpen/)
   assert.match(panel, /id="desktop-module-navigation"/)
   assert.match(panel, /aria-current="active\(destination, route\) \? 'page'/)

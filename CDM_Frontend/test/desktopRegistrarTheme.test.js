@@ -42,7 +42,7 @@ test('Registrar desktop theme is scoped, and Settings uses the existing account 
     read('src/views/SettingsView.vue'),
     read('src/main.js'),
   ])
-  assert.match(shell, /auth\.currentRole === 'Registrar Staff'/)
+  assert.match(shell, /\['Registrar Staff', 'Admin'\]\.includes\(auth\.currentRole\)/)
   assert.match(shell, /'registrar-workspace': registrarRail/)
   assert.match(style, /html\.cdm-desktop-client:root\[data-student-theme='dark'\]/)
   assert.match(style, /@media \(prefers-color-scheme: dark\) \{\s*html\.cdm-desktop-client:root\[data-student-theme='system'\]/)

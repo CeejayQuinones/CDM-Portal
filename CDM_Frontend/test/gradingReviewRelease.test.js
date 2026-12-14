@@ -8,7 +8,7 @@ const css = readFileSync(new URL('../src/modules/grading/grading.css', import.me
 const releasePanel = readFileSync(new URL('../src/modules/grading/GradeReleasePanel.vue', import.meta.url), 'utf8')
 
 test('Professor Phase 2 workflow exposes readiness, submission, locks, return, and resubmission', () => {
-  for (const text of ['Submission readiness', 'Submit to Registrar', 'Resubmit Grades', 'Returned:', 'Final Grade', 'Set by the Registrar']) assert.match(view, new RegExp(text, 'i'))
+  for (const text of ['Submission readiness', 'Submit to Registrar', 'Resubmit Grades', 'Registrar feedback:', 'Final Grade', 'Set by the Registrar']) assert.match(view, new RegExp(text, 'i'))
   assert.match(view, /\['draft','returned'\]/)
   assert.match(view, /readiness\?\.errors/)
   assert.match(service, /\/readiness/)
@@ -28,6 +28,15 @@ test('Registrar Phase 2 workflow exposes review, approve, return, and release sc
   for (const endpoint of ['/grading/reviews', '/grading/releases', '/approve', '/return', '/execute']) assert.match(service, new RegExp(endpoint.replaceAll('/', '\\/')))
   assert.match(view, /No submitted grade sheets match the current filters\./)
   assert.match(releasePanel, /No approved grade sheets match this term and these programs\./)
+})
+
+test('grade review is compact, responsive, and displays capitalized status without a duplicate returned alert', () => {
+  assert.match(view, /'grade-review-modal':modal==='review'/)
+  assert.match(view, /gradeStatusLabel\(reviewSheet\.status\)/)
+  assert.match(view, /class="grading-table-wrap grade-review-table"/)
+  assert.doesNotMatch(view, /class="grading-alert error"><strong>Returned:/)
+  assert.match(css, /\.grade-review-modal \.grade-review-table table\s*\{[^}]*min-width: 0;/)
+  assert.match(css, /\.grade-review-modal \.grade-review-table td::before/)
 })
 
 test('Registrar and Admin grading management exposes authoritative scale configuration', () => {

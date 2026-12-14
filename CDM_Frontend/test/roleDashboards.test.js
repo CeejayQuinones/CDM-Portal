@@ -32,10 +32,19 @@ test('Admin dashboard presents real academic workflow summaries and operational 
   assert.match(view, /No current Enrollment period is configured/)
   assert.match(view, /dashboard\.enrollment\.activity\.academic_enrollments/)
   assert.match(view, /role="alert"/)
+  assert.match(view, /class="ledger-page-header admin-dashboard__header"/)
+  assert.match(view, /aria-label="Refresh Admin dashboard"/)
   assert.match(service, /getDashboard\('\/admin\/dashboard'\)/)
   assert.match(access, /\[ROLES\.ADMIN\]: '\/admin-dashboard'/)
   assert.match(css, /@media \(max-width: 900px\)/)
   assert.match(css, /@media \(max-width: 560px\)/)
+})
+
+test('Admin system health uses the same staff page header and refresh pattern', async () => {
+  const view = await source('src/modules/dashboard/AdminSystemHealthView.vue')
+  assert.match(view, /class="ledger-page-header admin-dashboard__header"/)
+  assert.match(view, /aria-label="Refresh system health"/)
+  assert.match(view, /<section class="admin-dashboard system-health">/)
 })
 
 test('student dashboard presents live identity, summary, empty state, and real portal links', async () => {

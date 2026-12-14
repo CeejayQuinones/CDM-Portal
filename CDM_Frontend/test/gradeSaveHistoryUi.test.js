@@ -33,7 +33,7 @@ test('Draft recovery, save history, and tools align as icon controls in the tool
   ])
 
   assert.match(view, /class="grade-sheet-utilities"/)
-  assert.match(view, /grade-excel-action"[\s\S]*class="grade-sheet-utilities"[\s\S]*class="grade-entry-tools-menu"/)
+  assert.match(view, /class="grade-sheet-utilities"[\s\S]*class="grade-entry-tools-menu"/)
   assert.match(view, /class="grade-recovery-option" :data-active="recoveryEnabled"/)
   assert.match(view, /:checked="recoveryEnabled" :aria-label=/)
   assert.match(view, /aria-describedby="grade-recovery-help" @change="toggleRecovery"/)

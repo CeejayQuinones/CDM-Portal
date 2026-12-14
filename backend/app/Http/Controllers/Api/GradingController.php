@@ -18,22 +18,16 @@ use App\Models\Semester;
 use App\Models\Subject;
 use App\Services\Grading\GradingService;
 use App\Services\Grading\GradingWorkflowService;
-use App\Services\Grading\ProfessorGradesheetImportService;
 use App\Services\Grading\ProfessorGradesheetPdfService;
-use App\Services\Grading\ProfessorGradesheetWorkbookService;
-use App\Support\ClientPlatform;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class GradingController extends Controller
 {
     public function __construct(
         private GradingService $grading,
         private GradingWorkflowService $workflow,
-        private ProfessorGradesheetWorkbookService $workbooks,
-        private ProfessorGradesheetImportService $workbookImports,
     ) {}
 
     private function ok(mixed $data, int $status = 200)
@@ -324,23 +318,6 @@ class GradingController extends Controller
         return $this->ok($this->grading->scoreSaveHistory($request->user(), $gradeSheet));
     }
 
-    public function exportWorkbook(Request $request, GradeSheet $gradeSheet)
-    {
-        abort_unless($request->header(ClientPlatform::HEADER) === ClientPlatform::WEB, 403, 'Professor Excel gradesheets are available on the Website only.');
-        $input = $request->validate(['period' => ['required', Rule::in(['midterm', 'finals'])]]);
-        $export = $this->workbooks->export($request->user(), $gradeSheet, $input['period']);
-
-        return response()->streamDownload(function () use ($export): void {
-            $writer = new Xlsx($export['workbook']);
-            $writer->save('php://output');
-            $export['workbook']->disconnectWorksheets();
-        }, $export['filename'], [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Cache-Control' => 'private, no-store',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
-    }
-
     /** The class gradesheet as a PDF with the Grade Entry header, named PROFESSORNAME_COURSE_YEARSECTION.pdf. */
     public function exportPdf(Request $request, GradeSheet $gradeSheet, ProfessorGradesheetPdfService $pdfs)
     {
@@ -377,29 +354,6 @@ class GradingController extends Controller
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);
-    }
-
-    public function previewWorkbook(Request $request, GradeSheet $gradeSheet)
-    {
-        abort_unless($request->header(ClientPlatform::HEADER) === ClientPlatform::WEB, 403, 'Professor Excel gradesheets are available on the Website only.');
-        $input = $request->validate([
-            'period' => ['required', Rule::in(['midterm', 'finals'])],
-            'file' => ['required', 'file', 'mimes:xlsx', 'max:5120'],
-        ]);
-
-        return $this->ok($this->workbooks->preview($request->user(), $gradeSheet, $input['period'], $input['file']));
-    }
-
-    public function applyWorkbook(Request $request, GradeSheet $gradeSheet)
-    {
-        abort_unless($request->header(ClientPlatform::HEADER) === ClientPlatform::WEB, 403, 'Professor Excel gradesheets are available on the Website only.');
-        $input = $request->validate([
-            'period' => ['required', Rule::in(['midterm', 'finals'])],
-            'proposal_token' => ['required', 'string', 'max:200'],
-            'confirmed' => ['required', 'accepted'],
-        ]);
-
-        return $this->ok($this->workbookImports->apply($request->user(), $gradeSheet, $input['period'], $input['proposal_token']));
     }
 
     public function weights(Request $request, GradeSheet $gradeSheet, string $period)

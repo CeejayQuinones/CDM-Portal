@@ -4692,22 +4692,24 @@
   max-width: 420px;
 }
 
-.document-type-undo-dock {
-  bottom: 20px;
-  position: fixed;
-  right: 20px;
-  z-index: 1150;
-}
-
-.document-type-undo-dock .dr-button {
+.document-type-undo-notice {
+  align-items: center;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--accent);
+  border-radius: 7px;
   box-shadow: var(--shadow-raised, 0 8px 22px #0002);
-  min-height: 38px;
+  color: var(--text-primary);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+  max-width: 420px;
+  padding: 9px 11px;
+  pointer-events: auto;
 }
-
-.document-type-undo-dock .dr-button:disabled {
-  box-shadow: none;
-  opacity: .45;
-}
+.document-type-undo-notice span { font-size: .82rem; font-weight: 600; overflow-wrap: anywhere; }
+.document-type-undo-button { min-height: 34px; white-space: nowrap; }
 
 .document-type-toast-enter-active,
 .document-type-toast-leave-active {

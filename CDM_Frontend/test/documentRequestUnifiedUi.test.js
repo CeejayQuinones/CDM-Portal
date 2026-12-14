@@ -63,9 +63,14 @@ test('document types use search, a records table, and modal create or edit flow'
   assert.match(types, /@click="undoDelete"/)
   assert.match(types, /Only unused document types can be deleted/)
   assert.match(types, /class="dr-status-switch"/)
-  assert.match(types, /:disabled="!deletedType \|\| undoing"/)
+  assert.match(types, /v-if="deletedType" class="document-type-undo-notice"/)
+  assert.match(types, /class="dr-button dr-button--secondary document-type-undo-button"/)
+  assert.match(types, /<HowToUseGuide id="document-types-help" inline/)
+  assert.match(types, /deletedType\.value = \{ \.\.\.type, \.\.\.snapshot \}/)
+  assert.match(types, /physical_copy_required: Boolean\(type\.physical_copy_required\)/)
   assert.match(styles, /\.document-type-toast-region \{[\s\S]*position: fixed;/)
-  assert.match(styles, /\.document-type-undo-dock \{[\s\S]*position: fixed;/)
+  assert.match(styles, /\.document-type-undo-notice \{[\s\S]*pointer-events: auto;/)
+  assert.doesNotMatch(styles, /\.document-type-undo-dock/)
 })
 
 test('shared tokens, modal motion, route motion, and menu motion respect reduced motion', () => {

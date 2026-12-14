@@ -2,7 +2,7 @@
 
 ## Scope
 
-Phase 4B adds safe local draft recovery, fast Student/assessment navigation, and measured model-level large-class optimizations to the Website Professor Grade Entry workspace. It preserves the Phase 4A selection, clipboard, and undo/redo model; the Phase 3 Edit in Excel workflow; the separate Grade Submission page; and all existing grading APIs and academic rules.
+Phase 4B adds safe local draft recovery, fast Student/assessment navigation, and measured model-level large-class optimizations to the Website Professor Grade Entry workspace. It preserves the Phase 4A selection, clipboard, and undo/redo model; the separate Grade Submission page; and academic rules. The former Excel workflow was subsequently removed.
 
 The feature is rendered only by the Website Grade Entry branch (`VITE_CDM_CLIENT=web`). Android and Electron keep their existing presentation. No Laravel contract, database schema, migration, seeder, or environment file was changed for this phase.
 
@@ -53,7 +53,7 @@ Restored scores remain ordinary unsaved browser drafts. The restore is one Phase
 - Recovery remains unresolved until explicitly restored or discarded; score inputs and risky grading actions are disabled during that decision.
 - Subject exit and route navigation warn about pending edits. With recovery enabled, navigation proceeds only after the recovery copy is successfully stored and the Professor confirms. Without recovery, the warning explicitly says the changes will be discarded.
 - Period switching is blocked while browser edits or an unresolved recovery exist, preventing period mixing.
-- Edit in Excel and Grade Submission remain blocked until recovery is resolved, and both continue to protect ordinary unsaved score edits.
+- Grade Submission remains blocked until recovery is resolved and continues to protect ordinary unsaved score edits.
 - A full save clears recovery and undo/redo history at the new authoritative-data boundary.
 - During a multi-assessment save, each successful batch is removed from drafts and the remaining recovery copy is rewritten. If a later batch fails, only unsaved cells remain recoverable and the UI reports partial success accurately.
 - Discard clears browser drafts, history, selection state, and the corresponding recovery copy.
@@ -148,7 +148,7 @@ Use a non-production Professor test account and disposable grading fixtures. Ver
 8. Test a removed/archived assessment, changed sheet version, removed roster member, and locked period. Confirm each recovery item is blocked with a clear reason.
 9. Verify Midterm and Finals copies never mix. Attempt to switch periods or classes with pending edits and review both opt-in and opt-out warnings.
 10. Save several assessment batches while simulating a later request failure. Confirm saved batches remain saved, remaining drafts remain visible/recoverable, no false all-saved message appears, and undo history resets at the saved-data boundary.
-11. Open Edit in Excel and Grade Submission with pending edits and with unresolved recovery. Confirm both are protected; after resolving/saving, confirm their existing workflows still operate.
+11. Open Grade Submission with pending edits and with unresolved recovery. Confirm it remains protected; after resolving/saving, confirm submission still operates.
 12. Search by full/partial name and Student number. Use Arrow Down, Enter, Escape, clear, assessment selection, and Jump to score. Confirm focus and highlight target the correct stable Student after filtering.
 13. Press `Ctrl+F`/`Cmd+F` inside the gradesheet and outside it. Confirm only the in-gradesheet shortcut opens Find Student and browser/global search behavior remains available elsewhere.
 14. Exercise 30×10, 100×20, and 300×40 generated/manual fixtures. Inspect initial render, typing, vertical/horizontal scroll, 100-cell paste, undo/redo, search/jump, and recovery using browser Performance tools.
