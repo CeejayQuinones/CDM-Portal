@@ -13,7 +13,7 @@ class SeedCapstonePresentationRecords extends Command
 {
     private const DATASET = 'capstone-presentation-20261215';
 
-    protected $signature = 'portal:seed-capstone-presentation {--apply : Create the presentation records after preflight} {--credentials= : Absolute private path for generated account credentials}';
+    protected $signature = 'portal:seed-capstone-presentation {--apply : Create the presentation records after preflight} {--credentials= : Absolute private path for generated account credentials} {--student-email= : Optional inbox for unique student plus-addresses}';
 
     protected $description = 'Guarded, ledger-tracked presentation records for the live Student Management walkthrough';
 
@@ -56,8 +56,21 @@ class SeedCapstonePresentationRecords extends Command
 
             $numbers = array_map(fn (int $n): string => sprintf('26-97%03d', $n + 1), array_keys($students));
             $usernames = array_merge($numbers, array_column($professors, 'username'));
+            $studentInbox = trim((string) $this->option('student-email'));
+            if ($studentInbox !== '' && ! filter_var($studentInbox, FILTER_VALIDATE_EMAIL)) {
+                throw new RuntimeException('The student inbox must be a valid email address.');
+            }
+            $studentEmails = array_map(function (string $number) use ($studentInbox): string {
+                if ($studentInbox === '') {
+                    return $number.'@students.example';
+                }
+                [$local, $domain] = explode('@', $studentInbox, 2);
+
+                return $local.'+cdm'.substr($number, 3).'@'.$domain;
+            }, $numbers);
             if (DB::table('students')->whereIn('student_number', $numbers)->exists()
                 || DB::table('users')->whereIn('username', $usernames)->exists()
+                || DB::table('user_profiles')->whereIn('email', $studentEmails)->exists()
                 || DB::table('professors')->whereIn('employee_number', ['CDM-2026-771', 'CDM-2026-772'])->exists()) {
                 throw new RuntimeException('A reserved presentation identity is already in use.');
             }
@@ -113,7 +126,7 @@ class SeedCapstonePresentationRecords extends Command
 
             try {
                 DB::transaction(function () use ($students, $professors, $courses, $curricula, $year, $semester, $roles,
-                    $departments, $documentTypes, $slot, $registrarId, $subjects, $numbers, $credentials): void {
+                    $departments, $documentTypes, $slot, $registrarId, $subjects, $numbers, $studentEmails, $credentials): void {
                     $now = now();
                     $track = function (string $type, int $id) use ($now): void {
                         DB::table('generated_data_records')->insert([
@@ -190,8 +203,7 @@ class SeedCapstonePresentationRecords extends Command
 
                     foreach ($students as $index => $person) {
                         $number = $numbers[$index];
-                        [$userId, $profileId] = $makePerson($person, $number, $roles['Student'],
-                            'kenightgallaza+cdm'.substr($number, 3).'@gmail.com');
+                        [$userId, $profileId] = $makePerson($person, $number, $roles['Student'], $studentEmails[$index]);
                         $code = $person['course'];
                         $studentId = DB::table('students')->insertGetId([
                             'user_id' => $userId, 'user_profile_id' => $profileId,
