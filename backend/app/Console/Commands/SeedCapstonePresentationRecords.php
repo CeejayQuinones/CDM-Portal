@@ -113,14 +113,18 @@ class SeedCapstonePresentationRecords extends Command
             foreach ($usernames as $username) {
                 $credentials[$username] = bin2hex(random_bytes(16));
             }
+            $professorLogins = [];
+            foreach ($professors as $person) {
+                $professorLogins[$person['username']] = Str::slug($person['first'].'.'.$person['last']).'@faculty.example';
+            }
             $handle = fopen($credentialPath, 'x');
             if ($handle === false) {
                 throw new RuntimeException('Could not create credentials file.');
             }
             chmod($credentialPath, 0600);
-            fwrite($handle, "username,password\n");
+            fwrite($handle, "login_identifier,password\n");
             foreach ($credentials as $username => $password) {
-                fwrite($handle, "{$username},{$password}\n");
+                fwrite($handle, ($professorLogins[$username] ?? $username).",{$password}\n");
             }
             fclose($handle);
 
