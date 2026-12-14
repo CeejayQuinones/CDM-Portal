@@ -306,7 +306,7 @@ class GradingController extends Controller
 
     public function scores(Request $request, GradeSheet $gradeSheet)
     {
-        $input = $request->validate(['assessment_id' => 'required|integer|exists:grade_assessments,id', 'scores' => 'required|array|min:1|max:500', 'scores.*.enrollment_subject_id' => 'required|integer|distinct', 'scores.*.score' => 'required|numeric|min:0', 'scores.*.version' => 'nullable|integer|min:1']);
+        $input = $request->validate(['assessment_id' => 'required|integer|exists:grade_assessments,id', 'scores' => 'required|array|min:1|max:500', 'scores.*.enrollment_subject_id' => 'required|integer|distinct', 'scores.*.score' => 'present|nullable|numeric|min:0', 'scores.*.version' => 'nullable|integer|min:1']);
 
         return $this->ok($this->grading->saveScores($request->user(), $gradeSheet, $input));
     }

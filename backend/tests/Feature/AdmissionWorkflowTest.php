@@ -427,6 +427,31 @@ class AdmissionWorkflowTest extends TestCase
         $this->assertDatabaseHas('admission_workflow_events', ['action' => 'admission.exam_configured']);
     }
 
+    public function test_question_bank_defaults_to_saved_exam_requirements(): void
+    {
+        Sanctum::actingAs($this->admin);
+        $requirements = array_fill_keys(ProgramMatcher::INTEREST_CATEGORIES, 1);
+        $this->putJson('/api/admission/admin/exams/'.$this->cycle->id, $this->examPolicy(['category_counts' => $requirements]))->assertOk();
+
+        foreach (ProgramMatcher::INTEREST_CATEGORIES as $index => $topic) {
+            AdmissionExamQuestion::create([
+                'question_code' => 'ONE-'.$index, 'topic' => $topic, 'question_text' => 'Question '.$index,
+                'option_a' => 'A', 'option_b' => 'B', 'option_c' => 'C', 'option_d' => 'D',
+                'correct_answer' => 'A', 'difficulty' => 'easy', 'status' => 'active', 'version' => 1,
+                'created_by_user_id' => $this->admin->id, 'updated_by_user_id' => $this->admin->id,
+            ]);
+        }
+
+        $response = $this->getJson('/api/admission/admin/questions')
+            ->assertOk()
+            ->assertJsonPath('data.readiness_cycle.id', $this->cycle->id)
+            ->assertJsonPath('data.readiness.ready', true);
+        foreach (ProgramMatcher::INTEREST_CATEGORIES as $topic) {
+            $this->assertSame(1, $response->json('data.readiness.requirements.'.$topic));
+            $this->assertSame(1, $response->json('data.counts.'.$topic));
+        }
+    }
+
     public function test_configurable_exam_and_historical_policy_survive_admin_edits(): void
     {
         $this->freezeTime();

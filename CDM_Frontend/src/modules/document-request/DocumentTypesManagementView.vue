@@ -1,5 +1,6 @@
 <script setup>
 import StatusToast from '../../components/StatusToast.vue'
+import HowToUseGuide from '../../components/HowToUseGuide.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import DocumentRequestDialog from './DocumentRequestDialog.vue'
 import DocumentRequestEmptyState from './DocumentRequestEmptyState.vue'
@@ -7,6 +8,18 @@ import DocumentRequestPageHeader from './DocumentRequestPageHeader.vue'
 import DocumentRequestPurposesEditor from './DocumentRequestPurposesEditor.vue'
 import DocumentRequestTableSkeleton from './DocumentRequestTableSkeleton.vue'
 import { documentRequestService as api } from './documentRequestService'
+
+const guideInstructions = [
+  'Use Add Document Type to define the fee, processing time, workflow, and student access.',
+  'Search the list to find a type; use its status switch to stop new requests without losing history.',
+  'Use Actions to edit or delete a type. Undo delete is available immediately after deletion.',
+]
+const guideSteps = [
+  { selector: '.dr-page-header .dr-page-actions', title: 'Add a document type', description: 'Create a document students may request or upload.', details: ['Choose official issuance or supporting record, then set its fee, processing days, appointment and physical-retrieval requirements.', 'Student request and upload permissions determine which actions are available to students.'] },
+  { selector: '.document-type-filter', title: 'Find a document type', description: 'Search by document name, description, or status.', details: ['Reset clears the current search.'] },
+  { selector: '.document-types-records-table', title: 'Review document settings', description: 'Each row shows the workflow, Registrar window, requirements, processing time, and current status.', details: ['The status switch disables future use without removing existing request history.', 'Actions lets you edit or delete a document type.'] },
+  { selector: '.document-type-undo-dock', title: 'Undo an accidental delete', description: 'After a successful delete, Undo delete restores the most recently deleted type.', details: ['Review the type before deleting; older historical requests are handled separately.'] },
+]
 
 const types = ref([])
 const editing = ref(null)
@@ -355,6 +368,7 @@ onBeforeUnmount(() => {
       </footer>
     </form>
   </DocumentRequestDialog>
+  <HowToUseGuide id="document-types-help" title="Document Types" :instructions="guideInstructions" :steps="guideSteps" />
 </template>
 
 <style scoped src="./documentRequest.css"></style>

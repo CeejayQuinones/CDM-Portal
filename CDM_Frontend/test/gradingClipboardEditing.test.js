@@ -9,6 +9,7 @@ import {
   createDraftOperation,
   draftSnapshot,
   planScorePaste,
+  planScoreRangeEdit,
   scoreCoordinate,
   selectedScoreCoordinates,
   selectionToTsv,
@@ -47,6 +48,11 @@ test('single and rectangular selections use stable enrollment and assessment IDs
   assert.deepEqual(selectedScoreCoordinates(filteredSelection, filtered, columns).map(item => item.key), [
     '108:201', '108:202', '102:201', '102:202',
   ])
+
+  const eighteenCellRange = selectedScoreCoordinates({ anchor: cell(3, 1), focus: cell(8, 3) }, students, columns)
+  assert.equal(eighteenCellRange.length, 18)
+  assert.equal(new Set(eighteenCellRange.map(item => item.key)).size, 18)
+  assert.ok(eighteenCellRange.some(item => item.key === cell(4, 3).key))
 })
 
 test('copy creates Excel-compatible TSV with row order, explicit zero, blank fields, and injection protection', () => {
@@ -111,6 +117,30 @@ test('paste validation is atomic for formulas, invalid values, score limits, and
   assert.match(locked.errors[0], /locked/)
 })
 
+test('range fill and clear are atomic, skip unchanged cells, and retain undo snapshots', () => {
+  const selection = { anchor: cell(0, 0), focus: cell(1, 1) }
+  const drafts = { '100:200': '12' }
+  const current = (student, assessment) => drafts[`${student.enrollment_subject_id}:${assessment.id}`] ?? valueFor(student, assessment)
+  const invalid = planScoreRangeEdit({ selection, roster: students, columns, drafts, valueFor: current, value: '25' })
+  assert.equal(invalid.changes.length, 0)
+  assert.match(invalid.errors.join(' '), /Row 1, Quiz 1: Maximum score is 20/)
+
+  const filled = planScoreRangeEdit({ selection, roster: students, columns, drafts, valueFor: current, value: '15' })
+  assert.deepEqual(filled.errors, [])
+  assert.deepEqual(filled.changes.map(change => change.key), ['100:200', '100:201', '101:200'])
+  const operation = createDraftOperation('fill', filled.changes)
+  const next = applyDraftOperation(drafts, operation, 'redo')
+  assert.equal(next['100:200'], '15')
+  assert.equal(next['101:200'], '15')
+  assert.deepEqual(applyDraftOperation(next, operation, 'undo'), drafts)
+
+  const cleared = planScoreRangeEdit({ selection, roster: students, columns, drafts: next, valueFor: (student, assessment) => next[`${student.enrollment_subject_id}:${assessment.id}`] ?? valueFor(student, assessment), value: '' })
+  assert.deepEqual(cleared.errors, [])
+  assert.equal(cleared.changes.length, 4)
+  assert.ok(cleared.changes.every(change => change.after.value === ''))
+  assert.equal(planScoreRangeEdit({ selection, roster: students, columns, drafts: next, valueFor: current, value: '', editable: false }).changes.length, 0)
+})
+
 test('undo and redo restore single-cell and multi-cell draft snapshots with a bounded history', () => {
   const key = '100:200'
   const edit = createDraftOperation('edit', [{
@@ -157,13 +187,27 @@ test('Website Grade Entry owns clipboard shortcuts, history boundaries, and sele
   assert.match(view, /<table ref="scoreGrid"[\s\S]*@copy="handleScoreCopy"[\s\S]*@paste="handleScorePaste"[\s\S]*@keydown="handleScoreKeydown"/)
   assert.match(view, /event\.shiftKey\?redoScoreEdit\(\):undoScoreEdit\(\)/)
   assert.match(view, /moveScoreSelection\(\.\.\.deltas\[event\.key\],event\.shiftKey\)/)
+  assert.match(view, /if\(event\.key==='Enter'&&selectedScoreCount\.value>1\)\{event\.preventDefault\(\);fillSelectedScores\(\);return\}/)
+  assert.match(view, /function fillSelectedScores\(\)/)
+  assert.match(view, /@click="fillSelectedScores">Fill selected<\/button>/)
+  assert.match(view, /@click="applyScoreRangeValue\('','clear'\)">Clear selected<\/button>/)
+  assert.match(view, /applyScoreRangeValue\('','clear'\)/)
   assert.match(view, /function resetScoreInteraction/)
   assert.match(view, /function clearScoreHistory/)
   assert.match(view, /Undo history was reset at the saved-data boundary/)
   assert.match(view, /<strong>Edit in Excel<\/strong>/)
   assert.match(view, /Step 5 of 5/)
   assert.match(view, /<template v-else><section class="grading-window"/)
+  assert.match(view, /keys=new Set\(selected\.map\(cell=>cell\.key\)\);selectedScoreKeys\.value=keys/)
+  assert.match(view, /element\.classList\.toggle\('is-selected',isSelected\)/)
+  assert.match(view, /'is-selected':selectedScoreKeys\.has\(key\(s,column\.assessment\)\)/)
+  assert.match(view, /'is-active':activeScoreKey===key\(s,column\.assessment\)/)
+  assert.match(view, /setScoreSelection\(anchor,cell,\{focusCell:true\}\)/)
+  assert.match(view, /event\.target\.closest\('\.grade-score-cell,input,button/)
+  assert.doesNotMatch(view, /classList\.(?:add|remove)\('is-selected'/)
   assert.match(styles, /\.grade-score-cell\.is-selected/)
   assert.match(styles, /\.grade-score-cell\.is-active/)
+  assert.match(styles, /tr\.is-row-highlighted > td\.grade-score-cell\.is-selected/)
+  assert.match(styles, /tbody td\.grade-score-cell\.is-selected,[\s\S]*?background:color-mix\(in srgb,var\(--accent\) 34%,var\(--bg-surface\)\) !important;[\s\S]*?box-shadow:inset 0 0 0 1px var\(--accent\) !important/)
   assert.doesNotMatch(styles, /\.registrar-inspired-grid \.grade-score-cell:focus-within/)
 })

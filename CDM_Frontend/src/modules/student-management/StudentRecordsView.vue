@@ -7,13 +7,10 @@ import { isStepUpCancelled, useStepUpAuth } from '../../composables/useStepUpAut
 import { apiClient } from '../../services/apiClient'
 import { useAuthStore } from '../../stores/authStore'
 import { profilePhotoUrl } from '../../utils/profilePhoto'
-import StudentDocumentRequirementsMatrix from './StudentDocumentRequirementsMatrix.vue'
 import HistoricalGradesPanel from './HistoricalGradesPanel.vue'
-import StudentAccountVisitQueue from './StudentAccountVisitQueue.vue'
 import { invalidateStudentRecordsCache, readStudentRecordsCache, studentRecordsCacheScope, writeStudentRecordsCache } from './studentRecordsCache'
-import { setWorkspaceTabCounts } from '../../composables/workspaceTabCounts'
 import { STUDENT_RECORD_TABS, studentRecordsPageTab } from './studentRecordsTabs'
-import { ROLES, ROUTE_ROLES } from '../../config/accessControl'
+import { ROUTE_ROLES } from '../../config/accessControl'
 
 const router = useRouter()
 const route = useRoute()
@@ -67,27 +64,21 @@ const activeTab = computed(() => studentRecordsPageTab(route.query.tab, auth.cur
 const activeTabInfo = computed(() => STUDENT_RECORD_TABS.find((tab) => tab.key === activeTab.value))
 const pageTitle = computed(() => (activeTab.value === 'overview' ? 'Student Management' : activeTabInfo.value.label))
 const recordsMissingInformation = computed(() => Math.max(0, (productivity.attention.total || 0) - documentRequirementCount.value))
-// The shared tab bar in the desktop shell shows this beside Requirements.
-watch(documentRequirementCount, (count) => setWorkspaceTabCounts('student-records', { requirements: count }), { immediate: true })
 const studentsTab = { name: 'student-management', query: { tab: 'students' } }
-const requirementsTab = { name: 'student-management', query: { tab: 'requirements' } }
 const overviewMetrics = computed(() => [
   { key: 'missing-information', label: 'Records missing information', value: recordsMissingInformation.value, hint: 'Profile details or a paper-file location', tone: recordsMissingInformation.value ? 'warning' : 'good' },
-  { key: 'requirements', label: 'Unresolved requirements', value: documentRequirementCount.value, hint: 'Documents not yet submitted or checked', tone: documentRequirementCount.value ? 'warning' : 'good', to: requirementsTab },
-  { key: 'requirement-students', label: 'Students with missing documents', value: productivity.attention.requirements_students_total || 0, hint: 'Open Requirements to see who', tone: 'neutral', to: requirementsTab },
   { key: 'updated-today', label: 'Records you updated today', value: productivity.today?.records_updated || 0, hint: `${Number(productivity.today?.students_viewed || 0).toLocaleString()} viewed today`, tone: 'neutral' },
 ])
 const commonTasks = computed(() => [
   { key: 'students', label: 'Find a student', hint: 'Search by student number or name', to: studentsTab, roles: ROUTE_ROLES['student-management'] },
-  { key: 'requirements', label: 'Check requirements', hint: 'Missing and unchecked documents', to: requirementsTab, roles: ROUTE_ROLES['student-management'] },
-  { key: 'visits', label: 'Account visits', hint: 'Students coming to the counter', to: { name: 'student-management', query: { tab: 'visits' } }, roles: [ROLES.REGISTRAR_STAFF] },
+  { key: 'physical-records', label: 'Physical records', hint: 'Locate and update paper files', to: { name: 'physical-records' }, roles: ROUTE_ROLES['physical-records'] },
   { key: 'import', label: 'Import a roster', hint: 'Add students and alumni from a file', to: { name: 'student-roster-import' }, roles: ROUTE_ROLES['student-roster-import'] },
+  { key: 'reports', label: 'Student record reports', hint: 'Review student record activity', to: { name: 'student-record-reports' }, roles: ROUTE_ROLES['student-record-reports'] },
 ].filter((task) => task.roles.includes(auth.currentRole)))
 const studentMetrics = computed(() => [
   { label: 'Students in results', value: pagination.total },
   { label: 'Enrolled on this page', value: students.value.filter((student) => ['enrolled', 'approved'].includes(student.current_enrollment?.status || student.enrollment_status)).length },
   { label: 'Physical files on this page', value: students.value.filter((student) => student.physical_record_status === 'available').length },
-  { label: 'Pending requirements', value: documentRequirementCount.value },
 ])
 const nonDocumentAttentionStudents = computed(() => (productivity.attention.students || []).map(student => ({
   ...student,
@@ -501,15 +492,6 @@ onBeforeUnmount(() => {
     </div>
   </section>
 
-  <!-- Requirements: the document checklist matrix, full width instead of a pop-up. -->
-  <section v-else-if="activeTab === 'requirements'" class="student-records-panel requirements-tab" aria-labelledby="document-requirements-title">
-    <div class="directory-title"><div><p class="page-kicker">Records checklist</p><h2 id="document-requirements-title">Document Requirements</h2></div><span>{{ productivityLoading ? 'Loading…' : `${documentRequirementCount.toLocaleString()} unresolved` }}</span></div>
-    <p v-if="productivityLoading && !productivity.attention.matrix_students?.length" class="empty-state">Loading the checklist…</p>
-    <StudentDocumentRequirementsMatrix v-else :attention="productivity.attention" @refresh="fetchProductivity" />
-  </section>
-
-  <StudentAccountVisitQueue v-else-if="activeTab === 'visits'" class="student-records-visits" start-open />
-
   <HistoricalGradesPanel v-else-if="activeTab === 'grades'" />
 
   <!-- Students: search, filters and the directory, with nothing else competing for space. -->
@@ -757,7 +739,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.student-records-workspace{display:grid;gap:14px;min-width:0}.student-records-workspace>.page-header{margin-bottom:0}.student-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.student-metrics article{display:flex;align-items:center;gap:10px;min-width:0;padding:12px 14px;border:1px solid var(--color-border);border-radius:11px;background:var(--color-surface);box-shadow:var(--shadow-soft)}.student-metrics article>span{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:9px;background:var(--color-green-tint);color:var(--color-dartmouth-green);font-size:.72rem;font-weight:900}.student-metrics article:last-child>span{background:color-mix(in srgb,var(--color-warning,#c58a15) 16%,var(--color-surface));color:var(--color-warning,#946200)}.student-metrics div{display:grid;gap:1px;min-width:0}.student-metrics small{overflow:hidden;color:var(--color-muted);font-size:.7rem;text-overflow:ellipsis;white-space:nowrap}.student-metrics strong{color:var(--color-eerie-black);font-size:1.25rem}.student-directory-main{min-width:0}.student-directory-main{display:grid;gap:12px}.student-directory-main .student-records-panel{margin:0}.directory-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:11px;padding-bottom:10px;border-bottom:1px solid var(--color-border)}.directory-title h2{margin:2px 0 0;color:var(--color-eerie-black);font-size:1rem}.directory-title>span{color:var(--color-muted);font-size:.76rem;font-weight:700}
+.student-records-workspace{display:grid;gap:14px;min-width:0}.student-records-workspace>.page-header{margin-bottom:0}.student-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.student-metrics article{display:flex;align-items:center;gap:10px;min-width:0;padding:12px 14px;border:1px solid var(--color-border);border-radius:11px;background:var(--color-surface);box-shadow:var(--shadow-soft)}.student-metrics article>span{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:9px;background:var(--color-green-tint);color:var(--color-dartmouth-green);font-size:.72rem;font-weight:900}.student-metrics div{display:grid;gap:1px;min-width:0}.student-metrics small{overflow:hidden;color:var(--color-muted);font-size:.7rem;text-overflow:ellipsis;white-space:nowrap}.student-metrics strong{color:var(--color-eerie-black);font-size:1.25rem}.student-directory-main{min-width:0}.student-directory-main{display:grid;gap:12px}.student-directory-main .student-records-panel{margin:0}.directory-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:11px;padding-bottom:10px;border-bottom:1px solid var(--color-border)}.directory-title h2{margin:2px 0 0;color:var(--color-eerie-black);font-size:1rem}.directory-title>span{color:var(--color-muted);font-size:.76rem;font-weight:700}
 .quick-search-panel,
 .productivity-card {
   background: var(--color-surface);
@@ -1189,7 +1171,7 @@ td {
 }
 /* Overview tab: summary numbers, then what to fix beside where to start. */
 .student-records-overview { display: grid; gap: 14px; min-width: 0; }
-.overview-metrics { display: grid; gap: 10px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.overview-metrics { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .overview-metric { background: var(--color-surface); border: 1px solid var(--color-border); border-left: 4px solid var(--metric-tone, var(--color-border)); border-radius: 11px; box-shadow: var(--shadow-soft); color: inherit; display: grid; gap: 3px; min-width: 0; padding: 12px 14px; text-decoration: none; }
 .overview-metric[data-tone='warning'] { --metric-tone: var(--color-warning, #c58a15); }
 .overview-metric[data-tone='good'] { --metric-tone: var(--color-dartmouth-green); }

@@ -36,7 +36,7 @@ test('Students see a published Midterm grade beside subjects without final grade
 })
 
 test('Professors can highlight a student row by clicking it and clear it by clicking again', () => {
-  assert.match(view, /function toggleRowHighlight\(event,id\)\{if\(event\.target\.closest\('input,button,select,textarea,a,label/)
+  assert.match(view, /function toggleRowHighlight\(event,id\)\{if\(event\.target\.closest\('\.grade-score-cell,input,button,select,textarea,a,label/)
   assert.match(view, /<tr v-for="\(s,i\) in roster"[^>]*:class="\{'is-row-highlighted':isRowHighlighted\(s\.enrollment_subject_id\)\}"[^>]*@click="toggleRowHighlight\(\$event,s\.enrollment_subject_id\)">/)
   assert.match(view, /'is-row-highlighted':isRowHighlighted\(result\.enrollment_subject_id\)/)
   assert.match(view, /watch\(\(\)=>workspace\.value\?\.sheet\?\.id,\(\)=>\{highlightedRows\.value=new Set\(\)\}\)/)

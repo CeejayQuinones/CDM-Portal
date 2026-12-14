@@ -1,5 +1,6 @@
 <script setup>
 import StatusToast from '../../components/StatusToast.vue'
+import HowToUseGuide from '../../components/HowToUseGuide.vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DocumentRequestPageHeader from './DocumentRequestPageHeader.vue'
@@ -22,6 +23,18 @@ import { documentRequestPurpose } from './documentRequestPurpose'
 import { mergeDocumentRequestRow, requestDocumentName, requestStudentNumber } from './documentRequestRow'
 import { documentRequestService as api } from './documentRequestService'
 import { profilePhotoUrl } from '../../utils/profilePhoto'
+
+const guideInstructions = [
+  'Search or filter active requests, then open the student whose documents need processing.',
+  'Check each request, its appointment and physical-folder details before approving, rejecting, or releasing it.',
+  'Use the physical-folder section to track retrieval and return; review the workflow audit for recorded actions.',
+]
+const guideSteps = [
+  { selector: '.dr-unified-filters', title: 'Find an active request', description: 'Search by student name, student number, or request reference; filter by pending or approved status.', details: ['Clear filters returns to the full active list.'] },
+  { selector: '.dr-unified-workspace', title: 'Open a student', description: 'The active list groups documents by student. Use View request or View requests to see that student\'s documents.', details: ['Check each document and appointment before taking an action.'] },
+  { selector: '.retrieval-workspace', title: 'Track physical folders', description: 'The physical-folder area shows retrieval and return work for eligible requests.', details: ['Keep the recorded folder location and handoff state current.'] },
+  { selector: '.dr-unified-workspace', title: 'Process and audit', description: 'Inside a request, assign an appointment when needed, then approve or reject with the appropriate reason.', details: ['The request detail shows status changes, actor, time, and any recorded reason.', 'Only use a workflow action after checking the student and document details.'] },
+]
 
 const route = useRoute()
 const router = useRouter()
@@ -504,6 +517,7 @@ watch(
     @close="reasonDialogOpen = false"
     @confirm="confirmReject"
   />
+  <HowToUseGuide id="registrar-requests-help" title="Document Requests" :instructions="guideInstructions" :steps="guideSteps" />
 </template>
 
 <style scoped src="./documentRequest.css"></style>

@@ -3,7 +3,7 @@ export const scoreCellKey = (enrollmentSubjectId, assessmentId) => `${enrollment
 const hasOwn = (object, key) => Object.prototype.hasOwnProperty.call(object, key)
 
 export function validateScoreDraft(value, maxScore) {
-  if (value === null || value === undefined || String(value).trim() === '') return 'Enter a score.'
+  if (value === null || value === undefined || String(value).trim() === '') return ''
 
   const numericValue = Number(value)
   if (!Number.isFinite(numericValue)) return 'Enter a valid number.'
@@ -33,7 +33,7 @@ export function collectScoreBatches({ drafts, roster, assessments, persistedScor
 
         return [{
           enrollment_subject_id: student.enrollment_subject_id,
-          score: Number(drafts[cellKey]),
+          score: String(drafts[cellKey] ?? '').trim() === '' ? null : Number(drafts[cellKey]),
           ...(existing ? { version: existing.version } : {}),
         }]
       }),

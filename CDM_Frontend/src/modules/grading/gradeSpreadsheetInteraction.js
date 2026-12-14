@@ -1,4 +1,5 @@
 import { scoreCellKey } from './gradeSpreadsheet.js'
+import { validateScoreDraft } from './gradeSpreadsheet.js'
 
 export const SCORE_HISTORY_LIMIT = 50
 
@@ -54,6 +55,38 @@ export function selectedScoreCoordinates(selection, roster, columns) {
   }
 
   return cells
+}
+
+export function planScoreRangeEdit({ selection, roster, columns, drafts, valueFor, value, editable = true }) {
+  const cells = selectedScoreCoordinates(selection, roster, columns)
+  const errors = []
+  if (!editable) errors.push('This grading period is locked. No score cells were changed.')
+  if (!cells.length) errors.push('Select assessment score cells before editing a range.')
+  if (errors.length) return { errors, changes: [], count: cells.length }
+
+  const cleared = value === null || value === undefined || String(value).trim() === ''
+  const nextValue = cleared ? '' : String(value).trim()
+  const changes = []
+  for (const cell of cells) {
+    const student = roster[cell.row]
+    const assessment = assessmentFor(columns[cell.column])
+    const current = valueFor(student, assessment)
+    if (!cleared) {
+      const message = validateScoreDraft(nextValue, assessment.max_score)
+      if (message) {
+        errors.push(`Row ${cell.row + 1}, ${assessment.label}: ${message}`)
+        continue
+      }
+    }
+    if (cleared ? current === '' || current === null || current === undefined : current !== '' && current !== null && current !== undefined && Number(current) === Number(nextValue)) continue
+    changes.push({
+      ...cell,
+      before: draftSnapshot(drafts, cell.key),
+      after: { exists: true, value: nextValue },
+    })
+  }
+
+  return { errors, changes: errors.length ? [] : changes, count: cells.length }
 }
 
 export function safeScoreClipboardValue(value) {

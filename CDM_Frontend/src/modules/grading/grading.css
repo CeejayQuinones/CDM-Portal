@@ -750,6 +750,7 @@
 
 .grade-sheet-savebar {
   border-top: 0;
+  flex-wrap: wrap;
   padding: .7rem 1rem;
   position: sticky;
   top: 0;
@@ -1215,9 +1216,9 @@
   align-self: stretch;
   display: flex;
   flex: 0 0 auto;
-  gap: .7rem;
+  gap: .5rem;
   margin-left: auto;
-  padding: 0 .7rem;
+  padding: 0 .55rem;
 }
 
 .grade-recovery-option { flex: 0 0 auto; }
@@ -1226,15 +1227,15 @@
   align-items: center;
   background: var(--bg-surface-alt);
   border: 1px solid var(--border-strong);
-  border-radius: 11px;
+  border-radius: 9px;
   color: var(--text-secondary);
   cursor: pointer;
   display: inline-flex;
-  height: 48px;
+  height: 40px;
   justify-content: center;
   position: relative;
   transition: background .15s ease, border-color .15s ease, color .15s ease;
-  width: 48px;
+  width: 40px;
 }
 
 .grade-utility-button:hover,
@@ -1250,7 +1251,7 @@
   outline-offset: 2px;
 }
 
-.grade-utility-icon { height: 32px; width: 32px; }
+.grade-utility-icon { height: 24px; width: 24px; }
 
 .grade-recovery-option[data-active="true"] .grade-utility-button {
   background: color-mix(in srgb, var(--success) 13%, var(--bg-surface));
@@ -1273,12 +1274,12 @@
   border: 2px solid var(--bg-surface);
   border-radius: 50%;
   color: white;
-  height: 19px;
+  height: 16px;
   padding: 2px;
   position: absolute;
-  right: -7px;
-  top: -7px;
-  width: 19px;
+  right: -5px;
+  top: -5px;
+  width: 16px;
 }
 
 .grade-utility-tooltip {
@@ -1322,7 +1323,7 @@
   padding: .85rem;
 }
 
-.grade-recovery-review { flex: 0 0 48px; min-width: 0; position: relative; }
+.grade-recovery-review { flex: 0 0 40px; min-width: 0; position: relative; }
 .grade-recovery-review summary { list-style: none; }
 .grade-recovery-review summary::-webkit-details-marker { display: none; }
 .grade-recovery-review[open] summary { border-color: var(--warning); color: var(--warning); }
@@ -1335,13 +1336,13 @@
   display: flex;
   font-size: .66rem;
   font-weight: 800;
-  height: 24px;
+  height: 20px;
   justify-content: center;
-  min-width: 24px;
+  min-width: 20px;
   padding: 0 3px;
   position: absolute;
-  right: -9px;
-  top: -9px;
+  right: -7px;
+  top: -7px;
 }
 .grade-recovery-review .grade-recovery-review-content {
   box-shadow: 0 12px 30px rgb(0 24 18 / 16%);
@@ -2933,6 +2934,7 @@
 }
 
 .grade-save-state-copy {
+  flex: 1 1 230px;
   min-width: 0;
 }
 
@@ -2967,6 +2969,13 @@
 
 .grade-save-actions {
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.grade-save-actions .grade-range-action {
+  min-height: 40px;
+  white-space: nowrap;
 }
 
 .website-professor-grading .grade-entry-sheet .grade-sheet-scroll {
@@ -2986,15 +2995,15 @@
   border-radius: 10px;
   color: var(--success);
   display: inline-flex;
-  flex: 0 0 42px;
-  height: 42px;
+  flex: 0 0 40px;
+  height: 40px;
   justify-content: center;
-  min-height: 42px;
+  min-height: 40px;
   padding: 0;
   position: relative;
-  width: 42px;
+  width: 40px;
 }
-.grade-sheet-fullscreen-toggle svg { height: 25px; width: 25px; }
+.grade-sheet-fullscreen-toggle svg { height: 22px; width: 22px; }
 .grade-sheet-savebar .grade-sheet-fullscreen-toggle:hover,
 .grade-sheet-savebar .grade-sheet-fullscreen-toggle[aria-pressed='true'] {
   background: color-mix(in srgb, var(--success) 18%, var(--bg-surface));
@@ -4267,7 +4276,7 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
   gap: .8rem;
   padding: .85rem;
   position: relative;
-  z-index: 30;
+  z-index: 25;
 }
 
 .website-professor-grading .grade-sheet-toolbar .grade-find-control {
@@ -4344,14 +4353,14 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
   border: 1px solid var(--border-strong);
   border-radius: 9px;
   color: var(--success);
-  flex: 0 0 42px;
-  height: 42px;
-  min-height: 42px;
+  flex: 0 0 40px;
+  height: 40px;
+  min-height: 40px;
   padding: 0;
-  width: 42px;
+  width: 40px;
   z-index: 5;
 }
-.website-professor-grading .column-edit-controls .grade-archive-category-action .grade-utility-icon { height: 27px; width: 27px; }
+.website-professor-grading .column-edit-controls .grade-archive-category-action .grade-utility-icon { height: 24px; width: 24px; }
 .website-professor-grading .column-edit-controls .grade-archive-category-action:hover:not(:disabled),
 .website-professor-grading .column-edit-controls .grade-archive-category-action:focus-visible {
   background: color-mix(in srgb, var(--success) 17%, var(--bg-surface));
@@ -4455,24 +4464,24 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
   width: 17px;
 }
 .website-professor-grading .grade-excel-action .grade-command-icon { background: var(--success-bg); color: var(--success); }
-.website-professor-grading .grade-entry-tools-menu { align-self: center; border-left: 1px solid var(--border-color); margin-left: 0; padding: 0 .55rem; position: relative; }
+.website-professor-grading .grade-entry-tools-menu { align-self: center; border-left: 1px solid var(--border-color); margin-left: 0; padding: 0 .45rem; position: relative; }
 .website-professor-grading .grade-more-tools {
   align-items: center;
   background: color-mix(in srgb, var(--success) 10%, var(--bg-surface));
   border: 1px solid var(--border-strong);
-  border-radius: 11px;
+  border-radius: 9px;
   color: var(--success);
   cursor: pointer;
   display: inline-flex;
   justify-content: center;
   list-style: none;
-  min-height: 48px;
+  min-height: 40px;
   padding: 0;
   position: relative;
-  width: 48px;
+  width: 40px;
 }
 .website-professor-grading .grade-more-tools::-webkit-details-marker { display: none; }
-.website-professor-grading .grade-more-tools svg { fill: none; height: 28px; width: 28px; }
+.website-professor-grading .grade-more-tools svg { fill: none; height: 24px; width: 24px; }
 .website-professor-grading .grade-entry-tools-menu[open] .grade-more-tools { background: color-mix(in srgb, var(--success) 18%, var(--bg-surface)); border-color: var(--success); color: var(--success); }
 .website-professor-grading .grade-more-tools .grade-utility-tooltip { color: var(--bg-surface); }
 .website-professor-grading .grade-more-tools:focus-visible,
@@ -4637,7 +4646,7 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
 }
 
 .grade-save-history {
-  flex: 0 0 48px;
+  flex: 0 0 40px;
   min-width: 0;
   position: relative;
 }
@@ -4654,13 +4663,13 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
   display: flex;
   font-size: .66rem;
   font-weight: 800;
-  height: 24px;
+  height: 20px;
   justify-content: center;
-  min-width: 24px;
+  min-width: 20px;
   padding: 0 3px;
   position: absolute;
-  right: -9px;
-  top: -9px;
+  right: -7px;
+  top: -7px;
 }
 .grade-save-history-content {
   background: var(--bg-surface);
@@ -4715,6 +4724,24 @@ html.cdm-desktop-client :is(.desktop-registrar-grading,.grade-history-page) :is(
 .website-professor-grading .registrar-inspired-grid tbody tr.is-row-highlighted > :is(td,th){background:color-mix(in srgb,var(--success-bg) 85%,var(--success) 15%)}
 .grading-page tbody tr.is-row-highlighted > :is(td,th):first-child,
 .website-professor-grading .registrar-inspired-grid tbody tr.is-row-highlighted > :is(td,th):first-child{box-shadow:inset 4px 0 0 var(--success)}
+
+/* Keep every score in a range visible, including when its student row is highlighted. */
+.website-professor-grading .registrar-inspired-grid tbody td.grade-score-cell.is-selected,
+.website-professor-grading .registrar-inspired-grid tbody tr.is-row-highlighted > td.grade-score-cell.is-selected{
+  background:color-mix(in srgb,var(--accent) 34%,var(--bg-surface)) !important;
+  box-shadow:inset 0 0 0 1px var(--accent) !important;
+}
+.website-professor-grading .registrar-inspired-grid tbody td.grade-score-cell.is-active,
+.website-professor-grading .registrar-inspired-grid tbody tr.is-row-highlighted > td.grade-score-cell.is-active{
+  background:color-mix(in srgb,var(--accent) 44%,var(--bg-surface)) !important;
+  box-shadow:inset 0 0 0 2px var(--accent) !important;
+}
+.website-professor-grading .registrar-inspired-grid tbody td.grade-score-cell.is-active.is-invalid{
+  box-shadow:inset 0 0 0 2px var(--danger) !important;
+}
+.website-professor-grading .registrar-inspired-grid tbody td.grade-score-cell.is-selected > input{
+  background:transparent !important;
+}
 
 /* Marker bar to the left of the grade tables (highlighted, score errors, failed) */
 .grade-sheet-with-markers{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:stretch}

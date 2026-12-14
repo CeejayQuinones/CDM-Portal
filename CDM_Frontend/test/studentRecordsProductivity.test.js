@@ -27,7 +27,7 @@ test('keyboard navigation and compact result states support the Electron workflo
   assert.match(records, /event\.key\.toLowerCase\(\) === 'k'/)
   assert.match(records, /event\.key === 'Escape'/)
   assert.match(records, /ref="quickSearchInput"[^>]*v-model\.trim="filters\.search"/)
-  assert.match(records, /setWorkspaceTabCounts\('student-records'/)
+  assert.doesNotMatch(records, /setWorkspaceTabCounts/)
   assert.match(records, /@media \(max-width: 1000px\)/)
   assert.match(records, /@media \(max-width: 620px\)/)
   assert.match(records, /var\(--color-surface\)/)

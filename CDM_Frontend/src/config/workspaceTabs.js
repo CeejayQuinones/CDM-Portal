@@ -1,4 +1,5 @@
 import { ROLES, ROUTE_ROLES } from './accessControl.js'
+import { REGISTRAR_OPERATION_TABS } from '../modules/registrar-operations/registrarOperationsTabs.js'
 
 // Desktop workspace tab groups. Pages that belong to one job share a single sidebar entry, and the
 // tab bar at the top of the page switches between them. Every page keeps its own route, so links,
@@ -15,7 +16,7 @@ const tab = (key, label, routeName, options = {}) => Object.freeze({
   matches: options.matches,
 })
 
-const STUDENT_RECORDS_TABS = ['students', 'requirements', 'visits', 'grades']
+const STUDENT_RECORDS_TABS = ['students', 'grades']
 const studentRecordsTab = (route) => {
   if (['student-details', 'student-documents'].includes(String(route.name))) return 'students'
   const value = String(route.query?.tab || '')
@@ -36,6 +37,10 @@ const gradingTab = (key, label, view) => tab(key, label, 'grading', {
 })
 
 export const WORKSPACE_TAB_GROUPS = Object.freeze([
+  {
+    key: 'registrar-operations', label: 'Registrar Operations', module: 'registrar-operations',
+    tabs: REGISTRAR_OPERATION_TABS.map((item) => tab(item.key, item.label, item.name)),
+  },
   {
     key: 'document-requests-desk', label: 'Requests', module: 'document-requests-menu',
     tabs: [
@@ -88,8 +93,6 @@ export const WORKSPACE_TAB_GROUPS = Object.freeze([
     tabs: [
       recordsTab('overview', 'Overview', ROUTE_ROLES['student-management']),
       recordsTab('students', 'Students', ROUTE_ROLES['student-management']),
-      recordsTab('requirements', 'Requirements', ROUTE_ROLES['student-management']),
-      recordsTab('visits', 'Account Visits', [ROLES.REGISTRAR_STAFF]),
       recordsTab('grades', 'Previous Grades', [ROLES.REGISTRAR_STAFF]),
     ],
   },

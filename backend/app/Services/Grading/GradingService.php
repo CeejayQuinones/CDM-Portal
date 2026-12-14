@@ -233,29 +233,41 @@ class GradingService
             $saved = [];
             $changes = [];
             foreach ($input['scores'] as $entry) {
-                abort_unless((float) $entry['score'] <= (float) $assessment->max_score, 422, 'A score exceeds the assessment maximum.');
+                abort_unless($entry['score'] === null || (float) $entry['score'] <= (float) $assessment->max_score, 422, 'A score exceeds the assessment maximum.');
                 $valid = $this->rosterQuery($sheet)->where('es.id', $entry['enrollment_subject_id'])->exists();
                 abort_unless($valid, 422, 'A Student is not enrolled in this class and subject.');
                 $score = GradeScore::lockForUpdate()->where('grade_assessment_id', $assessment->id)->where('enrollment_subject_id', $entry['enrollment_subject_id'])->first();
                 if ($score) {
                     abort_unless(isset($entry['version']) && $score->version === (int) $entry['version'], 409, 'A score changed in another session. Reload before saving.');
                     $old = $score->score;
-                    $score->score = $entry['score'];
-                    $score->updated_by = $user->id;
-                    $score->version++;
-                    $score->save();
-                    $action = 'score.updated';
+                    if ($entry['score'] === null) {
+                        $score->delete();
+                        $action = 'score.deleted';
+                    } else {
+                        $score->score = $entry['score'];
+                        $score->updated_by = $user->id;
+                        $score->version++;
+                        $score->save();
+                        $action = 'score.updated';
+                    }
                 } else {
+                    abort_unless(! isset($entry['version']), 409, 'A score changed in another session. Reload before saving.');
+                    if ($entry['score'] === null) {
+                        continue;
+                    }
                     $old = null;
                     $score = GradeScore::create(['grade_assessment_id' => $assessment->id, 'enrollment_subject_id' => $entry['enrollment_subject_id'], 'score' => $entry['score'], 'updated_by' => $user->id]);
                     $action = 'score.created';
                 }
-                $this->audit($user, $action, $sheet, null, ['assessment_id' => $assessment->id, 'enrollment_subject_id' => $score->enrollment_subject_id, 'old' => $old, 'new' => $score->score]);
-                $changes[] = ['assessment_id' => $assessment->id, 'enrollment_subject_id' => $score->enrollment_subject_id, 'before' => $old, 'after' => $score->score];
-                $saved[] = $score;
+                $new = $entry['score'] === null ? null : $score->score;
+                $this->audit($user, $action, $sheet, null, ['assessment_id' => $assessment->id, 'enrollment_subject_id' => $score->enrollment_subject_id, 'old' => $old, 'new' => $new]);
+                $changes[] = ['assessment_id' => $assessment->id, 'enrollment_subject_id' => $score->enrollment_subject_id, 'before' => $old, 'after' => $new];
+                $saved[] = $entry['score'] === null ? ['enrollment_subject_id' => $score->enrollment_subject_id, 'score' => null, 'deleted' => true] : $score;
             }
 
-            $this->audit($user, 'scores.saved', $sheet, null, ['period' => $assessment->period, 'assessment_label' => $assessment->label, 'changes' => $changes]);
+            if ($changes !== []) {
+                $this->audit($user, 'scores.saved', $sheet, null, ['period' => $assessment->period, 'assessment_label' => $assessment->label, 'changes' => $changes]);
+            }
 
             return $saved;
         });

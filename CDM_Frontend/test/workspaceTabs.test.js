@@ -49,7 +49,7 @@ test('the tab bar marks the open page, including query-based Grading pages and r
   assert.equal(workspaceTabsForRoute(route('grading', { view: 'periods' }), ROLES.REGISTRAR_STAFF).active, 'periods')
   assert.equal(workspaceTabsForRoute(route('grading', { view: 'dashboard' }), ROLES.REGISTRAR_STAFF), null)
   assert.equal(workspaceTabsForRoute(route('student-details'), ROLES.REGISTRAR_STAFF).active, 'students')
-  assert.equal(workspaceTabsForRoute(route('student-management', { tab: 'visits' }), ROLES.REGISTRAR_STAFF).active, 'visits')
+  assert.equal(workspaceTabsForRoute(route('registrar-account-visits'), ROLES.REGISTRAR_STAFF).active, 'visits')
   assert.equal(workspaceTabsForRoute(route('registrar-admission-review'), ROLES.REGISTRAR_STAFF)?.active, 'results')
   assert.equal(workspaceTabsForRoute(route('registrar-dashboard'), ROLES.REGISTRAR_STAFF), null)
   // Students never see a workspace tab bar.
@@ -61,7 +61,14 @@ test('tabs follow each role\'s route access', () => {
     for (const item of group.tabs) assert.ok(item.roles.length, `${group.key}/${item.key} has roles`)
   }
   const admin = workspaceTabsForRoute(route('student-management'), ROLES.ADMIN)
-  assert.deepEqual(admin.tabs.map((item) => item.key), ['overview', 'students', 'requirements'])
+  assert.deepEqual(admin.tabs.map((item) => item.key), ['overview', 'students'])
+  const registrarOperations = workspaceTabsForRoute(route('registrar-logs'), ROLES.REGISTRAR_STAFF)
+  assert.equal(registrarOperations.group.key, 'registrar-operations')
+  assert.deepEqual(registrarOperations.tabs.map((item) => item.key), ['requirements', 'visits', 'professor-accounts', 'notices', 'logs'])
+  assert.equal(registrarOperations.active, 'logs')
+  const adminOperations = workspaceTabsForRoute(route('registrar-management'), ROLES.ADMIN)
+  assert.deepEqual(adminOperations.tabs.map((item) => item.key), ['requirements', 'registrar-accounts', 'notices'])
+  assert.equal(adminOperations.active, 'registrar-accounts')
 })
 
 test('sidebar destinations resolve to their group and merged entries add up their badges', () => {

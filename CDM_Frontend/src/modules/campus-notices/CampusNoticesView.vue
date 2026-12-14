@@ -1,4 +1,5 @@
 <script setup>
+import GuidedTour from '../../components/GuidedTour.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { archiveCampusNotice, getCampusNotices, publishCampusNotice, saveCampusNotice } from '../../services/campusNoticeService'
 import CdmBadge from '../../design-system/CdmBadge.vue'
@@ -15,6 +16,19 @@ import CampusNoticeIcon from './CampusNoticeIcon.vue'
 const categories = ['general', 'enrollment', 'admission', 'registrar_reminder', 'class_suspension', 'school_policy', 'academic_reminder']
 const priorities = ['urgent', 'high', 'normal', 'low']
 const weekdays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+const noticeTourOpen = ref(false)
+const noticeTourSteps = [
+  { selector: '[data-tour="notice-new"]', title: 'Start a new notice', description: 'This button clears the composer so you can begin another notice.', details: ['It does not delete a notice already saved in history. Save the current form first if you want to keep it.'] },
+  { selector: '[data-tour="notice-refresh"]', title: 'Refresh Notice history', description: 'This button reloads saved notices from the server.', details: ['Refresh does not save, publish, or change the form you are composing.'] },
+  { selector: '#notice-basics-title', title: 'Write the announcement', description: 'Give the notice a clear title and message.', details: ['Category identifies its purpose; Priority controls how prominently it is shown.', 'For class suspensions, the form also asks for the official source, affected people, and effective dates.'] },
+  { selector: '.notice-page .who-when', title: 'Choose who sees it and when', description: 'Select Students, Guests, or both as the audience.', details: ['Right away makes it visible as soon as you publish.', 'Schedule reveals Publish on. Hide after is optional for either mode.'] },
+  { selector: '.notice-page .more-options > summary', title: 'Use optional settings', description: 'More options opens additional notice controls.', details: ['Add a link, source, or visibility dates when needed.', 'Repeat weekly limits display to chosen weekdays; Ask students to confirm requests an acknowledgment.'] },
+  { selector: '.notice-page .notice-preview > header', title: 'Check the live preview', description: 'The preview updates as you edit the form.', details: ['Review the title, message, audience, source, and visibility before saving or publishing.'] },
+  { selector: '[data-tour="notice-clear"]', title: 'Clear the composer', description: 'Clear removes the current unsaved form entries.', details: ['It does not archive or delete a notice already saved in history.'] },
+  { selector: '[data-tour="notice-save"]', title: 'Save a private draft', description: 'Save draft stores the notice without making it public.', details: ['Drafts appear in Notice history, where you can edit or publish them later.'] },
+  { selector: '[data-tour="notice-publish"]', title: 'Publish or schedule', description: 'The main action publishes a valid notice or schedules it for the selected time.', details: ['Check the preview and audience first. A published notice is no longer editable here.', 'For a class suspension, an official memo and affected scope are required.'] },
+  { selector: '.notice-page .history-header', title: 'Manage Notice history', description: 'This section lists notices already saved.', details: ['Filter by status or category; the refresh button reloads the list.', 'Draft rows offer Edit and Publish. Other active rows can be archived when no longer needed.'] },
+]
 const notices = ref([])
 const loading = ref(false)
 const saving = ref(false)
@@ -144,8 +158,8 @@ onMounted(load)
     <CdmPageHeader eyebrow="Desktop staff workspace" title="Campus Notices" description="Compose, verify, and publish official updates.">
       <template #actions>
         <CdmBadge status="draft">{{ composerStatus }}</CdmBadge>
-        <CdmButton type="button" size="icon" variant="outline" aria-label="Start a new notice" title="New notice" @click="resetForm"><CampusNoticeIcon name="edit" /></CdmButton>
-        <CdmButton type="button" size="icon" variant="outline" aria-label="Refresh notice history" title="Refresh" :disabled="loading" @click="load"><CampusNoticeIcon name="refresh" /></CdmButton>
+        <CdmButton type="button" size="icon" variant="outline" data-tour="notice-new" aria-label="Start a new notice" title="New notice" @click="resetForm"><CampusNoticeIcon name="edit" /></CdmButton>
+        <CdmButton type="button" size="icon" variant="outline" data-tour="notice-refresh" aria-label="Refresh notice history" title="Refresh" :disabled="loading" @click="load"><CampusNoticeIcon name="refresh" /></CdmButton>
       </template>
     </CdmPageHeader>
 
@@ -233,9 +247,9 @@ onMounted(load)
         </div>
 
         <footer class="composer-actions">
-          <button type="button" class="action-button quiet" :disabled="saving" @click="resetForm"><CampusNoticeIcon name="trash"/><span>Clear</span></button>
-          <button type="submit" class="action-button secondary" :disabled="saving || !form.audiences.length"><CampusNoticeIcon name="save"/><span>{{ saving ? 'Saving…' : 'Save draft' }}</span></button>
-          <button type="button" class="action-button primary" :disabled="saving || !form.audiences.length" @click="publishCurrent"><CampusNoticeIcon name="send"/><span>{{ saving ? 'Working…' : publishLabel }}</span></button>
+          <button type="button" class="action-button quiet" data-tour="notice-clear" :disabled="saving" @click="resetForm"><CampusNoticeIcon name="trash"/><span>Clear</span></button>
+          <button type="submit" class="action-button secondary" data-tour="notice-save" :disabled="saving || !form.audiences.length"><CampusNoticeIcon name="save"/><span>{{ saving ? 'Saving…' : 'Save draft' }}</span></button>
+          <button type="button" class="action-button primary" data-tour="notice-publish" :disabled="saving || !form.audiences.length" @click="publishCurrent"><CampusNoticeIcon name="send"/><span>{{ saving ? 'Working…' : publishLabel }}</span></button>
         </footer>
       </form>
 
@@ -249,11 +263,32 @@ onMounted(load)
         </div>
       </section>
     </CdmCard>
+    <aside class="notice-help">
+      <span tabindex="0" aria-describedby="notice-help-tooltip">How to use</span>
+      <div id="notice-help-tooltip" class="notice-help-tooltip">
+        <strong>Campus Notices</strong>
+        <ol>
+          <li>Write a title and message, then choose a category, priority, and audience.</li>
+          <li>Choose Right away or Schedule. For class suspensions, provide the official source and affected scope.</li>
+          <li>Check the preview, then save a private draft or publish the notice.</li>
+          <li>Use Notice history to edit or publish drafts and archive notices no longer needed.</li>
+        </ol>
+        <button type="button" class="notice-tour-start" @click="noticeTourOpen = true">Start guided tour</button>
+      </div>
+    </aside>
+    <GuidedTour v-model="noticeTourOpen" title="Campus Notices" :steps="noticeTourSteps" />
   </section>
 </template>
 
 <style scoped>
 .notice-page{color:var(--cdm-text);display:grid;gap:16px;margin:0 auto;max-width:1380px;font-family:var(--cdm-font-sans)}
+.notice-help{position:fixed;right:24px;bottom:20px;z-index:30}
+.notice-help>span{display:inline-block;padding:4px 0;border-bottom:1px dashed currentColor;color:var(--cdm-primary);cursor:help;font-size:12px;font-weight:700}
+.notice-help>span:focus-visible{outline:2px solid var(--cdm-focus);outline-offset:3px}
+.notice-help-tooltip{position:absolute;right:0;bottom:100%;box-sizing:border-box;width:min(330px,calc(100vw - 32px));max-height:calc(100vh - 90px);overflow-y:auto;padding:14px 16px;border:1px solid var(--cdm-border);border-radius:10px;background:var(--cdm-surface);box-shadow:var(--cdm-shadow-sm);color:var(--cdm-text);font-size:12px;line-height:1.45;opacity:0;pointer-events:none;transform:translateY(4px);transition:opacity .16s ease,transform .16s ease,visibility .16s;visibility:hidden}
+.notice-help-tooltip strong{font-size:13px}.notice-help-tooltip ol{margin:8px 0 0;padding-left:18px}.notice-help-tooltip li+li{margin-top:5px}
+.notice-tour-start{display:block;width:100%;min-height:34px;margin-top:12px;border:1px solid var(--cdm-primary);border-radius:7px;background:var(--cdm-primary);color:var(--cdm-on-primary);cursor:pointer;font:inherit;font-size:12px;font-weight:700}.notice-tour-start:focus-visible{outline:2px solid var(--cdm-focus);outline-offset:2px}
+.notice-help:is(:hover,:focus-within) .notice-help-tooltip{opacity:1;pointer-events:auto;transform:none;visibility:visible}
 .notice-page :deep(.cdm-page-header){align-items:center;margin-bottom:2px}.notice-page :deep(.cdm-page-header h1){font-size:26px}.notice-page :deep(.cdm-page-header__actions){align-items:center}
 .notice-alert,.safeguard{align-items:flex-start;background:var(--cdm-warning-soft);border:1px solid color-mix(in srgb,var(--cdm-warning) 30%,var(--cdm-border));border-radius:10px;color:var(--cdm-warning);display:flex;font-size:12px;gap:8px;padding:10px 12px}
 .notice-command-card{border-radius:18px;box-shadow:0 16px 38px rgb(15 49 36 / 9%)}.notice-command-card :deep(.cdm-card__header){align-items:center;background:linear-gradient(90deg,color-mix(in srgb,var(--cdm-primary) 7%,var(--cdm-surface)),var(--cdm-surface));display:flex;justify-content:space-between;padding:14px 18px}.command-title{align-items:center;display:flex;gap:11px}.command-title h2,.history-header h2{font-size:16px;margin:0}.command-title p,.history-header p{color:var(--cdm-text-muted);font-size:11px;margin:2px 0 0}.command-icon,.row-icon{align-items:center;background:var(--cdm-primary-soft);border-radius:10px;color:var(--cdm-primary);display:inline-flex;height:36px;justify-content:center;width:36px}.command-state{align-items:center;background:var(--cdm-surface);border:1px solid var(--cdm-border);border-radius:999px;color:var(--cdm-text-secondary);display:flex;font-size:11px;font-weight:750;gap:6px;padding:6px 10px}.command-state i{background:var(--cdm-success);border-radius:50%;height:7px;width:7px}
@@ -265,7 +300,8 @@ onMounted(load)
 .notice-history{border-top:1px solid var(--cdm-border);padding:18px 20px 20px}.history-header,.history-header>div,.list-tools,.row-title,.row-actions{align-items:center;display:flex}.history-header{justify-content:space-between}.history-header>div{gap:9px}.history-header>div>svg{color:var(--cdm-primary)}.history-header>span{background:var(--cdm-surface-muted);border-radius:999px;color:var(--cdm-text-muted);font-size:11px;padding:5px 8px}.list-tools{gap:8px;margin:12px 0}.list-tools>:deep(.cdm-field){min-width:155px}.notice-list{border:1px solid var(--cdm-border);border-radius:12px;overflow:hidden}.notice-row{align-items:center;display:grid;gap:12px;grid-template-columns:auto minmax(0,1fr) auto;padding:12px 14px}.notice-row+.notice-row{border-top:1px solid var(--cdm-border)}.notice-row .row-icon{height:32px;width:32px}.row-title{gap:8px}.notice-row h3{font-size:13px;margin:0}.notice-row p{color:var(--cdm-text-secondary);display:-webkit-box;font-size:11px;line-height:1.45;margin:5px 0;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}.notice-row small{color:var(--cdm-text-muted);font-size:11px}.row-actions{gap:6px}
 @media(max-width:1050px){.notice-composer-layout{grid-template-columns:1fr}.notice-preview{border-left:0;border-top:1px solid var(--cdm-border)}}
 @media(max-width:760px){.basics-grid,.schedule-grid,.schedule-options,.source-grid{grid-template-columns:1fr}.composer-fields{padding-inline:16px}.notice-row{align-items:start;grid-template-columns:auto 1fr}.row-actions{grid-column:2}.composer-actions{flex-wrap:wrap}.action-button{flex:1 1 auto}}
-@media(prefers-reduced-motion:reduce){.switch,.switch::after{transition:none}}
+@media(max-width:680px){.notice-help{right:14px;bottom:14px}}
+@media(prefers-reduced-motion:reduce){.switch,.switch::after,.notice-help-tooltip{transition:none}}
 
 .composer-section>.cdm-field{margin:0}.basics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .who-when{align-items:center;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}

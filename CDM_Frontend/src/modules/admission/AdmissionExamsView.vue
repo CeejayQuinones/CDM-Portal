@@ -1,10 +1,22 @@
 <script setup>
 import StatusToast from '../../components/StatusToast.vue'
+import HowToUseGuide from '../../components/HowToUseGuide.vue'
 import AdmissionStaffWorkspace from './components/AdmissionStaffWorkspace.vue'
 import AdmissionDialog from './components/AdmissionDialog.vue'
 import { computed, onMounted, ref } from 'vue'
 import AdmissionAdminView from './AdmissionAdminView.vue'
 import { admissionApi, admissionError, topics } from './services/workflowService'
+const guideInstructions = [
+  'Choose the admission cycle and review its current exam settings.',
+  'Edit duration, passing score, attempts, and required questions per topic; then save the configuration.',
+  'Check Question readiness. The exam can start only when every topic has enough active questions and the policy is active.',
+]
+const guideSteps = [
+  { selector: '.admission-exam-cyclebar', title: 'Choose an admission cycle', description: 'Each cycle has its own general entrance exam policy.', details: ['Reload fetches the latest settings from the server.'] },
+  { selector: '.admission-exam-configuration', title: 'Edit exam settings', description: 'Edit Exam Settings opens the title, status, duration, passing score, attempt limit, and required-question fields.', details: ['Save the configuration after reviewing the totals.', 'Changes apply to eligible new attempts; started attempts and retakes retain their saved rules.'] },
+  { selector: '.admission-exam-readiness', title: 'Check question readiness', description: 'Compare active questions with the required count for every topic.', details: ['A ready total is not enough if any individual topic is short.', 'Draft and inactive exams cannot start.'] },
+  { selector: '.admission-cycle-management', title: 'Manage admission cycles', description: 'Use Cycle administration to create or update the cycle linked to this exam.', details: ['Configure the exam only after selecting the intended cycle.'] },
+]
 const exams = ref([]), selected = ref(''), form = ref(null), busy = ref(false), error = ref(''), saved = ref('')
 const current = computed(() => exams.value.find(e => e.cycle_id === Number(selected.value)))
 const policy = computed(() => current.value?.policy || null)
@@ -43,6 +55,7 @@ onMounted(load)
     <div class="toolbar"><button type="button" :disabled="busy" @click="form = null">Cancel</button><button class="primary" :disabled="busy">Save exam configuration</button></div>
     </div></form></AdmissionDialog>
   <details class="admission-cycle-management"><summary><span><small>Cycle administration</small><strong>Manage Admission cycles</strong></span><b aria-hidden="true">+</b></summary><AdmissionAdminView title="Admission cycles" mode="cycles" embedded @saved="load" /></details>
+  <HowToUseGuide id="exam-setup-help" title="Exam Setup" :instructions="guideInstructions" :steps="guideSteps" />
 </AdmissionStaffWorkspace>
 </template>
 <style src="./admission.css"></style>

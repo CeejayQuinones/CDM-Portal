@@ -77,12 +77,18 @@ class AdmissionWorkflowController extends Controller
                 $query->where($filter, $request->string($filter)->toString());
             }
         }
-        $cycle = $request->filled('cycle_id') ? AdmissionCycle::findOrFail($request->integer('cycle_id')) : null;
+        // The question bank defaults to the same latest cycle shown in Exam Settings.
+        // A selected cycle still takes precedence for reviewing older policies.
+        $cycle = $request->filled('cycle_id')
+            ? AdmissionCycle::findOrFail($request->integer('cycle_id'))
+            : AdmissionCycle::orderByDesc('id')->first();
         $policy = AdmissionExamPolicy::normalize($cycle?->exam_policy);
+        $readiness = AdmissionExamPolicy::readiness($policy);
 
-        return $this->ok(['readiness' => AdmissionExamPolicy::readiness($policy), 'cycles' => AdmissionCycle::latest('id')->get(['id', 'name']), 'questions' => $query->orderBy('id')->paginate(25),
+        return $this->ok(['readiness' => $readiness, 'cycles' => AdmissionCycle::latest('id')->get(['id', 'name']), 'questions' => $query->orderBy('id')->paginate(25),
             'categories' => ProgramMatcher::INTEREST_CATEGORIES,
-            'counts' => AdmissionExamPolicy::readiness($policy)['counts']]);
+            'readiness_cycle' => $cycle ? ['id' => $cycle->id, 'name' => $cycle->name] : null,
+            'counts' => $readiness['counts']]);
     }
 
     public function saveQuestion(Request $request, AdmissionConfigurationService $service, ?int $id = null)

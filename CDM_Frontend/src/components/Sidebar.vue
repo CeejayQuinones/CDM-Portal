@@ -123,6 +123,7 @@ const iconPath = (name) =>
     'guest-profile': 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z',
     'student-management': 'M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 10h.01M15 10h.01',
     'student-management-menu': 'M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 10h.01M15 10h.01',
+    'registrar-operations': 'M12 2 20 6v6c0 5-3.4 8.7-8 10-4.6-1.3-8-5-8-10V6l8-4Zm-3 10 2 2 4-4',
     admission: 'M12 3v18M3 12h18',
     enrollment: 'M4 5h16v14H4zM8 9h8M8 13h5',
     grading: 'M4 19V5l8-3 8 3v14l-8 3zM9 12l2 2 4-4',

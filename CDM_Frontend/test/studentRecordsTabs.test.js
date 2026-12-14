@@ -2,9 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { parse, compileScript, compileTemplate, compileStyle } from '@vue/compiler-sfc'
-import { ROLES } from '../src/config/accessControl.js'
+import { NAVIGATION_ITEMS, ROLES } from '../src/config/accessControl.js'
 import { WORKSPACE_TAB_GROUPS } from '../src/config/workspaceTabs.js'
 import { STUDENT_RECORD_TABS, studentRecordTabs, studentRecordsPageTab } from '../src/modules/student-management/studentRecordsTabs.js'
+import { registrarOperationTabs } from '../src/modules/registrar-operations/registrarOperationsTabs.js'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const records = read('../src/modules/student-management/StudentRecordsView.vue')
@@ -14,7 +15,7 @@ const historical = read('../src/modules/student-management/HistoricalGradesPanel
 const router = read('../src/router/index.js')
 
 test('Student Records tabs hold only the tasks inside the page, Overview first', () => {
-  assert.deepEqual(studentRecordTabs(ROLES.REGISTRAR_STAFF).map((tab) => tab.label), ['Overview', 'Students', 'Requirements', 'Account Visits', 'Previous Grades'])
+  assert.deepEqual(studentRecordTabs(ROLES.REGISTRAR_STAFF).map((tab) => tab.label), ['Overview', 'Students', 'Previous Grades'])
   assert.deepEqual(STUDENT_RECORD_TABS[0].to, { name: 'student-management' })
   assert.deepEqual(STUDENT_RECORD_TABS.find((tab) => tab.key === 'students').to, { name: 'student-management', query: { tab: 'students' } })
   // The shell's tab group mirrors the page's own tabs; files and reports sit in their own group.
@@ -24,12 +25,52 @@ test('Student Records tabs hold only the tasks inside the page, Overview first',
     assert.ok(!group.tabs.some((tab) => tab.routes.includes(sidebarPage)), sidebarPage)
   }
   assert.doesNotMatch(records, /<StudentRecordsTabs|<WorkspaceTabs/)
-  assert.ok(records.includes("setWorkspaceTabCounts('student-records', { requirements: count })"))
+  assert.doesNotMatch(records, /setWorkspaceTabCounts/)
 })
 
 test('Admins only see the Student Records tabs their routes allow', () => {
-  assert.deepEqual(studentRecordTabs(ROLES.ADMIN).map((tab) => tab.key), ['overview', 'students', 'requirements'])
+  assert.deepEqual(studentRecordTabs(ROLES.ADMIN).map((tab) => tab.key), ['overview', 'students'])
   assert.deepEqual(studentRecordTabs(ROLES.STUDENT), [])
+})
+
+test('Registrar Operations is its own last module after Students with role-specific tabs', () => {
+  const recordsMenu = NAVIGATION_ITEMS.find((item) => item.name === 'student-management-menu')
+  const operations = NAVIGATION_ITEMS.find((item) => item.name === 'registrar-operations')
+  assert.equal(recordsMenu.children[0].name, 'student-management')
+  assert.ok(!recordsMenu.children.some((item) => item.name === 'registrar-operations'))
+  assert.equal(NAVIGATION_ITEMS.indexOf(operations), NAVIGATION_ITEMS.indexOf(recordsMenu) + 1)
+  assert.equal(NAVIGATION_ITEMS[NAVIGATION_ITEMS.indexOf(operations) + 1].name, 'settings')
+  assert.equal(operations.icon, 'RO')
+  assert.equal(operations.path, '/registrar/requirements')
+  assert.deepEqual(operations.activeRoutes, [
+    'registrar-requirements', 'registrar-account-visits', 'professor-management',
+    'registrar-management', 'campus-notices', 'registrar-logs',
+  ])
+  assert.deepEqual(registrarOperationTabs(ROLES.ADMIN, 'desktop').map((item) => item.name), [
+    'registrar-requirements', 'registrar-management', 'campus-notices',
+  ])
+  assert.deepEqual(registrarOperationTabs(ROLES.REGISTRAR_STAFF, 'web').map((item) => item.name), [
+    'registrar-requirements', 'registrar-account-visits', 'professor-management', 'campus-notices',
+  ])
+  assert.deepEqual(registrarOperationTabs(ROLES.REGISTRAR_STAFF, 'desktop').map((item) => item.name), [
+    'registrar-requirements', 'registrar-account-visits', 'professor-management', 'campus-notices', 'registrar-logs',
+  ])
+  for (const filename of ['RegistrarOperationsView.vue', 'RegistrarRequirementsView.vue', 'RegistrarAccountVisitsView.vue']) {
+    const source = read(`../src/modules/registrar-operations/${filename}`)
+    const { descriptor, errors } = parse(source, { filename })
+    assert.deepEqual(errors, [])
+    compileScript(descriptor, { id: filename })
+    assert.deepEqual(compileTemplate({ source: descriptor.template.content, filename, id: filename }).errors, [])
+  }
+  const operationsView = read('../src/modules/registrar-operations/RegistrarOperationsView.vue')
+  assert.match(operationsView, /<WorkspaceTabs v-if="clientPlatform !== 'desktop'" :tabs="tabs" :active="activeTab"/)
+  assert.doesNotMatch(operationsView, /class="registrar-tabs"/)
+  assert.match(operationsView, /:is="activeView"/)
+  const operationsGroup = WORKSPACE_TAB_GROUPS.find((item) => item.key === 'registrar-operations')
+  assert.deepEqual(operationsGroup.tabs.map((tab) => tab.routes[0]), operations.activeRoutes)
+  for (const name of operations.activeRoutes) assert.match(router, new RegExp(`name: '${name}', component: RegistrarOperationsView|name: '${name}',\\s*component: RegistrarOperationsView`))
+  assert.match(router, /to\.query\.tab === 'requirements'[^\n]*name: 'registrar-requirements'/)
+  assert.match(router, /to\.query\.tab === 'visits'[^\n]*name: 'registrar-account-visits'/)
 })
 
 test('an unknown or forbidden ?tab= falls back to the Overview', () => {
@@ -64,7 +105,8 @@ test('each Student Records tab shows one task and the directory loads only when 
   compileScript(descriptor, { id: 'student-records-tabs-test' })
   assert.deepEqual(compileTemplate({ source: descriptor.template.content, filename: 'StudentRecordsView.vue', id: 'student-records-tabs-test' }).errors, [])
   assert.match(records, /<section v-if="activeTab === 'overview'" class="student-records-overview"/)
-  assert.match(records, /<StudentAccountVisitQueue v-else-if="activeTab === 'visits'" class="student-records-visits" start-open \/>/)
+  assert.doesNotMatch(records, /<StudentAccountVisitQueue/)
+  assert.match(read('../src/modules/registrar-operations/RegistrarAccountVisitsView.vue'), /<StudentAccountVisitQueue start-open \/>/)
   assert.match(records, /if \(tab === 'students' && !studentsLoaded\) fetchStudents\(restoredPage, true\)/)
   assert.match(records, /if \(activeTab\.value === 'students'\) fetchStudents\(restoredPage, true\)/)
   assert.match(records, /showAttentionInStudents/)
@@ -90,10 +132,10 @@ test('the desktop app always opens on the dashboard', () => {
   assert.match(router, /if \(desktopStartPending\) \{\r?\n\s+desktopStartPending = false\r?\n\s+if \(to\.name !== 'home' && to\.path !== dashboardForRole\(authStore\.currentRole\)\) return landingForRole\(authStore\.currentRole\)/)
 })
 
-test('links into Student Records land on the matching tab', () => {
+test('record and account-visit links land in their respective modules', () => {
   assert.match(read('../src/modules/student-management/StudentProfileView.vue'), /router\.push\(\{ name: 'student-management', query: \{ tab: 'students' \} \}\)/)
-  assert.match(read('../src/modules/registrar-dashboard/RegistrarDashboardView.vue'), /\{ name: 'student-management', query: \{ tab: 'visits' \} \}/)
-  assert.match(read('../src/modules/registrar-dashboard/registrarDashboardPresentation.js'), /visit_requests_to_schedule:[^\n]*query: \{ tab: 'visits' \}/)
+  assert.match(read('../src/modules/registrar-dashboard/RegistrarDashboardView.vue'), /\{ name: 'registrar-account-visits' \}/)
+  assert.match(read('../src/modules/registrar-dashboard/registrarDashboardPresentation.js'), /visit_requests_to_schedule:[^\n]*name: 'registrar-account-visits'/)
   assert.match(read('../src/modules/student-management/StudentAccountVisitQueue.vue'), /const open = ref\(props\.startOpen\)/)
 })
 

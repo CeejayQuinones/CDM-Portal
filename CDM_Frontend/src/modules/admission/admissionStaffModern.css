@@ -586,7 +586,7 @@
 }
 
 .admission-question-bank {
-  overflow: hidden;
+  overflow: visible;
 }
 
 .admission-question-row {
@@ -597,6 +597,7 @@
   min-height: 82px;
   padding: 12px 15px;
   border-bottom: 1px solid var(--adm-border);
+  position: relative;
 }
 
 .admission-question-row:last-child {
@@ -605,6 +606,10 @@
 
 .admission-question-row:hover {
   background: var(--adm-surface-soft);
+}
+
+.admission-question-row:has(.admission-question-actions[open]) {
+  z-index: 2;
 }
 
 .admission-question-code {
@@ -637,33 +642,81 @@
 }
 
 .admission-question-actions {
+  justify-self: end;
   position: relative;
 }
 
 .admission-question-actions summary {
-  min-height: 34px !important;
-  padding: 8px 10px !important;
+  align-items: center;
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border-strong);
+  border-radius: 7px;
   color: var(--adm-green);
+  display: inline-flex;
   font-size: 12px;
+  gap: 8px;
+  justify-content: space-between;
+  list-style: none;
+  min-height: 34px !important;
+  min-width: 96px;
+  padding: 7px 10px !important;
 }
 
-.admission-question-actions[open] {
-  min-width: 160px;
-  padding: 6px;
+.admission-question-actions summary::-webkit-details-marker {
+  display: none;
+}
+
+.admission-question-actions summary::after {
+  content: '⌄';
+  font-size: 16px;
+  line-height: 0;
+  margin-top: -4px;
+}
+
+.admission-question-actions[open] summary {
+  background: var(--adm-green-soft);
+  border-color: var(--adm-green);
+}
+
+.admission-question-actions[open] summary::after {
+  transform: rotate(180deg);
+  margin-top: 4px;
+}
+
+.admission-question-action-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 3;
+  display: grid;
+  gap: 2px;
+  width: 174px;
+  padding: 5px;
   background: var(--adm-surface);
   border: 1px solid var(--adm-border);
   border-radius: 8px;
   box-shadow: 0 12px 24px rgb(10 45 28 / 12%);
 }
 
-.admission-question-actions button {
-  display: block;
+.admission-question-row .admission-question-action-menu button {
+  justify-content: flex-start;
+  min-height: 34px;
   width: 100%;
   margin: 0 !important;
-  padding: 8px;
+  padding: 7px 9px;
   text-align: left;
   background: transparent;
   border: 0;
+  border-radius: 5px;
+  font-size: 12px;
+}
+
+.admission-question-row .admission-question-action-menu button:hover:not(:disabled) {
+  background: var(--adm-green-soft);
+}
+
+.admission-question-row .admission-question-action-menu .danger {
+  color: var(--danger, #a32626);
 }
 
 .admission-cycle-list {

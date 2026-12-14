@@ -3,11 +3,23 @@
 // with dates and where each stands. Submitting happens on Grade Entry (Submit to Registrar sends both together).
 import { computed, onMounted, ref } from 'vue'
 import WebsiteLoadingState from '../../components/website/WebsiteLoadingState.vue'
+import HowToUseGuide from '../../components/HowToUseGuide.vue'
 import { gradingError, gradingService } from './gradingService'
 import { submissionBucket, submissionTracks } from './gradeSubmissionList.js'
 import './grading.css'
 
 const loading = ref(true), error = ref(''), submissions = ref([]), filter = ref('all'), search = ref('')
+const guideInstructions = [
+  'See the Midterm and Final submissions already sent to the Registrar and their review status.',
+  'Filter by status or search for a subject, section, or program.',
+  'Open a class in Grade Entry to inspect it or correct grades the Registrar returned.',
+]
+const guideSteps = [
+  { selector: '.grade-entry-header', title: 'Submission history', description: 'This page tracks what you have sent. Submit grades from Grade Entry.' },
+  { selector: '.submission-list-toolbar', title: 'Filter and search', description: 'Select a review status or search for a class. Filters appear once you have submissions.' },
+  { selector: '.submission-card', title: 'Review each submission', description: 'Read the Midterm and Final timelines, the Registrar decision, and any reason for a return.' },
+  { selector: '.submission-card-open', title: 'Open Grade Entry', description: 'Inspect a submitted class or correct a rejected sheet in Grade Entry.' },
+]
 const FILTERS = [
   { key: 'all', label: 'All' },
   { key: 'waiting', label: 'Waiting for review' },
@@ -88,5 +100,6 @@ onMounted(load)
         </ul>
       </template>
     </template>
+    <HowToUseGuide id="professor-grade-submission-guide" title="Grade submission history" :instructions="guideInstructions" :steps="guideSteps" />
   </main>
 </template>

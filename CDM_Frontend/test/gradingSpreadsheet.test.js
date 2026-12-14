@@ -11,8 +11,8 @@ import {
 
 const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8')
 
-test('spreadsheet score validation enforces numeric assessment limits', () => {
-  assert.equal(validateScoreDraft('', 20), 'Enter a score.')
+test('spreadsheet score validation allows clearing while enforcing numeric assessment limits', () => {
+  assert.equal(validateScoreDraft('', 20), '')
   assert.equal(validateScoreDraft('not-a-number', 20), 'Enter a valid number.')
   assert.equal(validateScoreDraft(-1, 20), 'Score cannot be below zero.')
   assert.equal(validateScoreDraft(21, 20), 'Maximum score is 20.')
@@ -36,6 +36,17 @@ test('spreadsheet dirty state ignores unchanged numeric values', () => {
   assert.equal(isScoreDraftDirty({ [cellKey]: '18.00' }, cellKey, 18), false)
   assert.equal(isScoreDraftDirty({ [cellKey]: '19' }, cellKey, 18), true)
   assert.equal(isScoreDraftDirty({ [cellKey]: '' }, cellKey, 18), true)
+  assert.equal(isScoreDraftDirty({ [cellKey]: '' }, cellKey, null), false)
+})
+
+test('clearing a saved score sends null, never zero, and preserves its version', () => {
+  const batches = collectScoreBatches({
+    drafts: { '11:7': '', '12:7': '' },
+    roster: [{ enrollment_subject_id: 11 }, { enrollment_subject_id: 12 }],
+    assessments: [{ id: 7, status: 'active' }],
+    persistedScore: student => student.enrollment_subject_id === 11 ? { score: 18, version: 3 } : null,
+  })
+  assert.deepEqual(batches, [{ assessment_id: 7, scores: [{ enrollment_subject_id: 11, score: null, version: 3 }] }])
 })
 
 test('one save action groups pending cells into the existing assessment API contract', () => {

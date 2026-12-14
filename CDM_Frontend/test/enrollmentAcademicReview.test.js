@@ -167,7 +167,7 @@ test('Registrar Academic Enrollment review finalizes without schedule fields and
 
     try {
       await settle()
-      assert.match(textOf(root), /Schedule not required/)
+      assert.match(textOf(root), /Class timetable may follow/)
       assert.match(textOf(root), /To be announced/)
       assert.match(textOf(root), /Schedule pending/)
       assert.match(textOf(root), /Juan Santos/)
@@ -198,7 +198,7 @@ test('Registrar Academic Enrollment review finalizes without schedule fields and
       await findButton(root, 'Finalize Academic Enrollment').props.onClick()
       await settle()
       assert.match(textOf(root), /Confirm Academic Enrollment/)
-      assert.match(textOf(root), /Schedules may remain pending/)
+      assert.match(textOf(root), /Class timetables may remain pending/)
       assert.equal(apiState.calls.filter(call => call.url.endsWith('/finalize')).length, 0)
 
       await findButton(root, 'Confirm Final Enrollment').props.onClick()

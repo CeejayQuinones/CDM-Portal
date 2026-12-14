@@ -4568,13 +4568,37 @@
 }
 
 .document-types-records-table {
-  min-width: 980px;
+  min-width: 860px;
+  table-layout: fixed;
 }
+
+.document-types-records-table th,
+.document-types-records-table td {
+  overflow-wrap: anywhere;
+  padding: 12px 9px;
+}
+
+.document-types-records-table :is(th, td):nth-child(1) { width: 12%; }
+.document-types-records-table :is(th, td):nth-child(2) { width: 15%; }
+.document-types-records-table :is(th, td):nth-child(3) { width: 14%; }
+.document-types-records-table :is(th, td):nth-child(4) { width: 12%; }
+.document-types-records-table :is(th, td):nth-child(5) { width: 14%; }
+.document-types-records-table :is(th, td):nth-child(6) { width: 10%; }
+.document-types-records-table :is(th, td):nth-child(7) { width: 12%; }
+.document-types-records-table :is(th, td):nth-child(8) { width: 11%; }
+
+.document-types-records-table .dr-row-action-select {
+  max-width: 100%;
+  min-width: 0;
+  padding-left: 6px;
+  width: 100%;
+}
+
+.document-types-records-table .dr-status-switch { gap: 4px; }
 
 .document-types-records-table td:nth-child(2) {
   color: var(--text-secondary);
   line-height: 1.5;
-  max-width: 340px;
 }
 
 .dr-status-switch {

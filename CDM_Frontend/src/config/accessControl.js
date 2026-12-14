@@ -23,6 +23,9 @@ export const ROUTE_ROLES = Object.freeze({
   'professor-dashboard': [ROLES.PROFESSOR],
   'registrar-dashboard': [ROLES.REGISTRAR_STAFF],
   'registrar-logs': [ROLES.REGISTRAR_STAFF],
+  'registrar-operations': [ROLES.REGISTRAR_STAFF, ROLES.ADMIN],
+  'registrar-requirements': [ROLES.REGISTRAR_STAFF, ROLES.ADMIN],
+  'registrar-account-visits': [ROLES.REGISTRAR_STAFF],
   'admin-dashboard': [ROLES.ADMIN],
   'registrar-management': [ROLES.ADMIN],
   'system-health': [ROLES.ADMIN],
@@ -86,13 +89,6 @@ export const NAVIGATION_ITEMS = Object.freeze([
     path: '/registrar-dashboard',
     icon: 'DB',
     roles: ROUTE_ROLES['registrar-dashboard'],
-  },
-  {
-    name: 'registrar-logs',
-    label: 'Registrar Logs',
-    path: '/registrar/logs',
-    icon: 'LG',
-    roles: ROUTE_ROLES['registrar-logs'],
   },
   {
     name: 'guest-dashboard',
@@ -161,28 +157,11 @@ export const NAVIGATION_ITEMS = Object.freeze([
     roles: ROUTE_ROLES['admin-dashboard'],
   },
   {
-    name: 'account-management',
-    label: 'Account Management',
-    icon: 'AC',
-    roles: [ROLES.ADMIN, ROLES.REGISTRAR_STAFF],
-    children: [
-      { name: 'registrar-management', label: 'Registrar Management', path: '/admin/registrars', roles: ROUTE_ROLES['registrar-management'] },
-      { name: 'professor-management', label: 'Professor Management', path: '/registrar/professors', roles: ROUTE_ROLES['professor-management'] },
-    ],
-  },
-  {
     name: 'system-health',
     label: 'System Health',
     path: '/admin/system-health',
     icon: 'SH',
     roles: ROUTE_ROLES['system-health'],
-  },
-  {
-    name: 'campus-notices',
-    label: 'Campus Notices',
-    path: '/campus-notices',
-    icon: 'CN',
-    roles: ROUTE_ROLES['campus-notices'],
   },
   {
     name: 'admission-menu',
@@ -336,6 +315,14 @@ export const NAVIGATION_ITEMS = Object.freeze([
         roles: ROUTE_ROLES['student-record-reports'],
       },
     ],
+  },
+  {
+    name: 'registrar-operations',
+    label: 'Registrar Operations',
+    path: '/registrar/requirements',
+    icon: 'RO',
+    activeRoutes: ['registrar-requirements', 'registrar-account-visits', 'professor-management', 'registrar-management', 'campus-notices', 'registrar-logs'],
+    roles: ROUTE_ROLES['registrar-operations'],
   },
   {
     name: 'settings',

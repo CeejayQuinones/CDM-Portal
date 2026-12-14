@@ -1,5 +1,6 @@
 <script setup>
 import StatusToast from '../../components/StatusToast.vue'
+import GuidedTour from '../../components/GuidedTour.vue'
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import EnrollmentLoad from './EnrollmentLoad.vue'
@@ -18,6 +19,14 @@ watch(confirmation, () => { documentsReviewed.value = false; error.value = '' })
 const form = ref(null), yearForm = ref(null), page = ref(1)
 const filters = ref({ search: '', course_id: '', classification: '', status: '', period_id: '', sort: 'newest' })
 const showFilters = ref(false), selectedYearId = ref(''), periodConfirmation = ref(false), originalPeriodEnabled = ref(false)
+const periodTourOpen = ref(false)
+const periodTourSteps = [
+  { selector: '[data-tour="period-add-year"]', title: 'Add an academic year', description: 'This button opens the academic-year form.', details: ['Enter the school year and its start and end dates.', 'Set its status to Active when it should be the current year. Only one year can be active.'] },
+  { selector: '[data-tour="period-create"]', title: 'Create an enrollment period', description: 'This button opens a new enrollment window for the selected academic year.', details: ['Choose the semester, opening and closing times, and document requirements.', 'Enable and save the window to let applicants submit only within those dates.'] },
+  { selector: '.ui4-year-panel .ui4-panel-head', title: 'Choose or edit a year', description: 'The Academic calendar lists the years already configured.', details: ['Select a year to show its windows on the right.', 'Use Edit beside a year to change its dates or status; changing an active status asks for confirmation.'] },
+  { selector: '.ui4-window-panel .ui4-panel-head', title: 'Manage enrollment windows', description: 'The selected year’s windows appear here.', details: ['Manage window opens an existing period to update its dates or enabled state.', 'Disabling a window closes it immediately. Document requirements lock after its first application.'] },
+  { selector: '.ui4-window-panel .ui4-panel-footer', title: 'Move between result pages', description: 'Previous and Next show additional windows.', details: ['The list is paginated across all years, so a selected year may have windows on another results page.'] },
+]
 const yearConfirmation = ref(false), originalYearStatus = ref('')
 const statusTabs = [
   { value: '', text: 'All' }, { value: 'submitted', text: 'Pending' },
@@ -133,7 +142,7 @@ async function download(file) {
 function selectStatus(status) { filters.value.status = status; page.value = 1; load() }
 function applyFilters() { page.value = 1; load() }
 function resetFilters() { filters.value = { search: '', course_id: '', classification: '', status: '', period_id: '', sort: 'newest' }; showFilters.value = false; page.value = 1; load() }
-watch(() => route.name, () => { data.value = null; detail.value = null; form.value = null; yearForm.value = null; confirmation.value = ''; page.value = 1; load() })
+watch(() => route.name, () => { periodTourOpen.value = false; data.value = null; detail.value = null; form.value = null; yearForm.value = null; confirmation.value = ''; page.value = 1; load() })
 // "Open application" from Document Submissions lands here with ?application=<id> and opens it.
 onMounted(async () => {
   await load()
@@ -148,8 +157,8 @@ onBeforeUnmount(() => { epoch++ })
     <header class="ui4-staff-header">
       <div><p class="ui4-kicker">Enrollment management</p><h1>{{ periodsPage ? 'Enrollment Periods' : 'Enrollment Applications' }}</h1><p>{{ periodsPage ? 'Manage academic years and their enrollment windows.' : 'Find applications, review evidence, and take authorized decisions.' }}</p></div>
       <div v-if="periodsPage && data" class="ui4-header-actions">
-        <button type="button" class="ui4-button ui4-outline" :disabled="busy" @click="editYear()">Add academic year</button>
-        <button type="button" class="ui4-button ui4-primary" :disabled="busy || !data.academic_years.length" @click="edit(null)">Create period</button>
+        <button type="button" class="ui4-button ui4-outline" data-tour="period-add-year" :disabled="busy" @click="editYear()">Add academic year</button>
+        <button type="button" class="ui4-button ui4-primary" data-tour="period-create" :disabled="busy || !data.academic_years.length" @click="edit(null)">Create period</button>
       </div>
     </header>
 
@@ -216,6 +225,20 @@ onBeforeUnmount(() => { epoch++ })
           <footer class="ui4-panel-footer"><span>{{ rows?.total ?? 0 }} windows across all years</span><div class="ui4-pagination"><button type="button" class="ui4-button ui4-outline" :disabled="busy || page<=1" @click="page--;load()">Previous</button><span>{{ rows?.current_page }} / {{ rows?.last_page }}</span><button type="button" class="ui4-button ui4-outline" :disabled="busy || page>=rows?.last_page" @click="page++;load()">Next</button></div></footer>
         </section>
       </div>
+      <aside class="ui4-period-help">
+        <span tabindex="0" aria-describedby="ui4-period-help-tooltip">How to use</span>
+        <div id="ui4-period-help-tooltip" class="ui4-period-help-tooltip">
+          <strong>Enrollment periods</strong>
+          <ol>
+            <li>Select an academic year. Add one and mark it Active if needed.</li>
+            <li>Create a period for its semester, dates, and document requirements.</li>
+            <li>Enable and save it. Applications open only during the set window.</li>
+            <li>Use Manage window to edit it. Document requirements lock after the first application; disabling closes the window immediately.</li>
+          </ol>
+          <button type="button" class="ui4-period-tour-start" @click="periodTourOpen = true">Start guided tour</button>
+        </div>
+      </aside>
+      <GuidedTour v-model="periodTourOpen" title="Enrollment Periods" :steps="periodTourSteps" />
     </template>
 
     <EnrollmentDialog v-if="detail && !periodsPage" labelledby="ui4-application-detail" :busy="busy" wide @cancel="closeDetail">

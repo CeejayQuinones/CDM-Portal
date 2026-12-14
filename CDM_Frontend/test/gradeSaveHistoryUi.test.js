@@ -53,15 +53,18 @@ test('Draft recovery, save history, and tools align as icon controls in the tool
   assert.match(css, /\.grade-save-history-content \{[^}]*position: absolute;/)
 })
 
-test('recovered drafts open as a compact utility menu above the save bar', async () => {
-  const [view, css] = await Promise.all([
+test('recovered drafts open above the save bar without covering the top navigation', async () => {
+  const [view, css, topbar] = await Promise.all([
     read('src/modules/grading/GradingView.vue'),
     read('src/modules/grading/grading.css'),
+    read('src/components/website/WebsiteTopbar.vue'),
   ])
 
   assert.match(view, /<details v-if="recoveryCandidate" class="grade-recovery-review">/)
   assert.match(view, /class="grade-recovery-found grade-recovery-review-content"/)
   assert.doesNotMatch(view, /<section v-if="recoveryCandidate" class="grade-recovery-found"/)
   assert.match(css, /\.grade-recovery-review \.grade-recovery-review-content \{[^}]*position: absolute;/)
-  assert.match(css, /\.website-professor-grading \.grade-sheet-toolbar \{[^}]*position: relative;[^}]*z-index: 30;/)
+  assert.match(css, /\.website-professor-grading \.grade-sheet-toolbar \{[^}]*position: relative;[^}]*z-index: 25;/)
+  assert.match(css, /\.website-professor-grading \.grade-entry-sheet \.grade-sheet-savebar \{[^}]*z-index: 20;/)
+  assert.match(topbar, /\.website-topbar \{[^}]*z-index: 30;/)
 })

@@ -134,6 +134,58 @@ html.cdm-desktop-client .ui4-staff .ui4-consequence { margin-top: 18px; padding:
 html.cdm-desktop-client .ui4-staff .ui4-consequence strong { color: var(--desk-warning); font-size: 13px; }
 html.cdm-desktop-client .ui4-staff .ui4-consequence div { display: flex; justify-content: flex-end; gap: 8px; }
 html.cdm-desktop-client .ui4-staff .ui4-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+.ui4-staff .ui4-period-help {
+  position: fixed;
+  right: 24px;
+  bottom: 20px;
+  z-index: 30;
+}
+.ui4-staff .ui4-period-help > span {
+  display: inline-block;
+  padding: 4px 0;
+  border-bottom: 1px dashed currentColor;
+  color: var(--ui4-accent, #087443);
+  cursor: help;
+  font-size: 12px;
+  font-weight: 700;
+}
+.ui4-staff .ui4-period-help > span:focus-visible {
+  outline: 2px solid var(--ui4-accent, #087443);
+  outline-offset: 3px;
+}
+.ui4-staff .ui4-period-help-tooltip {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  width: min(330px, calc(100vw - 32px));
+  box-sizing: border-box;
+  max-height: calc(100vh - 90px);
+  overflow-y: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--ui4-line, #dce7e1);
+  border-radius: 9px;
+  background: var(--ui4-surface, #fff);
+  box-shadow: 0 12px 30px rgb(10 45 28 / 18%);
+  color: var(--ui4-ink, #13231d);
+  font-size: 12px;
+  line-height: 1.5;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(4px);
+  transition: opacity .16s ease, transform .16s ease, visibility .16s;
+  visibility: hidden;
+}
+.ui4-staff .ui4-period-help-tooltip strong { font-size: 13px; }
+.ui4-staff .ui4-period-help-tooltip ol { margin: 8px 0 0; padding-left: 18px; }
+.ui4-staff .ui4-period-help-tooltip li + li { margin-top: 5px; }
+.ui4-staff .ui4-period-tour-start { display: block; width: 100%; min-height: 34px; margin-top: 12px; border: 1px solid var(--ui4-accent, #087443); border-radius: 7px; background: var(--ui4-accent, #087443); color: #fff; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; }
+.ui4-staff .ui4-period-tour-start:focus-visible { outline: 2px solid var(--ui4-accent, #087443); outline-offset: 2px; }
+.ui4-staff .ui4-period-help:is(:hover, :focus-within) .ui4-period-help-tooltip {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  visibility: visible;
+}
 @media (max-width: 1170px) {
   html.cdm-desktop-client .ui4-staff .ui4-extra-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   html.cdm-desktop-client .ui4-staff .ui4-period-layout { grid-template-columns: 1fr; }
@@ -150,6 +202,7 @@ html.cdm-desktop-client .ui4-staff .ui4-sr-only { position: absolute; width: 1px
   html.cdm-desktop-client .ui4-staff .ui4-window-row { grid-template-columns: 1fr; }
 }
 @media (max-width: 680px) {
+  .ui4-staff .ui4-period-help { right: 14px; bottom: 14px; }
   html.cdm-desktop-client .ui4-staff .ui4-staff-header { align-items: start; flex-direction: column; }
   html.cdm-desktop-client .ui4-staff .ui4-panel-head { flex-wrap: wrap; }
   html.cdm-desktop-client .ui4-staff .ui4-year-list { grid-template-columns: 1fr; }
@@ -157,4 +210,7 @@ html.cdm-desktop-client .ui4-staff .ui4-sr-only { position: absolute; width: 1px
   html.cdm-desktop-client .ui4-staff .ui4-facts, html.cdm-desktop-client .ui4-staff .ui4-form-grid, html.cdm-desktop-client .ui4-staff .ui4-classification-grid { grid-template-columns: 1fr; }
   html.cdm-desktop-client .ui4-staff .ui4-document-option { grid-template-columns: 1fr auto auto; }
 }
-@media (prefers-reduced-motion: reduce) { html.cdm-desktop-client .ui4-staff .ui4-button { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  html.cdm-desktop-client .ui4-staff .ui4-button,
+  .ui4-staff .ui4-period-help-tooltip { transition: none; }
+}

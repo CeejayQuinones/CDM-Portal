@@ -30,6 +30,7 @@ const icons = {
   'registrar-dashboard': 'M4 13h6V4H4v9Zm10 7h6v-9h-6v9ZM4 20h6v-3H4v3Zm10-13h6V4h-6v3Z',
   'admin-dashboard': 'M4 13h6V4H4v9Zm10 7h6v-9h-6v9ZM4 20h6v-3H4v3Zm10-13h6V4h-6v3Z',
   'student-management-menu': 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
+  'registrar-operations': 'M12 2 20 6v6c0 5-3.4 8.7-8 10-4.6-1.3-8-5-8-10V6l8-4Zm-3 10 2 2 4-4',
   enrollment: 'M5 3h14v18H5zM8 7h8M8 11h8M8 15h5',
   grading: 'M4 19V5l8-3 8 3v14l-8 3-8-3Zm5-7 2 2 4-4',
   'document-requests-menu': 'M7 3h7l4 4v14H7zM14 3v5h5M10 12h5M10 16h5',

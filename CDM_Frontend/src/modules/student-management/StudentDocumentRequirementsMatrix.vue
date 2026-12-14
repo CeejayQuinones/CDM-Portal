@@ -371,7 +371,7 @@ onBeforeUnmount(revokePreview)
             <div v-else-if="selectedDocument.file_kind === 'image' && previewState.status === 'loading'" class="preview-state" role="status">Loading preview…</div>
             <div v-else-if="selectedDocument.file_kind === 'image' && previewState.status === 'error'" class="preview-state error" role="alert"><strong>Preview unavailable</strong><button type="button" @click="loadPreview(selectedDocument)">Retry</button></div>
             <img v-else-if="selectedDocument.file_kind === 'image' && previewState.url" :src="previewState.url" :alt="`${selectedDocument.name} preview`" />
-            <button v-else class="file-preview" type="button" :disabled="activeAction" @click="openStoredDocument(selectedDocument)"><strong>{{ selectedDocument.file_kind === 'pdf' ? 'PDF document' : 'Stored document' }}</strong><span>Open authorized file</span></button>
+            <button v-else class="file-preview" type="button" :disabled="Boolean(activeAction)" @click="openStoredDocument(selectedDocument)"><strong>{{ selectedDocument.file_kind === 'pdf' ? 'PDF document' : 'Stored document' }}</strong><span>Open authorized file</span></button>
           </section>
 
           <dl class="requirement-facts">
@@ -384,12 +384,12 @@ onBeforeUnmount(revokePreview)
           <p v-if="selectedDocument.physical_copy_instruction" class="requirement-note"><strong>Hard-copy instruction</strong>{{ selectedDocument.physical_copy_instruction }}</p>
 
           <div class="review-actions" aria-label="Requirement actions">
-            <button v-if="selectedDocument.has_file" type="button" :disabled="activeAction" @click="openStoredDocument(selectedDocument)">{{ selectedDocument.file_kind === 'image' ? 'View image' : 'View file' }}</button>
-            <button v-if="selectedDocument.has_file && selectedDocument.verification_status === 'pending'" class="primary" type="button" :disabled="activeAction" @click="beginAction('verify')">Verify</button>
-            <button v-if="selectedDocument.has_file && selectedDocument.verification_status === 'pending'" type="button" :disabled="activeAction" @click="beginAction('needs-resubmission')">Resubmit</button>
-            <button v-if="selectedDocument.physical_status === 'not_required'" type="button" :disabled="activeAction" @click="beginAction('require')">Require hard copy</button>
-            <button v-if="selectedDocument.physical_status === 'required'" class="primary" type="button" :disabled="activeAction" @click="beginAction('receive')">Mark received</button>
-            <button v-if="selectedDocument.physical_status === 'submitted'" type="button" :disabled="activeAction" @click="beginAction('reopen')">Require again</button>
+            <button v-if="selectedDocument.has_file" type="button" :disabled="Boolean(activeAction)" @click="openStoredDocument(selectedDocument)">{{ selectedDocument.file_kind === 'image' ? 'View image' : 'View file' }}</button>
+            <button v-if="selectedDocument.has_file && selectedDocument.verification_status === 'pending'" class="primary" type="button" :disabled="Boolean(activeAction)" @click="beginAction('verify')">Verify</button>
+            <button v-if="selectedDocument.has_file && selectedDocument.verification_status === 'pending'" type="button" :disabled="Boolean(activeAction)" @click="beginAction('needs-resubmission')">Resubmit</button>
+            <button v-if="selectedDocument.physical_status === 'not_required'" type="button" :disabled="Boolean(activeAction)" @click="beginAction('require')">Require hard copy</button>
+            <button v-if="selectedDocument.physical_status === 'required'" class="primary" type="button" :disabled="Boolean(activeAction)" @click="beginAction('receive')">Mark received</button>
+            <button v-if="selectedDocument.physical_status === 'submitted'" type="button" :disabled="Boolean(activeAction)" @click="beginAction('reopen')">Require again</button>
           </div>
 
           <form v-if="pendingAction" class="action-confirmation" @submit.prevent="confirmAction">
@@ -398,7 +398,7 @@ onBeforeUnmount(revokePreview)
               <span>{{ pendingAction === 'require' ? 'Instruction (optional)' : 'Reason' }}</span>
               <textarea v-model.trim="actionNote" rows="3" :required="requiresActionNote"></textarea>
             </label>
-            <div><button type="button" :disabled="activeAction" @click="pendingAction = null">Cancel</button><button class="primary" type="submit" :disabled="activeAction || (requiresActionNote && !actionNote.trim())">{{ activeAction ? 'Saving…' : 'Confirm' }}</button></div>
+            <div><button type="button" :disabled="Boolean(activeAction)" @click="pendingAction = null">Cancel</button><button class="primary" type="submit" :disabled="activeAction || (requiresActionNote && !actionNote.trim())">{{ activeAction ? 'Saving…' : 'Confirm' }}</button></div>
           </form>
         </template>
         <p v-else-if="!reviewError" class="panel-state">No configured requirements are available.</p>

@@ -45,9 +45,7 @@ const PhysicalRecordsView = () => import('../modules/student-management/Physical
 const StudentRecordReportsView = () => import('../modules/student-management/StudentRecordReportsView.vue')
 const DocumentSubmissionsView = () => import('../modules/student-management/DocumentSubmissionsView.vue')
 const RegistrarDashboardView = () => import('../modules/registrar-dashboard/RegistrarDashboardView.vue')
-const RegistrarActivityLogsView = () => import('../modules/registrar-dashboard/RegistrarActivityLogsView.vue')
-const AccountProvisioningView = () => import('../modules/account-management/AccountProvisioningView.vue')
-const CampusNoticesView = () => import('../modules/campus-notices/CampusNoticesView.vue')
+const RegistrarOperationsView = () => import('../modules/registrar-operations/RegistrarOperationsView.vue')
 
 const protectedRoute = (route) => ({
   ...route,
@@ -163,7 +161,7 @@ const routes = [
       protectedRoute({
         path: 'registrar/logs',
         name: 'registrar-logs',
-        component: RegistrarActivityLogsView,
+        component: RegistrarOperationsView,
         meta: { title: 'Registrar Logs', roles: ROUTE_ROLES['registrar-logs'], platforms: ['desktop'] },
       }),
       protectedRoute({
@@ -176,9 +174,11 @@ const routes = [
         },
       }),
       protectedRoute({ path: 'admin/system-health', name: 'system-health', component: AdminSystemHealthView, meta: { title: 'System Health', roles: ROUTE_ROLES['system-health'], platforms: ['desktop'] } }),
-      protectedRoute({ path: 'admin/registrars', name: 'registrar-management', component: AccountProvisioningView, meta: { title: 'Registrar Management', roles: ROUTE_ROLES['registrar-management'] } }),
-      protectedRoute({ path: 'registrar/professors', name: 'professor-management', component: AccountProvisioningView, meta: { title: 'Professor Management', roles: ROUTE_ROLES['professor-management'] } }),
-      protectedRoute({ path: 'campus-notices', name: 'campus-notices', component: CampusNoticesView, meta: { title: 'Campus Notices', roles: ROUTE_ROLES['campus-notices'] } }),
+      protectedRoute({ path: 'admin/registrars', name: 'registrar-management', component: RegistrarOperationsView, meta: { title: 'Registrar Management', roles: ROUTE_ROLES['registrar-management'] } }),
+      protectedRoute({ path: 'registrar/professors', name: 'professor-management', component: RegistrarOperationsView, meta: { title: 'Professor Management', roles: ROUTE_ROLES['professor-management'] } }),
+      protectedRoute({ path: 'campus-notices', name: 'campus-notices', component: RegistrarOperationsView, meta: { title: 'Campus Notices', roles: ROUTE_ROLES['campus-notices'] } }),
+      protectedRoute({ path: 'registrar/requirements', name: 'registrar-requirements', component: RegistrarOperationsView, meta: { title: 'Requirements Tracking', roles: ROUTE_ROLES['registrar-requirements'] } }),
+      protectedRoute({ path: 'registrar/account-visits', name: 'registrar-account-visits', component: RegistrarOperationsView, meta: { title: 'Account Visits', roles: ROUTE_ROLES['registrar-account-visits'] } }),
       ...admissionRoutes.map(protectedRoute),
       protectedRoute({ path: 'enrollment/sections', name: 'enrollment-sections', component: EnrollmentAcademicView, meta: { title: 'Sections', roles: ROUTE_ROLES['enrollment-sections'] } }),
       protectedRoute({ path: 'enrollment/subject-management', name: 'enrollment-subject-management', component: EnrollmentSubjectManagement, meta: { title: 'Subjects', roles: ROUTE_ROLES['enrollment-subject-management'] } }),
@@ -299,6 +299,11 @@ const routes = [
         path: 'student-management',
         name: 'student-management',
         component: StudentRecordsView,
+        beforeEnter: (to) => {
+          if (to.query.tab === 'requirements') return { name: 'registrar-requirements' }
+          if (to.query.tab === 'visits') return { name: 'registrar-account-visits' }
+          return true
+        },
         meta: {
           title: 'Student Management',
           roles: ROUTE_ROLES['student-management'],

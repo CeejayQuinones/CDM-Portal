@@ -19,20 +19,20 @@ test('Student Settings exposes the complete Record Requirements workflow', async
 })
 
 test('Registrar Document Requirements uses one student matrix with integrated authorized review', async () => {
-  const [records, matrix, documents] = await Promise.all([
+  const [records, operations, matrix, documents] = await Promise.all([
     read('../src/modules/student-management/StudentRecordsView.vue'),
+    read('../src/modules/registrar-operations/RegistrarRequirementsView.vue'),
     read('../src/modules/student-management/StudentDocumentRequirementsMatrix.vue'),
     read('../src/modules/student-management/StudentDocumentsView.vue'),
   ])
 
-  // Document Requirements is a full-width Student Records tab instead of a pop-up.
-  assert.match(records, /<section v-else-if="activeTab === 'requirements'" class="student-records-panel requirements-tab" aria-labelledby="document-requirements-title">/)
+  // The document checklist has its own Registrar Operations page, not a Student Records tab.
+  assert.doesNotMatch(records, /activeTab === 'requirements'/)
   assert.doesNotMatch(records, /documentRequirementsOpen|trapDocumentRequirementsFocus|id="document-requirements-dialog"/)
-  assert.match(records, /watch\(documentRequirementCount, \(count\) => setWorkspaceTabCounts\('student-records', \{ requirements: count \}\), \{ immediate: true \}\)/)
-  assert.match(records, /documentRequirementCount.*unresolved/)
-  assert.match(records, /StudentDocumentRequirementsMatrix/)
-  assert.match(records, /:attention="productivity\.attention"/)
-  assert.match(records, /@refresh="fetchProductivity"/)
+  assert.doesNotMatch(records, /const requirementsTab|label: 'Pending requirements'|label: 'Check requirements'|label: 'Account visits'/)
+  assert.match(operations, /StudentDocumentRequirementsMatrix/)
+  assert.match(operations, /:attention="attention"/)
+  assert.match(operations, /@refresh="load"/)
   assert.doesNotMatch(records, /class="attention-table"/)
   assert.doesNotMatch(records, /query: \{ document: item\.document_type_id \}/)
   assert.match(records, /nonDocumentAttentionStudents/)
@@ -61,6 +61,13 @@ test('Registrar Document Requirements uses one student matrix with integrated au
   assert.match(documents, /role="dialog"/)
   assert.match(documents, /aria-modal="true"/)
   assert.match(documents, /version: document\.version/)
+})
+
+test('Registrar requirement actions stay enabled while no action is running', async () => {
+  const matrix = await read('../src/modules/student-management/StudentDocumentRequirementsMatrix.vue')
+
+  assert.doesNotMatch(matrix, /:disabled="activeAction"/)
+  assert.match(matrix, /:disabled="Boolean\(activeAction\)" @click="beginAction\('require'\)"/)
 })
 
 test('Student Records keeps listing search primary and advanced controls collapsed', async () => {

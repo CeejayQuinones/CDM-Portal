@@ -329,6 +329,31 @@ class GradingPhaseTwoTest extends TestCase
         $this->assertSame(100.0, $score->fresh()->score);
     }
 
+    public function test_professor_can_clear_a_saved_score_without_turning_it_into_zero_and_restore_it(): void
+    {
+        $assessment = GradeAssessment::query()->where('grade_sheet_id', $this->sheet->id)->where('period', 'finals')->where('category', 'Quiz')->firstOrFail();
+        $score = GradeScore::query()->where('grade_assessment_id', $assessment->id)->firstOrFail();
+        $url = '/api/grading/sheets/'.$this->sheet->id.'/scores';
+
+        $this->putJson($url, ['assessment_id' => $assessment->id, 'scores' => [
+            ['enrollment_subject_id' => $this->enrollmentSubject->id, 'score' => null],
+        ]])->assertConflict();
+        $this->assertDatabaseHas('grade_scores', ['id' => $score->id, 'score' => 100]);
+
+        $this->putJson($url, ['assessment_id' => $assessment->id, 'scores' => [
+            ['enrollment_subject_id' => $this->enrollmentSubject->id, 'score' => null, 'version' => $score->version],
+        ]])->assertOk()->assertJsonPath('data.0.deleted', true);
+        $this->assertDatabaseMissing('grade_scores', ['id' => $score->id]);
+        $this->assertDatabaseHas('grade_audit_events', ['grade_sheet_id' => $this->sheet->id, 'action' => 'score.deleted']);
+        $this->assertFalse(app(GradingWorkflowService::class)->compute($this->sheet)['ready']);
+
+        $history = $this->getJson('/api/grading/sheets/'.$this->sheet->id.'/score-history')->assertOk()->json('data');
+        $this->postJson('/api/grading/sheets/'.$this->sheet->id.'/score-history/'.$history['entries'][0]['id'].'/restore', [
+            'revision' => $history['revision'],
+        ])->assertOk();
+        $this->assertDatabaseHas('grade_scores', ['grade_assessment_id' => $assessment->id, 'enrollment_subject_id' => $this->enrollmentSubject->id, 'score' => 100]);
+    }
+
     public function test_grading_scale_populates_draft_computation_and_submitted_snapshot_stays_immutable(): void
     {
         GradingScale::create(['min_percentage' => 85, 'max_percentage' => 89.99, 'grade_point' => 2, 'remark' => 'Configured result', 'is_active' => true]);

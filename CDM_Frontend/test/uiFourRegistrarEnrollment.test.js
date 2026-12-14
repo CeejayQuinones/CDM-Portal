@@ -50,7 +50,7 @@ test('Registrar controls use scoped desktop light/dark/system tokens and guarded
 test('Academic Enrollment review is schedule-optional and keeps finalization feedback inside its dialog', async () => {
   const load = await read('modules/enrollment/EnrollmentLoad.vue')
   assert.match(load, /isDesktopStaff/)
-  assert.match(load, /Schedule not required/)
+  assert.match(load, /Class timetable may follow/)
   assert.match(load, /To be announced/)
   assert.match(load, /Schedule pending/)
   assert.match(load, /Finalize Academic Enrollment/)

@@ -6,7 +6,7 @@ import { apiClient } from '../../services/apiClient'
 import { isStepUpCancelled, useStepUpAuth } from '../../composables/useStepUpAuth'
 import { formatVisitDate, formatVisitTime } from '../../utils/accountVisit'
 
-// On its own Student Records tab the queue is the whole page, so it starts expanded.
+// On its Registrar Operations page the queue starts expanded.
 const props = defineProps({ startOpen: { type: Boolean, default: false } })
 const { runWithStepUp } = useStepUpAuth()
 const visits = ref([])
