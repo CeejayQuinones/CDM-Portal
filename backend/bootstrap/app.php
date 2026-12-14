@@ -30,6 +30,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // This API has no named web login route. An unauthenticated request must reach
+        // the JSON 401 renderer even when the caller omits an Accept: application/json header.
+        $middleware->redirectGuestsTo(fn (Request $request): ?string => $request->is('api/*') ? null : url('/'));
+
         $middleware->trustProxies(
             headers: Request::HEADER_X_FORWARDED_FOR
                 | Request::HEADER_X_FORWARDED_PORT

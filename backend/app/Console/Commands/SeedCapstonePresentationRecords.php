@@ -191,7 +191,7 @@ class SeedCapstonePresentationRecords extends Command
                     foreach ($students as $index => $person) {
                         $number = $numbers[$index];
                         [$userId, $profileId] = $makePerson($person, $number, $roles['Student'],
-                            Str::slug($person['first'].'.'.$person['last']).'.'.$number.'@students.example');
+                            'kenightgallaza+cdm'.substr($number, 3).'@gmail.com');
                         $code = $person['course'];
                         $studentId = DB::table('students')->insertGetId([
                             'user_id' => $userId, 'user_profile_id' => $profileId,
